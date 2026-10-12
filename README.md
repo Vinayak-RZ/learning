@@ -50,5 +50,16 @@ The look comes from the **Cobalt UI** design system (`docs/cobalt-ui-design-syst
 neutral surfaces, one cobalt accent for whatever needs your attention, copper as the second
 data colour, and status always shown as a word, not colour alone.
 
-Plain HTML, CSS and JavaScript, so it can be hosted anywhere static (for example GitHub Pages)
-if you ever want to share it.
+## Deploy
+
+Live at <https://learning.vinayak.stamped.work>, served as a static-assets Cloudflare Worker
+(`wrangler.jsonc` points it at `site/`). To publish changes, fill `.env` from `.env.example`,
+then in PowerShell:
+
+```powershell
+Get-Content .env | % { if ($_ -match '^([^#=]+)=(.*)$') { Set-Item "env:$($matches[1])" $matches[2] } }
+npx wrangler@latest deploy
+```
+
+Cloudflare serves lessons at clean URLs (`/topics/electrical/pid-controller`), and `.html`
+links redirect there automatically.
