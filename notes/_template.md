@@ -10,9 +10,12 @@ Why I looked into it: <one line — e.g. the startup need that triggered it>
 
 ## How it works
 
-## A concrete example
+```mermaid
+flowchart LR
+    A[Step one] --> B[Step two] --> C[Result]
+```
 
-## Explain it to someone in 30 seconds
+## A concrete example
 
 ## Where the picture breaks
 

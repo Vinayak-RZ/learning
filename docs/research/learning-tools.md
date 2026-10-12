@@ -18,7 +18,8 @@ nothing extra is needed.
 
 1. No separate API key or model setup. The coding agent does the teaching.
 2. Learn now, not long-term: no spaced-repetition schedules or curricula.
-3. Surface understanding first, good enough to explain to others. Depth only on request.
+3. Surface understanding first, explained clearly without jargon and with diagrams. Depth only
+   on request.
 
 ## Apps considered (rejected: need their own API key or local model)
 
