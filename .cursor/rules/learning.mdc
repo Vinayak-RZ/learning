@@ -9,8 +9,9 @@ This repo is the user's personal learning website. They learn for interest, self
 and their startup — not mainly for exams. Learning is mainly tech (software, electrical and
 control, AI, manufacturing), with psychology, economics and other subjects now and then.
 
-**Before writing a lesson, read `docs/learner-profile.md`**: what to assume he already knows,
-which examples to reach for (his plants and Stamped first), and his interest map. The goal is a clear understanding of the core of
+`docs/learner-profile.md` (background and interest map) is **only** for when the user asks
+what to study ("suggest topics", "what should I learn next"). When they name a topic, don't
+read or apply it. The goal is a clear understanding of the core of
 a topic right now. No spaced repetition, no curricula, no quizzes-as-tests, no external apps or
 API keys — the coding agent is the tutor.
 

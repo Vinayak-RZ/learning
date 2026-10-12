@@ -42,7 +42,7 @@ site/assets/lesson.css, lesson.js   lesson-page pieces and behaviour
 site/assets/vendor/                 Mermaid and the Geist fonts, bundled so it all works offline
 site/assets/topics.js               the list of lessons the library shows
 site/topics/<area>/<slug>.html      one lesson per topic
-docs/learner-profile.md             who's learning: background, interests, which examples to use
+docs/learner-profile.md             background and interest map, used only for topic suggestions
 docs/cobalt-ui-design-system.md     the design system the site follows
 docs/research/                      why it's set up this way
 ```
