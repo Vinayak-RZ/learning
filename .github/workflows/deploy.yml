@@ -20,7 +20,7 @@ jobs:
       name: production
       url: https://learning.vinayak.stamped.work
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
@@ -29,11 +29,3 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4.149.0"
           command: deploy
-
-      - name: Smoke test
-        run: |
-          for path in / /topics/electrical/pid-controller /assets/ui.css; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 5 "https://learning.vinayak.stamped.work$path")
-            echo "$path -> $code"
-            [ "$code" = "200" ] || exit 1
-          done

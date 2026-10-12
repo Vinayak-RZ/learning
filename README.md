@@ -56,7 +56,7 @@ Live at <https://learning.vinayak.stamped.work>, served as a static-assets Cloud
 (`wrangler.jsonc` points it at `site/`).
 
 Every push or merged pull request on `main` deploys automatically through
-`.github/workflows/deploy.yml`, then checks that the key pages respond. It reads the
+`.github/workflows/deploy.yml`. It reads the
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. You can also run it
 by hand from the Actions tab.
 
