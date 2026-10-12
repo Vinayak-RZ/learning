@@ -38,7 +38,8 @@ is the page's main one.
 
 ## New topic
 
-1. Pick the area: `software`, `electrical`, `ai`, `manufacturing`, `psychology`, `other`.
+1. Read `docs/learner-profile.md`. Pick the area: `software`, `electrical`, `ai`,
+   `manufacturing`, `psychology`, `economics`, `other`.
    Slug: short kebab-case (`pid-controller`, `lithium-battery-ageing`).
 2. Copy `template.html` (next to this file) to `site/topics/<area>/<slug>.html` and fill every
    `{{…}}`. Remove unused optional blocks and all template comments except the
@@ -69,7 +70,8 @@ Reference example of a finished lesson: `site/topics/electrical/pid-controller.h
   `site/assets/<topic>-sim.js`, verify the behaviour numerically with `node` before writing
   claims about it, and describe the result in words in a `.lesson-readout` element. Charts
   follow the design doc's chart rules (§9.12); read colours with `Learning.token("--name")`.
-- **Where you'll meet it**: concrete real cases; prefer ones relevant to building products.
+- **Where you'll meet it**: concrete real cases. Prefer the profile's order: his plants
+  (furnaces, forging, die casting, steel, cement), then Stamped, then things he has built.
 - **Where the picture breaks**: 1–3 honest limits of the analogy.
 - **Think it through**: 1–3 situations where the user applies the idea. Every option's
   `data-why` explains the reasoning, right or wrong. These are for insight, not scoring.

@@ -13,12 +13,13 @@ window.LEARNING_TOPICS = [
 ];
 
 // Each area maps to a design-system category class (docs/cobalt-ui-design-system.md §05.5).
-// Category 1 is the accent, so areas start at category 2.
+// Category 1 is the accent, so tech areas start at category 2; non-tech areas stay neutral.
 window.LEARNING_AREAS = {
   software:      { label: "Software",               cat: "ops-cat-3" },
   electrical:    { label: "Electrical engineering", cat: "ops-cat-2" },
   ai:            { label: "AI",                     cat: "ops-cat-5" },
   manufacturing: { label: "Manufacturing",          cat: "ops-cat-4" },
-  psychology:    { label: "Psychology",             cat: "ops-cat-6" },
+  psychology:    { label: "Psychology",             cat: "" },
+  economics:     { label: "Economics",              cat: "" },
   other:         { label: "Other",                  cat: "" },
 };

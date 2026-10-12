@@ -1275,7 +1275,7 @@ How the library maps onto this system:
 - **Shell (§8.1):** the rail holds the brand tile and Library; the crumbs bar is Library / Area / Topic, with a 2px accent reading-progress line.
 - **Library page (§8.4 T1 feed header + T3 table workspace):** KPI row (lessons, understood, areas, interactive), area tabs with counts, search input, `ops-table` of lessons. Status is a word tag: "Understood" (success) or "Not yet" (neutral).
 - **Lesson page (a T2-style 8+4 split):** a centered 760px reading column plus a sticky context column with "On this page" (§9.19) and a "check me" prompt to copy. The one-sentence core idea is the page's single `ops-reco--primary`. The analogy, feedback and notes use `ops-inset`. "Where the picture breaks" is an `ops-banner--warning`. Simulation presets are `ops-chip`s, and the simulation result is a status tag plus a sentence. The glossary is an `ops-table`.
-- **Areas → categories (§5.5):** electrical copper `cat-2`, software `cat-3`, manufacturing `cat-4`, AI `cat-5`, psychology `cat-6`, other neutral. Category 1 is skipped because it is the accent.
+- **Areas → categories (§5.5):** tech areas get colour: electrical copper `cat-2`, software `cat-3`, manufacturing `cat-4`, AI `cat-5`. Psychology, economics and other stay neutral, since tech is the primary focus. Category 1 is skipped because it is the accent; `cat-6` is free for the next tech area.
 - **Charts (§9.12):** the subject series is accent-500 2px with a 12% → 0 fill, gridlines use `--border`, and the target line is dashed `--warning` with a label at its right end.
 - **Diagrams:** Mermaid `base` theme fed from tokens (white nodes, `--border-strong` outlines, no shadows). `class <node> accent` marks the one node that matters most.
 
