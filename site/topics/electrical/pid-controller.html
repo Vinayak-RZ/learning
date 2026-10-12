@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How a PID controller keeps things steady · Learning</title>
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="electrical/pid-controller">
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="home" href="../../index.html">← Library</a>
+    <span class="meta">Electrical · Control</span>
+  </div>
+  <div class="progress" aria-hidden="true"></div>
+</header>
+
+<main class="wrap">
+  <section class="lesson-head">
+    <span class="area-tag">Electrical engineering</span>
+    <h1>How a PID controller keeps things steady</h1>
+    <p class="why">The quiet trick inside thermostats, cruise control, 3D printers, CNC machines and drones.</p>
+  </section>
+
+  <div class="core">
+    <div class="label">In one sentence</div>
+    <p class="thesis">A PID controller holds something at a target by checking, many times a second, how far off it is — and nudging the input by three amounts: one for how far off it is <em>now</em>, one for how long it has been off <em>in the past</em>, and one for where it is heading <em>next</em>.</p>
+    <div class="label">The picture to hold</div>
+    <p class="picture">You, in a shower, trying to get the water to exactly the temperature you like by turning one knob.</p>
+  </div>
+
+  <h2>How it works</h2>
+  <p>Think about what you actually do in that shower. You don't calculate anything. You feel the water, compare it with what you want, and turn the knob. Then you feel again. Click through the steps.</p>
+
+  <div class="steps">
+    <ol>
+      <li><strong>Pick a target.</strong> You want the water at 38°C. Engineers call this the <span class="term" data-def="The value you want the thing to sit at. Here: 38°C.">setpoint</span>.</li>
+      <li><strong>Measure and compare.</strong> The water feels like 25°C. The gap between what you want and what you have — 13°C too cold — is called the <span class="term" data-def="Target minus what you measured right now. Positive means 'too low', negative means 'too high'.">error</span>. Everything the controller does is a reaction to this one number.</li>
+      <li><strong>Present: push in proportion to the gap.</strong> Big gap, big turn of the knob. Small gap, small turn. This is the <strong>P</strong>, for <span class="term" data-def="'In proportion to': twice the gap means twice the push.">proportional</span>. On its own it has a flaw: as the gap shrinks, the push shrinks too, so it can stall just short of the target.</li>
+      <li><strong>Past: notice a gap that won't go away.</strong> If you've been <em>slightly</em> cold for a whole minute, you keep adding a little more hot water. That running total of "how long and how much I've been off" is the <strong>I</strong>, for <span class="term" data-def="A running total of the error over time. A small gap that lasts a long time adds up to a big push.">integral</span>. It is what finally closes the last stubborn degree.</li>
+      <li><strong>Future: brake before you arrive.</strong> If the water is warming up <em>fast</em>, you ease off the knob before it reaches 38°C, because you know it will keep rising. Reacting to how fast the gap is changing is the <strong>D</strong>, for <span class="term" data-def="How fast something is changing right now. Here: how quickly the gap is shrinking or growing.">derivative</span>. It stops you overshooting.</li>
+      <li><strong>Add the three pushes, move the knob, and repeat.</strong> A real controller does this loop tens to thousands of times a second. Each of the three pushes has its own strength dial, called a <span class="term" data-def="A multiplier that sets how strongly one of the three parts reacts. Choosing these three numbers is called 'tuning'.">gain</span>.</li>
+    </ol>
+  </div>
+
+  <figure class="diagram">
+    <pre class="mermaid">
+flowchart LR
+    T["Target<br/>38°C"] --> C(["Compare"])
+    C -->|gap| K["P + I + D"]
+    K --> V["Knob"]
+    V --> W["Water"]
+    W --> S["Your skin"]
+    S -->|measured| C
+    </pre>
+    <figcaption>Compare the target with what you measure, turn the gap into a push (P + I + D), move the knob, measure again. That circle never stops, and it is called a <span class="term" data-def="A setup where the result of an action is measured and fed back to decide the next action.">feedback loop</span>.</figcaption>
+  </figure>
+
+  <h2>Try it: the shower</h2>
+  <div class="widget" id="pid-widget">
+    <p class="hint">The water starts cold (15°C). Hot water takes 1.5 seconds to travel up the pipe, so whatever you do arrives late — just like a real shower. Try the presets in order, then play with the dials.</p>
+    <div class="presets" role="group" aria-label="Presets">
+      <button type="button" data-preset="p">1 · Only "present" (P)</button>
+      <button type="button" data-preset="pi">2 · Add "past" (P + I)</button>
+      <button type="button" data-preset="pid">3 · Add "future" (P + I + D)</button>
+      <button type="button" data-preset="eager">4 · Too eager</button>
+    </div>
+    <canvas id="pid-canvas" width="640" height="300" role="img" aria-label="Graph of water temperature over 60 seconds compared to the 38°C target"></canvas>
+    <p class="readout" id="pid-readout" aria-live="polite"></p>
+    <div class="slider">
+      <label for="kp">Present (P)</label>
+      <input id="kp" type="range" min="0" max="0.12" step="0.005">
+      <output for="kp" id="kp-out"></output>
+    </div>
+    <div class="slider">
+      <label for="ki">Past (I)</label>
+      <input id="ki" type="range" min="0" max="0.03" step="0.001">
+      <output for="ki" id="ki-out"></output>
+    </div>
+    <div class="slider">
+      <label for="kd">Future (D)</label>
+      <input id="kd" type="range" min="0" max="0.05" step="0.005">
+      <output for="kd" id="kd-out"></output>
+    </div>
+  </div>
+
+  <div class="callout insight">
+    <span class="label">What the presets show</span>
+    <ul>
+      <li><strong>P alone</strong> stalls around 28°C: as the gap shrinks, so does the push, and it never quite gets there.</li>
+      <li><strong>Adding I</strong> reaches 38°C, but the built-up "past" overshoots to about 43°C before settling.</li>
+      <li><strong>Adding D</strong> brakes early, so it lands almost exactly on target in about 6 seconds.</li>
+      <li><strong>Too eager</strong> reacts hard to water that hasn't arrived yet, so it swings scalding-to-cold forever. That delay is why real systems need careful tuning.</li>
+    </ul>
+  </div>
+
+  <h2>Where you'll meet it</h2>
+  <p>A <strong>3D printer</strong> holds its nozzle at 210°C with a PID loop driving the heater. A <strong>CNC machine</strong> holds its cutting spindle at a set speed even when the tool bites into metal and slows it down. A <strong>drone</strong> runs several loops hundreds of times a second to stay level when wind pushes it. A <strong>factory oven</strong>, a <strong>car's cruise control</strong>, and the <strong>battery charger</strong> in your phone all do the same thing: measure, compare, push. If your startup builds anything with a heater, a motor or a pump, there is almost certainly a PID loop inside, usually a few lines of code running on a <span class="term" data-def="A tiny, cheap computer on a single chip that runs one program to control a device — the 'brain' inside most electronics.">microcontroller</span>.</p>
+
+  <div class="callout">
+    <span class="label">Where the shower picture breaks</span>
+    <ul>
+      <li>A real controller doesn't "feel" or guess; it does the same exact arithmetic every cycle. It has no idea what a shower is, only the one number called the error.</li>
+      <li>The "past" part can misbehave in a way you never would: if the knob is already fully open and still not hot enough, the running total keeps growing, and when the water finally warms up it massively overshoots. Real controllers include a guard against this.</li>
+      <li>The three dial settings that work for one system are useless for another. A shower's settings would make a drone flip over.</li>
+    </ul>
+  </div>
+
+  <h2>Think it through</h2>
+
+  <div class="think">
+    <p class="situation">Your 3D printer is set to 210°C, but the nozzle always settles at 205°C and stays there. Which part is too weak?</p>
+    <div class="options">
+      <button type="button" data-right="false" data-why="Not quite. More 'present' push makes it react harder, but P alone always leaves a gap — the closer it gets, the weaker it pushes. A stubborn, steady gap is the 'past' part's job.">The "present" part (P)</button>
+      <button type="button" data-right="true" data-why="Yes. A small gap that never goes away is exactly what the 'past' part exists to fix: it keeps adding up that 5°C until the push is big enough to close it.">The "past" part (I)</button>
+      <button type="button" data-right="false" data-why="Not this one. The 'future' part reacts to how fast things are changing. A gap that sits still at 5°C isn't changing at all, so D does nothing about it.">The "future" part (D)</button>
+    </div>
+    <p class="feedback" hidden></p>
+  </div>
+
+  <div class="think">
+    <p class="situation">You move a factory oven's temperature sensor to a spot where it notices changes 30 seconds late. With the same settings as before, what probably happens?</p>
+    <div class="options">
+      <button type="button" data-right="false" data-why="The controller only knows what the sensor tells it. Reading late means it keeps pushing heat after the oven is already hot enough — like the 'too eager' preset.">Nothing changes; the oven is the same oven</button>
+      <button type="button" data-right="true" data-why="Right. Late information makes the controller act on stale news, so it overshoots and swings — the shower with a longer pipe. You would have to turn the dials down to make it gentler.">It overshoots and swings back and forth</button>
+      <button type="button" data-right="false" data-why="Delay doesn't make it slower to reach a steady value in a calm way; it makes it over-react, because it keeps pushing on old information.">It reaches the target more slowly but smoothly</button>
+    </div>
+    <p class="feedback" hidden></p>
+  </div>
+
+  <h2>Go deeper (only if you want)</h2>
+  <p class="meta">Each one is a prompt. Copy it and paste it into Cursor; the deep dive gets added to this page.</p>
+  <ul class="deeper-list">
+    <li><span>The maths: the one-line formula and what each piece means</span>
+      <button type="button" data-copy="Go deeper on the PID lesson: the maths behind the formula">Copy prompt</button></li>
+    <li><span>How engineers pick the three dial settings</span>
+      <button type="button" data-copy="Go deeper on the PID lesson: how engineers tune the three gains">Copy prompt</button></li>
+    <li><span>Why the "past" part can blow up, and the guard against it</span>
+      <button type="button" data-copy="Go deeper on the PID lesson: integral windup and how controllers prevent it">Copy prompt</button></li>
+    <li><span>What a PID loop looks like as code on a microcontroller</span>
+      <button type="button" data-copy="Go deeper on the PID lesson: what a PID loop looks like in code on a microcontroller">Copy prompt</button></li>
+  </ul>
+
+  <!-- deep-dives: new <details class="deep-dive"> sections are appended here -->
+
+  <h2>Words introduced here</h2>
+  <dl class="glossary">
+    <dt>Setpoint</dt><dd>The target value you want to hold, e.g. 38°C.</dd>
+    <dt>Error</dt><dd>Target minus what you measured right now.</dd>
+    <dt>Proportional (P)</dt><dd>Push in proportion to the gap right now.</dd>
+    <dt>Integral (I)</dt><dd>Push based on the running total of the gap over time.</dd>
+    <dt>Derivative (D)</dt><dd>Push based on how fast the gap is changing.</dd>
+    <dt>Gain</dt><dd>The strength dial for one of the three parts.</dd>
+    <dt>Feedback loop</dt><dd>Measure the result, feed it back, decide the next action, repeat.</dd>
+    <dt>Microcontroller</dt><dd>A tiny one-chip computer that runs a device.</dd>
+  </dl>
+
+  <footer class="lesson-foot">
+    <button type="button" class="got-it" aria-pressed="false">I've got the core of this</button>
+    <span class="meta">Learned 2026-10-13</span>
+  </footer>
+</main>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/pid-sim.js"></script>
+<script>
+(function () {
+  const PRESETS = {
+    p:     { kp: 0.03, ki: 0,    kd: 0 },
+    pi:    { kp: 0.03, ki: 0.01, kd: 0 },
+    pid:   { kp: 0.03, ki: 0.01, kd: 0.02 },
+    eager: { kp: 0.1,  ki: 0.02, kd: 0 },
+  };
+  const canvas = document.getElementById("pid-canvas");
+  const ctx = canvas.getContext("2d");
+  const readout = document.getElementById("pid-readout");
+  const sliders = ["kp", "ki", "kd"].map((id) => document.getElementById(id));
+  const presetButtons = document.querySelectorAll("[data-preset]");
+  const Y_MIN = 10, Y_MAX = 55;
+
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  function describe(r) {
+    const t = r.temps;
+    const peak = Math.max(...t);
+    const settleIdx = t.findIndex((_, i) => t.slice(i).every((x) => Math.abs(x - r.target) < 0.5));
+    const final = t[t.length - 1];
+    if (settleIdx >= 0) {
+      const over = peak - r.target;
+      return `Settles at ${r.target}°C after ${(settleIdx * r.dt).toFixed(1)} s` +
+        (over > 0.5 ? `, overshooting to ${peak.toFixed(1)}°C on the way.` : ` with almost no overshoot.`);
+    }
+    const tail = t.slice(-200);
+    const swing = Math.max(...tail) - Math.min(...tail);
+    if (swing > 2) return `Never settles: still swinging by about ${swing.toFixed(0)}°C after a minute.`;
+    return `Stalls at about ${final.toFixed(1)}°C — ${(r.target - final).toFixed(1)}°C short of the target.`;
+  }
+
+  function draw(r) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = Math.round(w * 0.47);
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const pad = { l: 40, r: 10, t: 10, b: 28 };
+    const x = (i) => pad.l + (i / (r.temps.length - 1)) * (w - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - (v - Y_MIN) / (Y_MAX - Y_MIN)) * (h - pad.t - pad.b);
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.fillStyle = css("--ink-soft");
+    ctx.strokeStyle = css("--line");
+    ctx.lineWidth = 1;
+    for (let v = 10; v <= 50; v += 10) {
+      ctx.beginPath(); ctx.moveTo(pad.l, y(v)); ctx.lineTo(w - pad.r, y(v)); ctx.stroke();
+      ctx.fillText(v + "°", 6, y(v) + 4);
+    }
+    for (let s = 0; s <= 60; s += 10) ctx.fillText(s + "s", x((s / 60) * (r.temps.length - 1)) - 8, h - 8);
+
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = css("--warn");
+    ctx.beginPath(); ctx.moveTo(pad.l, y(r.target)); ctx.lineTo(w - pad.r, y(r.target)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = css("--warn");
+    ctx.fillText("target 38°C", w - pad.r - 80, y(r.target) - 6);
+
+    ctx.strokeStyle = css("--accent");
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    r.temps.forEach((v, i) => (i ? ctx.lineTo(x(i), y(Math.min(Y_MAX, v))) : ctx.moveTo(x(i), y(v))));
+    ctx.stroke();
+  }
+
+  function run() {
+    const [kp, ki, kd] = sliders.map((s) => Number(s.value));
+    sliders.forEach((s) => (document.getElementById(s.id + "-out").textContent = Number(s.value).toFixed(3)));
+    const r = PidSim.simulate({ kp, ki, kd });
+    draw(r);
+    readout.textContent = describe(r);
+  }
+
+  function applyPreset(name) {
+    const p = PRESETS[name];
+    sliders[0].value = p.kp; sliders[1].value = p.ki; sliders[2].value = p.kd;
+    presetButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.preset === name)));
+    run();
+  }
+
+  presetButtons.forEach((b) => b.addEventListener("click", () => applyPreset(b.dataset.preset)));
+  sliders.forEach((s) => s.addEventListener("input", () => {
+    presetButtons.forEach((b) => b.setAttribute("aria-pressed", "false"));
+    run();
+  }));
+  window.addEventListener("resize", run);
+  applyPreset("p");
+})();
+</script>
+</body>
+</html>
