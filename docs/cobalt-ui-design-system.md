@@ -1,8 +1,8 @@
-# Operations UI — Design System v1.0
+# Cobalt UI — Design System v1.1
 
-**Status:** v1.0 · 2026-10-07 · standalone (not tied to any one product)
-**For:** people and coding agents building operational software, such as dashboards, control-room consoles, monitoring tools, and decision feeds.
-**One-line brief:** a calm, high-density operating console for making decisions from complex information, with a warm accent that tells you where you are and what to do next.
+**Status:** v1.1 · 2026-10-13 · standalone (not tied to any one product)
+**For:** people and coding agents building operational and technical software, such as dashboards, control-room consoles, monitoring tools, decision feeds, and technical reading tools.
+**One-line brief:** a calm, high-density technical workstation for making decisions from complex information, with a cobalt accent that tells you where you are and what to do next.
 
 This document is self-contained. An agent can build a compliant screen from this file alone. Product-specific rules (brand name, claims, domain policies) belong to the product that adopts this system.
 
@@ -26,7 +26,8 @@ This document is self-contained. An agent can build a compliant screen from this
 
 ### Defaults you must not drop
 
-- The accent is **orange (`#F75440`) by default**. Do not swap it for gray, black, or blue unless the product explicitly sets `data-accent`.
+- The accent is **cobalt (`#2F6FEB`) by default**. Do not swap it for gray, black, or another hue unless the product explicitly sets `data-accent`.
+- Category 2 is **copper (`#E07A3F`)**, so data series never blend into the cobalt structural indicators.
 - **Every screen MUST show the accent**, even a screen with nothing to decide. See §05.3 "Minimum presence".
 - Use the supporting palettes (status, categories, chart colors). A screen with only grays and one button is under-designed, not "clean".
 
@@ -39,13 +40,13 @@ This document is self-contained. An agent can build a compliant screen from this
 
 ## 01 — The defining rule
 
-> **Quiet neutral structure. A warm accent for intent. Full-strength color only where a decision lives.**
+> **Quiet neutral structure. A cobalt accent for intent. Full-strength color only where a decision lives.**
 
-The workspace is built from calm neutrals and thin lines. The accent (orange by default) is always present in small, precise amounts: it marks where you are, what is selected, and the main series in a chart. Its **filled, full-strength** form is saved for the one thing a person needs to do right now.
+The workspace is built from calm warm-gray neutrals and thin lines. The accent (cobalt by default) is always present in small, precise amounts: it marks where you are, what is selected, and the main series in a chart. Its **filled, full-strength** form is saved for the one thing a person needs to do right now.
 
-Supporting colors give data and status their meaning: categories, health, warnings. They are tinted and quiet, never loud.
+Supporting colors give data and status their meaning: categories, health, warnings. They are tinted and quiet, never loud. Warmth comes from the neutrals and the copper data color, not from the accent.
 
-This makes the interface read as an operational console: warm and alive, but never shouting.
+This makes the interface read as a professional, stable, technical workstation: alive, but never shouting.
 
 ---
 
@@ -79,7 +80,7 @@ The interface should feel:
 |------|-----|
 | Precise | Polished for its own sake |
 | Quiet | Visually empty or bland |
-| Warm | Sterile |
+| Warm (warm-gray neutrals, copper data) | Sterile |
 | Dense | Cluttered |
 | Operational | Consumer SaaS |
 | Structured | Card-heavy |
@@ -141,9 +142,9 @@ Color has four jobs, and each job has its own palette:
 | Palette | Job | Default |
 |---------|-----|---------|
 | **Neutrals** | Structure: page, surfaces, lines, text | Warm grays |
-| **Accent** | Identity and intent: where you are, what's selected, what to do | Orange `#F75440` (swappable) |
+| **Accent** | Identity and intent: where you are, what's selected, what to do | Cobalt `#2F6FEB` (swappable) |
 | **Status** | State: good, warning, critical, informational | Green, amber, red, blue |
-| **Categories** | Data: series, groups, owners, areas | Six harmonised hues, accent first |
+| **Categories** | Data: series, groups, owners, areas | Six harmonised hues, accent first, copper second |
 
 ### 5.1 Neutrals
 
@@ -160,20 +161,20 @@ Color has four jobs, and each job has its own palette:
 | `--text-muted` | `#8A8A86` | Metadata, timestamps, placeholders |
 | `--text-inverse` | `#FFFFFF` | Text on filled accent or dark surfaces |
 
-### 5.2 Accent scale (default: orange)
+### 5.2 Accent scale (default: cobalt)
 
-The accent is a full scale, so it can be used at the right strength in each place. `--accent-500` is the signature color.
+The accent is a full scale, so it can be used at the right strength in each place. `--accent-500` is the signature color. Cobalt is the industry-standard accent for operational tools, monitoring panels, and developer consoles: it reads as stable and technical rather than as an alert.
 
-| Token | Orange (default) | Use |
+| Token | Cobalt (default) | Use |
 |-------|------------------|-----|
-| `--accent-50` | `#FFF3F0` | Tints: recommendation background, selected rows, active nav background |
-| `--accent-100` | `#FFE3DC` | Hovered tint, tag background, progress track highlight |
-| `--accent-200` | `#FFC6B8` | Chart area fills, subtle accent borders |
-| `--accent-300` | `#FDA08E` | Secondary chart series, disabled accent |
-| `--accent-500` | `#F75440` | **Signature.** Primary button fill, brand mark, recommendation border, active indicator, main chart series, checked controls |
-| `--accent-600` | `#E23F2B` | Hover on fills; accent text 16px and up; active nav icon |
-| `--accent-700` | `#C2361F` | Accent text of any size: labels, links, recommendation copy; pressed fill |
-| `--accent-800` | `#962A18` | Text on `--accent-100` tags |
+| `--accent-50` | `#EEF3FE` | Tints: recommendation background, selected rows, active nav background |
+| `--accent-100` | `#DCE6FD` | Hovered tint, active category tag background, progress track highlight |
+| `--accent-200` | `#B9CDFB` | Chart area fills, subtle accent borders |
+| `--accent-300` | `#8AADF6` | Secondary chart series, disabled accent |
+| `--accent-500` | `#2F6FEB` | **Signature.** Primary button fill, brand mark, focus rings, recommendation border, active indicator, main chart series, checked controls |
+| `--accent-600` | `#2459C9` | Hover on solid buttons; accent text 16px and up; active nav icon |
+| `--accent-700` | `#1D47A3` | Accent text of any size: labels, links, inline anchors, recommendation copy; pressed fill |
+| `--accent-800` | `#173879` | Text on `--accent-100` tags |
 
 Aliases kept for compatibility: `--action` = `--accent-500`, `--action-soft` = `--accent-50`, `--action-ink` = `--accent-700`.
 
@@ -181,22 +182,23 @@ Aliases kept for compatibility: `--action` = `--accent-500`, `--action-soft` = `
 
 The accent is a theme. Set `data-accent` on the root to change it. Everything that uses the accent changes with it; nothing else does.
 
-| Preset | 50 | 100 | 500 | 600 | 700 | 800 |
-|--------|----|----|-----|-----|-----|-----|
-| `orange` (default) | `#FFF3F0` | `#FFE3DC` | `#F75440` | `#E23F2B` | `#C2361F` | `#962A18` |
-| `cobalt` | `#EEF3FE` | `#DCE6FD` | `#2F6FEB` | `#2459C9` | `#1D47A3` | `#173879` |
-| `teal` | `#E8F6F5` | `#CDEBE8` | `#0F8A84` | `#0C746F` | `#0A615C` | `#084A47` |
-| `graphite` | `#F2F2F1` | `#E4E4E2` | `#2A2A2A` | `#1F1F1F` | `#202020` | `#111111` |
+| Preset | 50 | 100 | 500 | 600 | 700 | 800 | Category swap |
+|--------|----|----|-----|-----|-----|-----|---------------|
+| `cobalt` (default) | `#EEF3FE` | `#DCE6FD` | `#2F6FEB` | `#2459C9` | `#1D47A3` | `#173879` | — (category 2 is copper) |
+| `orange` | `#FFF3F0` | `#FFE3DC` | `#F75440` | `#E23F2B` | `#C2361F` | `#962A18` | Category 2 back to slate blue, so copper doesn't clash with the orange accent |
+| `teal` | `#E8F6F5` | `#CDEBE8` | `#0F8A84` | `#0C746F` | `#0A615C` | `#084A47` | Category 3 to slate blue |
+| `graphite` | `#F2F2F1` | `#E4E4E2` | `#2A2A2A` | `#1F1F1F` | `#202020` | `#111111` | — |
 
 Rules for custom accents:
 
 - `--accent-500` MUST give at least 3:1 against white; `--accent-700` MUST give at least 4.5:1.
 - The accent SHOULD NOT be red or green, because those are the critical and success hues. If a brand needs one, shift the status hues away from it.
-- When the accent changes, the first categorical chart color changes with it (§05.5).
+- When the accent changes, the first categorical chart color changes with it (§05.5), and any category close to the new accent is swapped (table above).
+- Cobalt shares the blue family with the `info` status. Keep them apart: `info` is only ever a dot, icon, or tag with its word, never a fill or a large tint next to the accent.
 
 ### 5.3 Using the accent without looking like spam
 
-Orange reads as spam when it looks like a discount sticker or an alarm: big filled blocks, many shouting buttons, caps-lock badges, flashing. It reads as **confident and operational** when it is precise: thin, consistent, and always meaning "this is where you are" or "this is what to do".
+Any accent reads as spam when it looks like a discount sticker or an alarm: big filled blocks, many shouting buttons, caps-lock badges, flashing. Cobalt is calmer than a warm accent, but the same rules hold. It reads as **confident and operational** when it is precise: thin, consistent, and always meaning "this is where you are" or "this is what to do".
 
 The accent has three strengths:
 
@@ -238,7 +240,7 @@ Each status has a solid tone (dots, icons, chart marks), a text tone (≥4.5:1 o
 Tokens follow the pattern `--success`, `--success-text`, `--success-tint` (same for `warning`, `critical`, `info`).
 
 - Status colors appear as dots, icons, text figures, tags, and thin chart marks. Tints MAY back a status tag or a banner.
-- Warning amber is deliberately yellow-leaning so it does not get confused with the orange accent.
+- Warning amber is deliberately yellow-leaning so it does not get confused with the copper category color.
 - MUST NOT use status colors decoratively, for example coloring section headers by status.
 
 ### 5.5 Categories (data and grouping)
@@ -248,7 +250,7 @@ Use these, in this order, for chart series, group tags, owners, areas, and avata
 | # | Name | Solid | Tint | Text on tint |
 |---|------|-------|------|--------------|
 | 1 | Accent | `var(--accent-500)` | `var(--accent-100)` | `var(--accent-800)` |
-| 2 | Slate blue | `#4A6FA5` | `#E9EFF7` | `#2F4C77` |
+| 2 | Copper | `#E07A3F` | `#FCEEE5` | `#8F4519` |
 | 3 | Teal | `#2A9D8F` | `#E3F4F1` | `#1C6B61` |
 | 4 | Ochre | `#C99A2E` | `#F8F0DC` | `#7A5B12` |
 | 5 | Plum | `#8E5B9A` | `#F3ECF5` | `#62386D` |
@@ -256,6 +258,7 @@ Use these, in this order, for chart series, group tags, owners, areas, and avata
 | — | Other | `#A3A3A0` | `#F0F0EE` | `#5F5F5C` |
 
 - Category 1 is always the accent, so the most important series carries the identity color.
+- Category 2 is copper because it is the hue furthest from cobalt: the second series never blends into the layout's structural indicators. (Under the `orange` preset it reverts to slate blue `#4A6FA5` / `#E9EFF7` / `#2F4C77`.)
 - Use category colors as tag tints, avatar backgrounds, chart lines, and 6px legend dots. MUST NOT use them as section backgrounds.
 - After six categories, group the rest as "Other" instead of adding more hues.
 
@@ -266,14 +269,14 @@ Use these, in this order, for chart series, group tags, owners, areas, and avata
 | `--text-primary` | ~16:1 | Everything |
 | `--text-secondary` | ~6.4:1 | Everything |
 | `--text-muted` | ~3.5:1 | Metadata and placeholders only; never decision-critical text |
-| `--accent-500` | ~3.3:1 | Fills, borders, icons, chart lines, text 24px and up |
-| `--accent-600` | ~4.0:1 | Icons, text 16px semibold and up |
-| `--accent-700` | ~5.3:1 (4.9:1 on `--accent-50`) | Accent text of any size |
-| White on `--accent-500` | ~3.3:1 | Primary button label at 14px / 600 (default mode) |
-| White on `--accent-700` | ~5.3:1 | Primary button in strict-contrast mode |
+| `--accent-500` | ~4.6:1 (4.1:1 on `--accent-50`) | Fills, borders, icons, chart lines, focus rings; not for text (R10) |
+| `--accent-600` | ~6.3:1 | Icons, text 16px and up |
+| `--accent-700` | ~8.5:1 (7.6:1 on `--accent-50`) | Accent text of any size |
+| White on `--accent-500` | ~4.6:1 | Primary button label at 14px / 600 — meets WCAG AA with cobalt |
+| White on `--accent-700` | ~8.5:1 | Primary button in strict-contrast mode |
 | Status text tones | ≥4.5:1 | Text of any size |
 
-**Strict-contrast mode.** Where WCAG AA must be met everywhere, set `data-contrast="strict"` on the root. The primary button fill moves to `--accent-700` and everything else stays the same.
+**Strict-contrast mode.** Cobalt meets WCAG AA for the primary button by default. With a lighter custom accent (such as the `orange` preset, ~3.3:1), set `data-contrast="strict"` on the root where AA must be met everywhere: the primary button fill moves to `--accent-700` and everything else stays the same.
 
 ---
 
@@ -293,6 +296,8 @@ Use these, in this order, for chart series, group tags, owners, areas, and avata
 ```
 
 Next.js: `import { GeistSans } from "geist/font/sans"; import { GeistMono } from "geist/font/mono";`
+
+Offline or static sites: bundle the variable fonts (`Geist-Variable.woff2`, `GeistMono-Variable.woff2` from the `geist` npm package, SIL Open Font License) and load them with `@font-face` instead of the Google Fonts link.
 
 Approved alternatives, if Geist is unavailable (keep the pairing; do not mix):
 
@@ -782,10 +787,12 @@ Color is still last for hierarchy. Color is used freely for **meaning**: identit
 | Anti-pattern | Why it breaks the system | Do instead |
 |--------------|--------------------------|------------|
 | **No accent anywhere** (all gray) | Bland; no identity; no sense of where you are | Meet the minimum presence in §05.3 |
-| Orange-filled header, sidebar, banner, or hero | Reads as spam or an alarm | Accent trace and tint; fill only on the primary button |
-| Several filled orange buttons | No single next action; salesy | One primary per region; others outline or secondary |
-| "NEW" / "HOT" / "URGENT" orange badges | Marketing urgency | Neutral tag or status tag with a plain word |
-| Orange body text | Hard to read, shouty | `--text-primary`; accent only for labels and links |
+| Accent-filled header, sidebar, banner, or hero | Reads as spam, an alarm, or a generic SaaS template | Accent trace and tint; fill only on the primary button |
+| Several filled accent buttons | No single next action; salesy | One primary per region; others outline or secondary |
+| "NEW" / "HOT" / "URGENT" accent badges | Marketing urgency | Neutral tag or status tag with a plain word |
+| Accent body text | Hard to read, shouty | `--text-primary`; accent only for labels and links |
+| Cobalt accent next to `info` blue fills | Two blues that mean different things | `info` only as a dot, icon, or tag with its word |
+| Slate blue as a data series beside cobalt | Data blends into navigation and focus indicators | Copper as category 2 (the default) |
 | Monospace eyebrows at 10px | Cramped, hard to read | Geist 11px / 600 uppercase, 0.06em |
 | Rainbow charts in random order | Color without system | Categorical palette, accent first, or focus mode |
 | Floating cards with shadows and hover lift | Widget collection | Flat sections on the grid |
@@ -808,7 +815,8 @@ Items marked ⚙ can be checked automatically.
 - [ ] ⚙ No `background` of `--accent-500` except on `.ops-btn--primary`, `.ops-rail__brand`, `.ops-badge--accent`, checked controls, and progress fills.
 - [ ] ⚙ No text set in `--accent-500`.
 - [ ] Status and category colors are used for meaning, with a word next to each.
-- [ ] Squint test: calm neutral structure, warm accent clearly present, one obvious next action.
+- [ ] Squint test: calm neutral structure, cobalt accent clearly present, one obvious next action.
+- [ ] Charts with two or more series: series 2 is copper, not another blue.
 
 **Typography**
 
@@ -856,15 +864,15 @@ Items marked ⚙ can be checked automatically.
   --text-muted: #8A8A86;
   --text-inverse: #FFFFFF;
 
-  /* accent: orange (default) */
-  --accent-50: #FFF3F0;
-  --accent-100: #FFE3DC;
-  --accent-200: #FFC6B8;
-  --accent-300: #FDA08E;
-  --accent-500: #F75440;
-  --accent-600: #E23F2B;
-  --accent-700: #C2361F;
-  --accent-800: #962A18;
+  /* accent: cobalt (default) */
+  --accent-50: #EEF3FE;
+  --accent-100: #DCE6FD;
+  --accent-200: #B9CDFB;
+  --accent-300: #8AADF6;
+  --accent-500: #2F6FEB;
+  --accent-600: #2459C9;
+  --accent-700: #1D47A3;
+  --accent-800: #173879;
   --accent-fill: var(--accent-500);
   --focus-ring: color-mix(in srgb, var(--accent-500) 45%, transparent);
 
@@ -881,7 +889,7 @@ Items marked ⚙ can be checked automatically.
 
   /* categories (1 = accent) */
   --cat-1: var(--accent-500); --cat-1-tint: var(--accent-100); --cat-1-text: var(--accent-800);
-  --cat-2: #4A6FA5; --cat-2-tint: #E9EFF7; --cat-2-text: #2F4C77;
+  --cat-2: #E07A3F; --cat-2-tint: #FCEEE5; --cat-2-text: #8F4519;
   --cat-3: #2A9D8F; --cat-3-tint: #E3F4F1; --cat-3-text: #1C6B61;
   --cat-4: #C99A2E; --cat-4-tint: #F8F0DC; --cat-4-text: #7A5B12;
   --cat-5: #8E5B9A; --cat-5-tint: #F3ECF5; --cat-5-text: #62386D;
@@ -913,15 +921,15 @@ Items marked ⚙ can be checked automatically.
 [data-density="compact"] { --section-pad: var(--space-4); --row-h: 32px; --feed-text: 14px; }
 [data-contrast="strict"] { --accent-fill: var(--accent-700); }
 
-[data-accent="cobalt"] {
-  --accent-50: #EEF3FE; --accent-100: #DCE6FD; --accent-200: #B9CDFB; --accent-300: #8AADF6;
-  --accent-500: #2F6FEB; --accent-600: #2459C9; --accent-700: #1D47A3; --accent-800: #173879;
-  --cat-2: #E07A3F; --cat-2-tint: #FCEEE5; --cat-2-text: #8F4519;
+[data-accent="orange"] {
+  --accent-50: #FFF3F0; --accent-100: #FFE3DC; --accent-200: #FFC6B8; --accent-300: #FDA08E;
+  --accent-500: #F75440; --accent-600: #E23F2B; --accent-700: #C2361F; --accent-800: #962A18;
+  --cat-2: #4A6FA5; --cat-2-tint: #E9EFF7; --cat-2-text: #2F4C77;
 }
 [data-accent="teal"] {
   --accent-50: #E8F6F5; --accent-100: #CDEBE8; --accent-200: #9DD6D0; --accent-300: #62BAB2;
   --accent-500: #0F8A84; --accent-600: #0C746F; --accent-700: #0A615C; --accent-800: #084A47;
-  --cat-3: #E07A3F; --cat-3-tint: #FCEEE5; --cat-3-text: #8F4519;
+  --cat-3: #4A6FA5; --cat-3-tint: #E9EFF7; --cat-3-text: #2F4C77;
 }
 [data-accent="graphite"] {
   --accent-50: #F2F2F1; --accent-100: #E4E4E2; --accent-200: #CFCFCC; --accent-300: #A3A3A0;
@@ -929,7 +937,7 @@ Items marked ⚙ can be checked automatically.
 }
 ```
 
-When an accent preset is close to a category hue, the preset replaces that category (as cobalt and teal do above) so no two series look alike.
+When an accent preset is close to a category hue, the preset replaces that category (as orange and teal do above) so no two series look alike.
 
 ### 16.2 Component CSS (reference)
 
@@ -1148,14 +1156,14 @@ Tailwind spacing keys follow its 4px convention (`p-6` = 24px). Use only the key
       "text-muted":     { "$type": "color", "$value": "#8A8A86" }
     },
     "accent": {
-      "50":  { "$type": "color", "$value": "#FFF3F0" },
-      "100": { "$type": "color", "$value": "#FFE3DC" },
-      "200": { "$type": "color", "$value": "#FFC6B8" },
-      "300": { "$type": "color", "$value": "#FDA08E" },
-      "500": { "$type": "color", "$value": "#F75440" },
-      "600": { "$type": "color", "$value": "#E23F2B" },
-      "700": { "$type": "color", "$value": "#C2361F" },
-      "800": { "$type": "color", "$value": "#962A18" }
+      "50":  { "$type": "color", "$value": "#EEF3FE" },
+      "100": { "$type": "color", "$value": "#DCE6FD" },
+      "200": { "$type": "color", "$value": "#B9CDFB" },
+      "300": { "$type": "color", "$value": "#8AADF6" },
+      "500": { "$type": "color", "$value": "#2F6FEB" },
+      "600": { "$type": "color", "$value": "#2459C9" },
+      "700": { "$type": "color", "$value": "#1D47A3" },
+      "800": { "$type": "color", "$value": "#173879" }
     },
     "status": {
       "success":  { "solid": { "$type": "color", "$value": "#2F9E6A" }, "text": { "$type": "color", "$value": "#25774F" }, "tint": { "$type": "color", "$value": "#E8F5EE" } },
@@ -1165,7 +1173,7 @@ Tailwind spacing keys follow its 4px convention (`p-6` = 24px). Use only the key
     },
     "category": {
       "1": { "$type": "color", "$value": "{color.accent.500}" },
-      "2": { "$type": "color", "$value": "#4A6FA5" },
+      "2": { "$type": "color", "$value": "#E07A3F" },
       "3": { "$type": "color", "$value": "#2A9D8F" },
       "4": { "$type": "color", "$value": "#C99A2E" },
       "5": { "$type": "color", "$value": "#8E5B9A" },
@@ -1203,22 +1211,45 @@ Tailwind spacing keys follow its 4px convention (`p-6` = 24px). Use only the key
 Paste this into a UI-building agent's instructions when the full document is too long for its context.
 
 ```text
-Follow "Operations UI — Design System v1.0".
-FEEL: calm, dense, operational console. One continuous workspace of flat sections on a grid. Warm, not bland; confident, not salesy.
+Follow "Cobalt UI — Design System v1.1".
+FEEL: calm, dense, technical workstation. One continuous workspace of flat sections on a grid. Professional and stable, not bland; confident, not salesy.
 FONTS: Geist (UI, headings, labels, numbers) + Geist Mono (IDs/codes only). Scale 28/20/16/14/13/12/11px, weights 400/500/600.
   Eyebrows/labels: Geist 11px 600 UPPERCASE, letter-spacing .06em, #5F5F5C. Never monospace labels. Nothing under 11px. Tabular numbers.
 NEUTRALS: canvas #FAFAF9, surface #FFFFFF, subtle #F5F5F4, border #E4E4E2 (1px), text #202020 / #5F5F5C / #8A8A86. Radius 4px controls, 6px sections. No shadows on sections.
-ACCENT (default ORANGE, swappable via data-accent): 50 #FFF3F0, 100 #FFE3DC, 200 #FFC6B8, 500 #F75440, 600 #E23F2B, 700 #C2361F, 800 #962A18.
+ACCENT (default COBALT, swappable via data-accent): 50 #EEF3FE, 100 #DCE6FD, 200 #B9CDFB, 500 #2F6FEB, 600 #2459C9, 700 #1D47A3, 800 #173879.
   MUST appear on every screen: brand mark tile, active nav (50 bg + 600 icon + 2px 500 indicator), active tab underline, links (700), focus ring, checked controls, main chart series, progress, sparklines.
   Tint (50/100): recommendation background, selected rows, selected chips, accent tags.
   Fill (500 + white text): ONE primary button per region, brand mark, open-decision count badge. Never fill headers/banners/sidebars. Accent text = 700.
-STATUS (solid/text/tint): success #2F9E6A/#25774F/#E8F5EE, warning #E0A526/#94600B/#FCF4E1, critical #D0312D/#B0241F/#FCECEB, info #3B79C4/#2C5E99/#EAF2FB. As dots, tags, figures; always with a word.
-CATEGORIES (charts, tags, avatars, in order): accent, #4A6FA5, #2A9D8F, #C99A2E, #8E5B9A, #7A8B3A, other #A3A3A0. Tags = tint bg + dark text.
+STATUS (solid/text/tint): success #2F9E6A/#25774F/#E8F5EE, warning #E0A526/#94600B/#FCF4E1, critical #D0312D/#B0241F/#FCECEB, info #3B79C4/#2C5E99/#EAF2FB. As dots, tags, figures; always with a word. Info never as a fill next to the cobalt accent.
+CATEGORIES (charts, tags, avatars, in order): accent, copper #E07A3F, #2A9D8F, #C99A2E, #8E5B9A, #7A8B3A, other #A3A3A0. Tags = tint bg + dark text.
 SPACING: 4/8/12/16/24/32/48/64 only.
 DECISION ITEM: header (avatar, source, meta · separated, status tag) → observation (16px, key figures bold) → category tags → recommendation (accent border + tint, RECOMMENDATION label, verb-first action, estimated impact with basis and window) → actions (primary, secondary, quiet; owner on right) → outcome (who accepted, when, result in status color).
-NEVER: gradients (except one faint chart-area fade), glass, glow, pulsing, emoji, pill buttons, thick side stripes, four colored KPI cards, "NEW/HOT/URGENT" badges, multiple filled orange buttons, orange body text, orange next to critical red.
-RULE: quiet neutral structure, a warm accent for intent, full-strength color only where a decision lives.
+NEVER: gradients (except one faint chart-area fade), glass, glow, pulsing, emoji, pill buttons, thick side stripes, four colored KPI cards, "NEW/HOT/URGENT" badges, multiple filled accent buttons, accent body text, accent fill next to critical red.
+RULE: quiet neutral structure, a cobalt accent for intent, full-strength color only where a decision lives.
 ```
+
+---
+
+## Appendix — Adoption: the learning library (this repo)
+
+The learning website in `site/` is built on this system. Light mode only; fonts and Mermaid are bundled so it works offline from `file://`.
+
+| File | Contains |
+|------|----------|
+| `site/assets/ui.css` | §16.1 tokens (cobalt default, copper `--cat-2`), the bundled Geist `@font-face`, and the `ops-*` components from §09 |
+| `site/assets/lesson.css` | Lesson-only pieces (`lesson-*`): steps, diagram, interactive widget, think-it-through, go-deeper rows. Built only from tokens. |
+| `site/assets/lesson.js` | Term popovers, click-through steps, think-it-through feedback, the "understood" marker, and Mermaid themed from the tokens |
+| `site/assets/vendor/fonts/` | Geist and Geist Mono variable fonts (SIL OFL, see `OFL.txt`) |
+| `.cursor/skills/learn-page/template.html` | Starting markup for every new lesson |
+
+How the library maps onto this system:
+
+- **Shell (§8.1):** the rail holds the brand tile and Library; the crumbs bar is Library / Area / Topic, with a 2px accent reading-progress line.
+- **Library page (§8.4 T1 feed header + T3 table workspace):** KPI row (lessons, understood, areas, interactive), area tabs with counts, search input, `ops-table` of lessons. Status is a word tag: "Understood" (success) or "Not yet" (neutral).
+- **Lesson page (a T2-style detail page at an 880px reading width):** the one-sentence core idea is the page's single `ops-reco--primary`. The analogy, feedback and notes use `ops-inset`. "Where the picture breaks" is an `ops-banner--warning`. Simulation presets are `ops-chip`s, and the simulation result is a status tag plus a sentence. The glossary is an `ops-table`.
+- **Areas → categories (§5.5):** electrical copper `cat-2`, software `cat-3`, manufacturing `cat-4`, AI `cat-5`, psychology `cat-6`, other neutral. Category 1 is skipped because it is the accent.
+- **Charts (§9.12):** the subject series is accent-500 2px with a 12% → 0 fill, gridlines use `--border`, and the target line is dashed `--warning` with a label at its right end.
+- **Diagrams:** Mermaid `base` theme fed from tokens (white nodes, `--border-strong` outlines, no shadows). `class <node> accent` marks the one node that matters most.
 
 ---
 
@@ -1226,4 +1257,5 @@ RULE: quiet neutral structure, a warm accent for intent, full-strength color onl
 
 | Version | Date | Change |
 |---------|------|--------|
-| 1.0 | 2026-10-07 | First release. |
+| 1.0 | 2026-10-07 | First release (as "Operations UI", orange default accent). |
+| 1.1 | 2026-10-13 | Renamed "Cobalt UI". Default accent is now cobalt (`#2F6FEB`); orange becomes a preset. Category 2 is now copper (`#E07A3F`) so data never blends into cobalt indicators; the orange preset restores slate blue, and the teal preset now swaps category 3 to slate blue. Contrast table updated: the cobalt primary button meets WCAG AA by default. Added offline font guidance, two anti-patterns, and an adoption appendix for the learning library. |
