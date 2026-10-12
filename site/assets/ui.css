@@ -300,4 +300,15 @@ code { font: 400 13px/20px var(--font-mono); background: var(--surface-subtle); 
 .ops-popover .ops-heading { font-size: 14px; line-height: 20px; }
 .ops-popover p { color: var(--text-secondary); margin-top: var(--space-1); }
 
-@media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; animation: none !important; } }
+/* ---------- page navigation ---------- */
+/* Every link is a full page load; this keeps the rail painted across pages instead of blanking it. */
+@view-transition { navigation: auto; }
+.ops-rail { view-transition-name: ops-rail; }
+::view-transition-group(ops-rail), ::view-transition-new(ops-rail) { animation: none; }
+::view-transition-old(ops-rail) { display: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--duration-fast); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0ms !important; animation: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

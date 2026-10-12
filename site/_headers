@@ -1,0 +1,8 @@
+# Cloudflare static-asset headers. Without these every page load revalidates CSS, JS and
+# fonts before painting, which makes the shell blink on each navigation.
+/assets/*
+  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+
+/assets/vendor/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
