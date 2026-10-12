@@ -38,6 +38,21 @@ a page.
 - Every lesson has at least one diagram; add an interactive widget when moving something
   makes the idea click.
 
+## Learning velocity
+
+These sharpen the style above; they don't replace it.
+
+- **Visual first.** For abstract, mechanical or systemic ideas, lead with the diagram or
+  widget and let the prose explain it, not the other way round.
+- **80/20.** Find the minimum knowledge that gets the user moving on their goal or past their
+  current block, and teach that. Name what was left out so it can be asked for later.
+- **Filter, don't dump.** When given a large source (syllabus, reading list, paper collection,
+  docs), check it against the user's goal and pull out only the few high-impact parts, saying
+  why each one made the cut.
+- **Verified resources only.** When asked for external material, search with subagents,
+  prefer open or official sources, open every link to confirm it exists and says what you
+  claim, and give one line on what each is good for. Never surface a link you haven't checked.
+
 ## Check my understanding
 
 Only when the user says "check me" or tries to explain it back: use the Feynman skill's coach
