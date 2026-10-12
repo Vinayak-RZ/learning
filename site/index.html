@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Learning library</title>
+  <link rel="stylesheet" href="assets/lesson.css">
+  <style>
+    .hero { padding: 3.5rem 0 1.5rem; }
+    .hero h1 { margin-top: 0; }
+    .search { width: 100%; font: inherit; padding: .7rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+    .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 2rem; }
+    .chips button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .area-block h2 { font-size: 1.1rem; margin: 2rem 0 .75rem; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .06em; }
+    .cards { display: grid; gap: .75rem; }
+    .card { display: block; text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.25rem; transition: border-color .15s ease, transform .15s ease; }
+    .card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .card h3 { margin: 0 0 .3rem; font-size: 1.1rem; }
+    .card p { margin: 0; color: var(--ink-soft); font-size: .95rem; }
+    .card .badges { display: flex; gap: .4rem; margin-top: .6rem; flex-wrap: wrap; }
+    .badge { font-size: .75rem; padding: .1rem .5rem; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); color: var(--ink-soft); }
+    .badge.done { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+    .empty { color: var(--ink-soft); }
+    .ask { background: var(--accent-soft); border-radius: var(--radius); padding: 1rem 1.25rem; margin: 2.5rem 0 4rem; }
+    .ask code { background: var(--surface); }
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <section class="hero">
+    <h1>Learning library</h1>
+    <p class="why">Things I wanted to understand, explained plainly. Ask in Cursor to add a new one.</p>
+  </section>
+
+  <label for="q" class="meta">Search</label>
+  <input id="q" class="search" type="search" placeholder="Search topics, tags, ideas…" autocomplete="off">
+  <div class="chips" id="chips" role="group" aria-label="Filter by area"></div>
+
+  <div id="list" aria-live="polite"></div>
+
+  <div class="ask">
+    <strong>Learn something new:</strong> in Cursor, open this repo and type
+    <code>Teach me how lithium batteries age</code> — the lesson appears here.
+  </div>
+</main>
+
+<script src="assets/topics.js"></script>
+<script src="assets/lesson.js"></script>
+<script>
+(function () {
+  const topics = window.LEARNING_TOPICS || [];
+  const areas = window.LEARNING_AREAS || {};
+  const understood = window.Learning.readUnderstood();
+  const list = document.getElementById("list");
+  const chips = document.getElementById("chips");
+  const q = document.getElementById("q");
+  let activeArea = "all";
+
+  const usedAreas = Object.keys(areas).filter((a) => topics.some((t) => t.area === a));
+  [["all", "All"], ...usedAreas.map((a) => [a, areas[a]])].forEach(([key, label]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = key === "all" ? `All (${topics.length})` : label;
+    b.dataset.area = key;
+    b.addEventListener("click", () => { activeArea = key; render(); });
+    chips.appendChild(b);
+  });
+
+  function matches(t, text) {
+    if (!text) return true;
+    const hay = [t.title, t.summary, ...(t.tags || []), areas[t.area]].join(" ").toLowerCase();
+    return text.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
+  }
+
+  function card(t) {
+    const a = document.createElement("a");
+    a.className = "card";
+    a.href = `topics/${t.id}.html`;
+    const h = document.createElement("h3"); h.textContent = t.title;
+    const p = document.createElement("p"); p.textContent = t.summary;
+    const badges = document.createElement("div"); badges.className = "badges";
+    const add = (text, cls) => { const s = document.createElement("span"); s.className = "badge " + (cls || ""); s.textContent = text; badges.appendChild(s); };
+    if (understood[t.id]) add("Understood ✓", "done");
+    if (t.interactive) add("Interactive");
+    (t.tags || []).forEach((tag) => add(tag));
+    add(t.learned);
+    a.append(h, p, badges);
+    return a;
+  }
+
+  function render() {
+    chips.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.area === activeArea)));
+    const visible = topics.filter((t) => (activeArea === "all" || t.area === activeArea) && matches(t, q.value.trim()));
+    list.innerHTML = "";
+    if (!visible.length) {
+      const p = document.createElement("p"); p.className = "empty";
+      p.textContent = topics.length ? "Nothing matches that yet." : "No lessons yet.";
+      list.appendChild(p);
+      return;
+    }
+    Object.keys(areas).forEach((area) => {
+      const group = visible.filter((t) => t.area === area);
+      if (!group.length) return;
+      const block = document.createElement("section"); block.className = "area-block";
+      const h = document.createElement("h2"); h.textContent = areas[area];
+      const cards = document.createElement("div"); cards.className = "cards";
+      group.forEach((t) => cards.appendChild(card(t)));
+      block.append(h, cards);
+      list.appendChild(block);
+    });
+  }
+
+  q.addEventListener("input", render);
+  render();
+})();
+</script>
+</body>
+</html>

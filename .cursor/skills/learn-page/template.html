@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{TITLE}} · Learning</title>
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="{{AREA}}/{{SLUG}}">
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="home" href="../../index.html">← Library</a>
+    <span class="meta">{{AREA_LABEL}}</span>
+  </div>
+  <div class="progress" aria-hidden="true"></div>
+</header>
+
+<main class="wrap">
+  <section class="lesson-head">
+    <span class="area-tag">{{AREA_LABEL}}</span>
+    <h1>{{TITLE}}</h1>
+    <p class="why">{{ONE_LINE_WHY_IT_MATTERS}}</p>
+  </section>
+
+  <div class="core">
+    <div class="label">In one sentence</div>
+    <p class="thesis">{{THESIS}}</p>
+    <div class="label">The picture to hold</div>
+    <p class="picture">{{MASTER_ANALOGY}}</p>
+  </div>
+
+  <h2>How it works</h2>
+  <p>{{SHORT_LEAD_IN}}</p>
+
+  <div class="steps">
+    <ol>
+      <li><strong>{{STEP_TITLE}}.</strong> {{STEP_TEXT_WITH <span class="term" data-def="plain-words definition">term</span>}}</li>
+      <!-- 3–7 steps -->
+    </ol>
+  </div>
+
+  <figure class="diagram">
+    <pre class="mermaid">
+flowchart LR
+    A["Short label"] --> B["Short label"]
+    </pre>
+    <figcaption>{{WHAT_TO_NOTICE_IN_THE_DIAGRAM}}</figcaption>
+  </figure>
+
+  <!-- OPTIONAL interactive widget: only when moving something makes the idea click.
+  <h2>Try it: {{NAME}}</h2>
+  <div class="widget">
+    <p class="hint">What to try first.</p>
+    ... controls, <canvas> or inline <svg>, and <p class="readout" aria-live="polite"> describing the result in words ...
+  </div>
+  -->
+
+  <h2>Where you'll meet it</h2>
+  <p>{{CONCRETE_REAL_WORLD_EXAMPLES — prefer ones relevant to building a startup}}</p>
+
+  <div class="callout">
+    <span class="label">Where the picture breaks</span>
+    <ul>
+      <li>{{LIMIT_OF_THE_ANALOGY}}</li>
+    </ul>
+  </div>
+
+  <h2>Think it through</h2>
+  <div class="think">
+    <p class="situation">{{REAL_SITUATION_QUESTION}}</p>
+    <div class="options">
+      <button type="button" data-right="false" data-why="{{WHY_NOT}}">{{OPTION}}</button>
+      <button type="button" data-right="true" data-why="{{WHY_YES}}">{{OPTION}}</button>
+      <button type="button" data-right="false" data-why="{{WHY_NOT}}">{{OPTION}}</button>
+    </div>
+    <p class="feedback" hidden></p>
+  </div>
+
+  <h2>Go deeper (only if you want)</h2>
+  <p class="meta">Each one is a prompt. Copy it and paste it into Cursor; the deep dive gets added to this page.</p>
+  <ul class="deeper-list">
+    <li><span>{{DEEPER_DIRECTION}}</span>
+      <button type="button" data-copy="Go deeper on the {{SHORT_TOPIC}} lesson: {{DIRECTION}}">Copy prompt</button></li>
+  </ul>
+
+  <!-- deep-dives: new <details class="deep-dive"> sections are appended here -->
+
+  <h2>Words introduced here</h2>
+  <dl class="glossary">
+    <dt>{{TERM}}</dt><dd>{{PLAIN_DEFINITION}}</dd>
+  </dl>
+
+  <footer class="lesson-foot">
+    <button type="button" class="got-it" aria-pressed="false">I've got the core of this</button>
+    <span class="meta">Learned {{YYYY-MM-DD}}</span>
+  </footer>
+</main>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/lesson.js"></script>
+</body>
+</html>

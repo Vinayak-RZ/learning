@@ -1,40 +1,47 @@
 # Learning
 
-A workspace for learning any topic quickly with Cursor as the tutor: software, electrical
-engineering, AI, manufacturing, psychology, or whatever a project needs right now.
+A personal learning website where Cursor's coding agent is the tutor. Ask about anything
+(software, electrical engineering, AI, manufacturing, psychology, whatever a project needs)
+and the agent writes an interactive lesson page: the core idea first, in plain words, with
+diagrams and things you can play with. Depth only when you ask for it.
 
-The goal is not long-term study. It is to understand the core of something today, explained
-clearly and without jargon, with diagrams, and to go deeper only when I choose to.
+No API keys, no servers, no build step, no accounts.
 
-## How to use it
+## Use it
 
-Open this folder in Cursor and ask in the chat.
+1. **Ask in Cursor** (with this folder open):
 
-| Say | You get |
-|---|---|
-| `Teach me how a transformer steps down voltage` | A clear surface explanation: one-sentence summary, an analogy, how it works step by step, a diagram, a real example, where the analogy breaks, and ways to go deeper |
-| `Go deeper on the maths` | Only that part, in depth, building on the surface picture |
-| `Check me` | You explain it back; the agent points out gaps one at a time |
-| `Don't save` | Skip writing the note for this topic |
+   | Say | You get |
+   |---|---|
+   | `Teach me how a transformer steps down voltage` | A new lesson page in the library |
+   | `Go deeper on the transformer lesson: the maths` | A deep-dive section added to that page |
+   | `Check me on PID controllers` | You explain it back; the agent points out gaps |
 
-Each topic is saved as a note in `notes/<area>/<topic>.md`. Open it with **Markdown: Open
-Preview** (`Ctrl+Shift+V`) to see the diagrams rendered.
+2. **Read it**: double-click `site/index.html`. It opens in your browser, offline.
 
-## How it works
+Every lesson page has:
 
-- `.cursor/rules/learning.mdc` is always on. It sets the default depth (surface first), the
-  answer shape, plain-language rules, and requires a diagram in every explanation.
-- `.cursor/skills/feynman-technique/` is the explanation method: mechanism before names, one
-  analogy carried through, every new term defined at first use, honest about simplifications.
-- Diagrams are Mermaid (text that the markdown preview draws as a chart). No extra tools.
-- No external apps or API keys. The coding agent does all the teaching.
+- a one-sentence core idea and one analogy to hold onto
+- step-by-step "how it works" you click through
+- at least one diagram, and an interactive simulation when it helps
+- hover tooltips that explain every technical word
+- real-world examples, and where the analogy stops being true
+- "think it through" situations that explain the reasoning behind every answer
+- "go deeper" prompts you copy back into Cursor
+- an "I've got the core of this" marker, saved in your browser
 
-## Layout
+## How it's built
 
 ```
-.cursor/rules/learning.mdc       always-on learning behaviour
-.cursor/skills/feynman-technique the explanation method
-notes/_template.md               shape of a saved topic note
-notes/<area>/                    one file per topic
-docs/research/                   why the repo is set up this way
+.cursor/rules/learning.mdc          always on: surface first, plain words, lessons go to the site
+.cursor/skills/feynman-technique/   how to explain (mechanism before names, honest analogies)
+.cursor/skills/learn-page/          how to build a lesson page, plus the page template
+site/index.html                     the library: search and filter by area
+site/assets/                        shared look and behaviour; Mermaid bundled for offline diagrams
+site/assets/topics.js               the list of lessons the library shows
+site/topics/<area>/<slug>.html      one lesson per topic
+docs/research/                      why it's set up this way
 ```
+
+Plain HTML, CSS and JavaScript, so it can be hosted anywhere static (for example GitHub Pages)
+if you ever want to share it.
