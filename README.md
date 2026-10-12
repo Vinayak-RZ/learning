@@ -53,8 +53,14 @@ data colour, and status always shown as a word, not colour alone.
 ## Deploy
 
 Live at <https://learning.vinayak.stamped.work>, served as a static-assets Cloudflare Worker
-(`wrangler.jsonc` points it at `site/`). To publish changes, fill `.env` from `.env.example`,
-then in PowerShell:
+(`wrangler.jsonc` points it at `site/`).
+
+Every push or merged pull request on `main` deploys automatically through
+`.github/workflows/deploy.yml`, then checks that the key pages respond. It reads the
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. You can also run it
+by hand from the Actions tab.
+
+To deploy from your machine instead, fill `.env` from `.env.example`, then in PowerShell:
 
 ```powershell
 Get-Content .env | % { if ($_ -match '^([^#=]+)=(.*)$') { Set-Item "env:$($matches[1])" $matches[2] } }
