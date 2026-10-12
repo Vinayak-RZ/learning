@@ -36,12 +36,19 @@ Every lesson page has:
 .cursor/rules/learning.mdc          always on: surface first, plain words, lessons go to the site
 .cursor/skills/feynman-technique/   how to explain (mechanism before names, honest analogies)
 .cursor/skills/learn-page/          how to build a lesson page, plus the page template
-site/index.html                     the library: search and filter by area
-site/assets/                        shared look and behaviour; Mermaid bundled for offline diagrams
+site/index.html                     the library: counts, area tabs, search
+site/assets/ui.css                  design-system tokens and components
+site/assets/lesson.css, lesson.js   lesson-page pieces and behaviour
+site/assets/vendor/                 Mermaid and the Geist fonts, bundled so it all works offline
 site/assets/topics.js               the list of lessons the library shows
 site/topics/<area>/<slug>.html      one lesson per topic
+docs/cobalt-ui-design-system.md     the design system the site follows
 docs/research/                      why it's set up this way
 ```
+
+The look comes from the **Cobalt UI** design system (`docs/cobalt-ui-design-system.md`): warm
+neutral surfaces, one cobalt accent for whatever needs your attention, copper as the second
+data colour, and status always shown as a word, not colour alone.
 
 Plain HTML, CSS and JavaScript, so it can be hosted anywhere static (for example GitHub Pages)
 if you ever want to share it.

@@ -3,46 +3,80 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Learning library</title>
+  <title>Library · Learning</title>
+  <link rel="stylesheet" href="assets/ui.css">
   <link rel="stylesheet" href="assets/lesson.css">
   <style>
-    .hero { padding: 3.5rem 0 1.5rem; }
-    .hero h1 { margin-top: 0; }
-    .search { width: 100%; font: inherit; padding: .7rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
-    .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 2rem; }
-    .chips button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-    .area-block h2 { font-size: 1.1rem; margin: 2rem 0 .75rem; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .06em; }
-    .cards { display: grid; gap: .75rem; }
-    .card { display: block; text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.25rem; transition: border-color .15s ease, transform .15s ease; }
-    .card:hover { border-color: var(--accent); transform: translateY(-1px); }
-    .card h3 { margin: 0 0 .3rem; font-size: 1.1rem; }
-    .card p { margin: 0; color: var(--ink-soft); font-size: .95rem; }
-    .card .badges { display: flex; gap: .4rem; margin-top: .6rem; flex-wrap: wrap; }
-    .badge { font-size: .75rem; padding: .1rem .5rem; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); color: var(--ink-soft); }
-    .badge.done { background: var(--good-soft); border-color: var(--good); color: var(--good); }
-    .empty { color: var(--ink-soft); }
-    .ask { background: var(--accent-soft); border-radius: var(--radius); padding: 1rem 1.25rem; margin: 2.5rem 0 4rem; }
-    .ask code { background: var(--surface); }
+    .library-toolbar { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-4) 0; }
+    .library-toolbar .ops-input { flex: 1; max-width: 360px; }
+    .library-title { font: 600 14px/20px var(--font-sans); color: var(--text-primary); text-decoration: none; }
+    .library-title:hover { color: var(--accent-700); text-decoration: underline; }
+    .library-summary { color: var(--text-secondary); margin-top: var(--space-1); max-width: 64ch; }
+    .library-empty { padding: var(--space-5) 0; color: var(--text-secondary); }
+    @media (max-width: 767px) { .library-hide-sm { display: none; } }
   </style>
 </head>
 <body>
-<main class="wrap">
-  <section class="hero">
-    <h1>Learning library</h1>
-    <p class="why">Things I wanted to understand, explained plainly. Ask in Cursor to add a new one.</p>
-  </section>
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="index.html" aria-label="Learning library home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="index.html" aria-current="page" title="Library">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
 
-  <label for="q" class="meta">Search</label>
-  <input id="q" class="search" type="search" placeholder="Search topics, tags, ideas…" autocomplete="off">
-  <div class="chips" id="chips" role="group" aria-label="Filter by area"></div>
+  <div class="ops-workspace">
+    <div class="ops-crumbs ops-label">
+      <span aria-current="page">Library</span>
+    </div>
 
-  <div id="list" aria-live="polite"></div>
+    <main class="ops-content ops-content--wide">
+      <header class="ops-page-header">
+        <div class="ops-label">Learning library</div>
+        <h1 class="ops-display">Things I wanted to understand, explained plainly.</h1>
+      </header>
 
-  <div class="ask">
-    <strong>Learn something new:</strong> in Cursor, open this repo and type
-    <code>Teach me how lithium batteries age</code> — the lesson appears here.
+      <div class="ops-stack">
+        <section class="ops-section" aria-label="Summary">
+          <div class="ops-kpis" id="kpis"></div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-tabs" role="tablist" aria-label="Filter by area" id="tabs"></div>
+          <div class="library-toolbar">
+            <label class="ops-sr" for="q">Search lessons</label>
+            <input id="q" class="ops-input" type="search" placeholder="Search topics, tags, ideas" autocomplete="off">
+            <span class="ops-meta" id="count" aria-live="polite"></span>
+          </div>
+            <table class="ops-table">
+              <thead>
+                <tr>
+                  <th scope="col">Lesson</th>
+                  <th scope="col">Area</th>
+                  <th scope="col" class="library-hide-sm">Status</th>
+                  <th scope="col" class="num library-hide-sm">Learned</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div>
+              <span class="ops-label">Learn something new</span>
+              <h2 class="ops-title">Ask in Cursor</h2>
+            </div>
+          </div>
+          <p class="ops-inset">With this repo open, type <code>Teach me how lithium batteries age</code>. The lesson is written into this library. Add <code>go deeper on …</code> later for the maths or internals.</p>
+        </section>
+      </div>
+    </main>
   </div>
-</main>
+</div>
 
 <script src="assets/topics.js"></script>
 <script src="assets/lesson.js"></script>
@@ -51,66 +85,104 @@
   const topics = window.LEARNING_TOPICS || [];
   const areas = window.LEARNING_AREAS || {};
   const understood = window.Learning.readUnderstood();
-  const list = document.getElementById("list");
-  const chips = document.getElementById("chips");
+  const rows = document.getElementById("rows");
+  const tabs = document.getElementById("tabs");
   const q = document.getElementById("q");
+  const count = document.getElementById("count");
   let activeArea = "all";
 
-  const usedAreas = Object.keys(areas).filter((a) => topics.some((t) => t.area === a));
-  [["all", "All"], ...usedAreas.map((a) => [a, areas[a]])].forEach(([key, label]) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = key === "all" ? `All (${topics.length})` : label;
-    b.dataset.area = key;
-    b.addEventListener("click", () => { activeArea = key; render(); });
-    chips.appendChild(b);
-  });
-
-  function matches(t, text) {
-    if (!text) return true;
-    const hay = [t.title, t.summary, ...(t.tags || []), areas[t.area]].join(" ").toLowerCase();
-    return text.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
+  function node(tag, className, text) {
+    const n = document.createElement(tag);
+    if (className) n.className = className;
+    if (text !== undefined) n.textContent = text;
+    return n;
   }
 
-  function card(t) {
-    const a = document.createElement("a");
-    a.className = "card";
-    a.href = `topics/${t.id}.html`;
-    const h = document.createElement("h3"); h.textContent = t.title;
-    const p = document.createElement("p"); p.textContent = t.summary;
-    const badges = document.createElement("div"); badges.className = "badges";
-    const add = (text, cls) => { const s = document.createElement("span"); s.className = "badge " + (cls || ""); s.textContent = text; badges.appendChild(s); };
-    if (understood[t.id]) add("Understood ✓", "done");
-    if (t.interactive) add("Interactive");
-    (t.tags || []).forEach((tag) => add(tag));
-    add(t.learned);
-    a.append(h, p, badges);
-    return a;
-  }
-
-  function render() {
-    chips.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.area === activeArea)));
-    const visible = topics.filter((t) => (activeArea === "all" || t.area === activeArea) && matches(t, q.value.trim()));
-    list.innerHTML = "";
-    if (!visible.length) {
-      const p = document.createElement("p"); p.className = "empty";
-      p.textContent = topics.length ? "Nothing matches that yet." : "No lessons yet.";
-      list.appendChild(p);
-      return;
-    }
-    Object.keys(areas).forEach((area) => {
-      const group = visible.filter((t) => t.area === area);
-      if (!group.length) return;
-      const block = document.createElement("section"); block.className = "area-block";
-      const h = document.createElement("h2"); h.textContent = areas[area];
-      const cards = document.createElement("div"); cards.className = "cards";
-      group.forEach((t) => cards.appendChild(card(t)));
-      block.append(h, cards);
-      list.appendChild(block);
+  function renderKpis() {
+    const usedAreas = new Set(topics.map((t) => t.area));
+    const done = topics.filter((t) => understood[t.id]).length;
+    const kpis = [
+      ["Lessons", topics.length, "in the library"],
+      ["Understood", done, topics.length ? `${Math.round((done / topics.length) * 100)}% of lessons` : "none yet"],
+      ["Areas", usedAreas.size, "of " + Object.keys(areas).length],
+      ["Interactive", topics.filter((t) => t.interactive).length, "with a simulation"],
+    ];
+    const wrap = document.getElementById("kpis");
+    kpis.forEach(([label, value, meta]) => {
+      const k = node("div", "ops-kpi");
+      k.append(node("div", "ops-label", label), node("div", "ops-kpi__value", String(value)), node("div", "ops-meta", meta));
+      wrap.appendChild(k);
     });
   }
 
+  function renderTabs() {
+    const entries = [["all", "All", topics.length]];
+    Object.entries(areas).forEach(([key, a]) => {
+      const n = topics.filter((t) => t.area === key).length;
+      if (n) entries.push([key, a.label, n]);
+    });
+    entries.forEach(([key, label, n]) => {
+      const b = node("button", "ops-tab");
+      b.type = "button";
+      b.setAttribute("role", "tab");
+      b.dataset.area = key;
+      b.append(label, node("span", "ops-tag", String(n)));
+      b.addEventListener("click", () => { activeArea = key; render(); });
+      tabs.appendChild(b);
+    });
+  }
+
+  function matches(t, text) {
+    if (!text) return true;
+    const hay = [t.title, t.summary, ...(t.tags || []), areas[t.area]?.label].join(" ").toLowerCase();
+    return text.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
+  }
+
+  function row(t) {
+    const tr = node("tr");
+    const lesson = node("td");
+    const link = node("a", "library-title", t.title);
+    link.href = `topics/${t.id}.html`;
+    const summary = node("p", "library-summary", t.summary);
+    const tags = node("div", "ops-tags");
+    tags.style.marginTop = "var(--space-2)";
+    if (t.interactive) tags.appendChild(node("span", "ops-tag", "Interactive"));
+    (t.tags || []).forEach((tag) => tags.appendChild(node("span", "ops-tag", tag)));
+    lesson.append(link, summary, tags);
+
+    const area = node("td");
+    const a = areas[t.area] || areas.other;
+    area.appendChild(node("span", "ops-tag " + a.cat, a.label));
+
+    const status = node("td", "library-hide-sm");
+    const tag = node("span", "ops-tag " + (understood[t.id] ? "ops-tag--success" : ""));
+    tag.append(node("span", "ops-dot"), understood[t.id] ? "Understood" : "Not yet");
+    status.appendChild(tag);
+
+    const learned = node("td", "num ops-meta library-hide-sm", t.learned);
+    tr.append(lesson, area, status, learned);
+    return tr;
+  }
+
+  function render() {
+    tabs.querySelectorAll(".ops-tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.area === activeArea)));
+    const visible = topics.filter((t) => (activeArea === "all" || t.area === activeArea) && matches(t, q.value.trim()));
+    rows.replaceChildren();
+    count.textContent = `${visible.length} of ${topics.length} lessons`;
+    if (!visible.length) {
+      const tr = node("tr");
+      const td = node("td", "library-empty", topics.length ? "Nothing matches that search." : "No lessons yet. Ask in Cursor to add the first one.");
+      td.colSpan = 4;
+      tr.appendChild(td);
+      rows.appendChild(tr);
+      return;
+    }
+    visible.forEach((t) => rows.appendChild(row(t)));
+  }
+
   q.addEventListener("input", render);
+  renderKpis();
+  renderTabs();
   render();
 })();
 </script>

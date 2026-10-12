@@ -1,80 +1,92 @@
 /**
- * Shared behaviour for every lesson page. Pages opt in by markup only:
- *   <span class="term" data-def="...">word</span>   hover/focus tooltip
- *   <div class="steps"><ol><li>...</li></ol></div>   click-through steps
- *   <div class="think">...</div>                      "think it through" prompts
- *   <button class="got-it">                           mark lesson understood
- *   <button data-copy="...">                          copy a prompt to the clipboard
- *   <pre class="mermaid">                             diagrams (needs vendor/mermaid.min.js)
+ * Shared behaviour for the library and lesson pages. Pages opt in by markup only:
+ *   <span class="term" data-def="...">word</span>     popover definition on hover/focus
+ *   <ol class="lesson-steps">                          click-through steps (adds its own controls)
+ *   <div class="lesson-think">                         "think it through" situations
+ *   <button data-got-it>                               mark lesson understood (localStorage)
+ *   <button data-copy="...">                           copy a prompt to the clipboard
+ *   <pre class="mermaid">                              diagrams (needs vendor/mermaid.min.js)
  */
 (function () {
   const STORAGE_KEY = "learning.understood";
+  const COPY_RESET_MS = 1800;
 
   function readUnderstood() {
     try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { return {}; }
   }
   function writeUnderstood(map) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(map)); } catch { /* storage blocked: feature degrades silently */ }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(map)); } catch { /* storage blocked: marker just won't persist */ }
+  }
+  function token(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
   }
 
   function initTerms() {
-    const tip = document.createElement("div");
-    tip.className = "term-tip";
-    tip.setAttribute("role", "tooltip");
-    tip.id = "term-tip";
-    document.body.appendChild(tip);
+    const terms = document.querySelectorAll(".term[data-def]");
+    if (!terms.length) return;
+    const pop = el("div", "ops-popover");
+    pop.id = "term-popover";
+    pop.setAttribute("role", "tooltip");
+    document.body.appendChild(pop);
 
-    function show(el) {
-      tip.innerHTML = "";
-      const title = document.createElement("strong");
-      title.textContent = el.dataset.term || el.textContent.trim();
-      const body = document.createElement("span");
-      body.textContent = el.dataset.def;
-      tip.append(title, body);
-      const r = el.getBoundingClientRect();
-      tip.classList.add("show");
-      const tw = tip.offsetWidth, th = tip.offsetHeight;
-      const left = Math.min(Math.max(8, r.left + r.width / 2 - tw / 2), window.innerWidth - tw - 8);
-      const top = r.top - th - 8 < 8 ? r.bottom + 8 : r.top - th - 8;
-      tip.style.left = left + "px";
-      tip.style.top = top + "px";
-      el.setAttribute("aria-describedby", "term-tip");
+    function show(term) {
+      pop.replaceChildren(el("div", "ops-heading", term.dataset.term || term.textContent.trim()), el("p", "", term.dataset.def));
+      pop.classList.add("is-open");
+      const r = term.getBoundingClientRect();
+      const gap = 8;
+      const left = Math.min(Math.max(gap, r.left + r.width / 2 - pop.offsetWidth / 2), window.innerWidth - pop.offsetWidth - gap);
+      const above = r.top - pop.offsetHeight - gap;
+      pop.style.left = left + "px";
+      pop.style.top = (above < gap ? r.bottom + gap : above) + "px";
+      term.setAttribute("aria-describedby", pop.id);
     }
-    function hide(el) {
-      tip.classList.remove("show");
-      el.removeAttribute("aria-describedby");
+    function hide(term) {
+      pop.classList.remove("is-open");
+      term.removeAttribute("aria-describedby");
     }
-
-    document.querySelectorAll(".term[data-def]").forEach((el) => {
-      el.tabIndex = 0;
-      el.addEventListener("mouseenter", () => show(el));
-      el.addEventListener("mouseleave", () => hide(el));
-      el.addEventListener("focus", () => show(el));
-      el.addEventListener("blur", () => hide(el));
+    terms.forEach((term) => {
+      term.tabIndex = 0;
+      term.addEventListener("mouseenter", () => show(term));
+      term.addEventListener("mouseleave", () => hide(term));
+      term.addEventListener("focus", () => show(term));
+      term.addEventListener("blur", () => hide(term));
     });
-    window.addEventListener("scroll", () => tip.classList.remove("show"), { passive: true });
+    window.addEventListener("scroll", () => pop.classList.remove("is-open"), { passive: true });
   }
 
   function initSteps() {
-    document.querySelectorAll(".steps").forEach((box) => {
-      const items = [...box.querySelectorAll("ol > li")];
+    document.querySelectorAll("ol.lesson-steps").forEach((list) => {
+      const items = [...list.children];
       if (items.length < 2) return;
       let shown = 1;
-      const controls = document.createElement("div");
-      controls.className = "controls";
-      const next = Object.assign(document.createElement("button"), { className: "primary", textContent: "Next step" });
-      const all = Object.assign(document.createElement("button"), { textContent: "Show all" });
-      const count = Object.assign(document.createElement("span"), { className: "count" });
-      count.setAttribute("aria-live", "polite");
-      controls.append(next, all, count);
-      box.appendChild(controls);
 
-      function render(freshIndex) {
+      const bar = el("div", "lesson-steps-bar");
+      const next = el("button", "ops-btn ops-btn--primary", "Next step");
+      const all = el("button", "ops-btn ops-btn--quiet", "Show all steps");
+      const track = el("div", "ops-progress");
+      const fill = el("span");
+      track.appendChild(fill);
+      track.setAttribute("aria-hidden", "true");
+      const count = el("span", "ops-meta");
+      count.setAttribute("aria-live", "polite");
+      [next, all].forEach((b) => (b.type = "button"));
+      bar.append(next, all, track, count);
+      list.after(bar);
+
+      function render(newIndex) {
         items.forEach((li, i) => {
           li.hidden = i >= shown;
-          li.classList.toggle("fresh", i === freshIndex);
+          li.classList.toggle("is-current", i === shown - 1 && shown < items.length);
+          li.classList.toggle("is-new", i === newIndex);
         });
-        count.textContent = `${shown} of ${items.length}`;
+        count.textContent = `Step ${shown} of ${items.length}`;
+        fill.style.width = (shown / items.length) * 100 + "%";
         next.disabled = all.disabled = shown >= items.length;
       }
       next.addEventListener("click", () => { shown++; render(shown - 1); });
@@ -84,13 +96,18 @@
   }
 
   function initThink() {
-    document.querySelectorAll(".think").forEach((box) => {
-      const feedback = box.querySelector(".feedback");
-      box.querySelectorAll(".options button").forEach((btn) => {
+    document.querySelectorAll(".lesson-think").forEach((box) => {
+      const feedback = box.querySelector(".lesson-feedback");
+      const options = box.querySelectorAll(".lesson-options button");
+      options.forEach((btn) => {
         btn.addEventListener("click", () => {
-          box.querySelectorAll(".options button").forEach((b) => b.classList.remove("picked-good", "picked-bad"));
-          btn.classList.add(btn.dataset.right === "true" ? "picked-good" : "picked-bad");
-          feedback.textContent = btn.dataset.why;
+          options.forEach((b) => { b.setAttribute("aria-pressed", "false"); b.querySelector(".ops-tag")?.remove(); });
+          const isRight = btn.dataset.right === "true";
+          btn.setAttribute("aria-pressed", "true");
+          const tag = el("span", "ops-tag " + (isRight ? "ops-tag--success" : "ops-tag--warning"));
+          tag.append(el("span", "ops-dot"), isRight ? "Right" : "Not quite");
+          btn.appendChild(tag);
+          feedback.replaceChildren(el("div", "ops-label", "Why"), el("p", "", btn.dataset.why));
           feedback.hidden = false;
         });
       });
@@ -98,15 +115,25 @@
   }
 
   function initGotIt() {
-    const btn = document.querySelector(".got-it");
+    const btn = document.querySelector("[data-got-it]");
     if (!btn) return;
+    const status = document.querySelector("[data-got-it-status]");
     const id = document.body.dataset.topicId;
     const map = readUnderstood();
-    const render = () => {
-      const on = Boolean(map[id]);
-      btn.setAttribute("aria-pressed", String(on));
-      btn.textContent = on ? "Understood ✓" : "I've got the core of this";
-    };
+    function render() {
+      const date = map[id];
+      btn.className = "ops-btn " + (date ? "ops-btn--quiet" : "ops-btn--primary");
+      btn.textContent = date ? "Mark as not yet" : "I've got the core of this";
+      btn.setAttribute("aria-pressed", String(Boolean(date)));
+      if (status) {
+        status.replaceChildren();
+        if (date) {
+          const tag = el("span", "ops-tag ops-tag--success");
+          tag.append(el("span", "ops-dot"), "Understood");
+          status.append(tag, el("span", "ops-meta", " " + date));
+        }
+      }
+    }
     btn.addEventListener("click", () => {
       if (map[id]) delete map[id]; else map[id] = new Date().toLocaleDateString("en-CA");
       writeUnderstood(map);
@@ -117,25 +144,25 @@
 
   function initCopy() {
     document.querySelectorAll("button[data-copy]").forEach((btn) => {
+      const original = btn.textContent;
       btn.addEventListener("click", async () => {
-        const original = btn.textContent;
         try {
           await navigator.clipboard.writeText(btn.dataset.copy);
-          btn.textContent = "Copied — paste in Cursor";
+          btn.textContent = "Copied, paste in Cursor";
         } catch {
           btn.textContent = "Copy failed";
         }
-        setTimeout(() => (btn.textContent = original), 1800);
+        setTimeout(() => (btn.textContent = original), COPY_RESET_MS);
       });
     });
   }
 
-  function initProgressBar() {
-    const bar = document.querySelector(".progress");
-    if (!bar) return;
+  function initReadingProgress() {
+    const line = document.querySelector(".ops-progress-line");
+    if (!line) return;
     const update = () => {
       const max = document.documentElement.scrollHeight - window.innerHeight;
-      bar.style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + "%";
+      line.style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + "%";
     };
     window.addEventListener("scroll", update, { passive: true });
     update();
@@ -143,18 +170,36 @@
 
   function initMermaid() {
     if (!window.mermaid) return;
-    const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     window.mermaid.initialize({
       startOnLoad: false,
-      theme: dark ? "dark" : "neutral",
       securityLevel: "strict",
-      themeVariables: { fontSize: "16px" },
-      flowchart: { nodeSpacing: 28, rankSpacing: 36, padding: 10, curve: "basis", minNodeWidth: 0 },
+      theme: "base",
+      themeVariables: {
+        fontFamily: token("--font-sans"),
+        fontSize: "14px",
+        background: token("--surface"),
+        primaryColor: token("--surface"),
+        primaryBorderColor: token("--border-strong"),
+        primaryTextColor: token("--text-primary"),
+        secondaryColor: token("--surface-subtle"),
+        tertiaryColor: token("--surface-subtle"),
+        lineColor: token("--text-muted"),
+        edgeLabelBackground: token("--surface"),
+        clusterBkg: token("--surface-subtle"),
+        clusterBorder: token("--border"),
+      },
+      themeCSS: `
+        .node, .node * { filter: none !important; }
+        .node.accent rect, .node.accent polygon, .node.accent circle, .node.accent path {
+          fill: ${token("--accent-50")} !important; stroke: ${token("--accent-500")} !important; }
+        .node.accent .nodeLabel { color: ${token("--accent-700")} !important; font-weight: 600; }
+        .edgeLabel { color: ${token("--text-secondary")}; font-size: 12px; }`,
+      flowchart: { nodeSpacing: 28, rankSpacing: 40, padding: 12, curve: "basis", minNodeWidth: 0 },
     });
     window.mermaid.run({ querySelector: ".mermaid" });
   }
 
-  window.Learning = { readUnderstood };
+  window.Learning = { readUnderstood, token };
 
   document.addEventListener("DOMContentLoaded", () => {
     initTerms();
@@ -162,7 +207,7 @@
     initThink();
     initGotIt();
     initCopy();
-    initProgressBar();
+    initReadingProgress();
     initMermaid();
   });
 })();

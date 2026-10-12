@@ -13,6 +13,27 @@ Explanations follow `.cursor/skills/feynman-technique/SKILL.md` (mechanism befor
 master analogy, every term defined at first use, honest about where the picture breaks).
 This skill decides the **form**: a page in the website.
 
+## Design system
+
+Every page uses the **Cobalt UI** design system: `docs/cobalt-ui-design-system.md`. Its tokens
+and `ops-*` components live in `site/assets/ui.css`; lesson-only pieces (`lesson-*`) live in
+`site/assets/lesson.css`. Build from those classes. Don't add raw hex colours, new font sizes,
+shadows or a second primary button. Read the doc before adding a new kind of component.
+
+| Lesson part | Component |
+|---|---|
+| Core sentence | `ops-reco ops-reco--primary` (the page's one accent block) |
+| Analogy, feedback, notes | `ops-inset` |
+| Each content block | `ops-section` with `ops-section__header` (label + title) |
+| Where the picture breaks | `ops-banner ops-banner--warning` |
+| Presets / toggles | `ops-chip` with `aria-pressed` |
+| Results in words | `ops-tag--success / --warning / --critical` plus a sentence; never colour alone |
+| Glossary | `ops-table` |
+| Area tag | `ops-tag` + the area's `cat` class from `LEARNING_AREAS` in `site/assets/topics.js` |
+
+Light mode only. Only one primary button is visible per region; "I've got the core of this"
+is the page's main one.
+
 ## New topic
 
 1. Pick the area: `software`, `electrical`, `ai`, `manufacturing`, `psychology`, `other`.
@@ -44,7 +65,8 @@ Reference example of a finished lesson: `site/topics/electrical/pid-controller.h
 - **Interactive widget** (optional): add one when changing something and watching the result
   makes the idea click (a slider, a toggle, a small simulation). Write any reusable logic to
   `site/assets/<topic>-sim.js`, verify the behaviour numerically with `node` before writing
-  claims about it, and describe the result in words in a `.readout` element.
+  claims about it, and describe the result in words in a `.lesson-readout` element. Charts
+  follow the design doc's chart rules (§9.12); read colours with `Learning.token("--name")`.
 - **Where you'll meet it**: concrete real cases; prefer ones relevant to building products.
 - **Where the picture breaks**: 1–3 honest limits of the analogy.
 - **Think it through**: 1–3 situations where the user applies the idea. Every option's
@@ -57,9 +79,9 @@ Reference example of a finished lesson: `site/topics/electrical/pid-controller.h
 Append a section before the `deep-dives` marker:
 
 ```html
-<details class="deep-dive" open>
+<details class="lesson-deep-dive" open>
   <summary>Deep dive: {{aspect}}</summary>
-  <div> … </div>
+  <div class="lesson-prose"> … </div>
 </details>
 ```
 
@@ -72,4 +94,6 @@ a diagram or widget where it helps. Remove that item from the "Go deeper" list.
 - Open the page via a local server (`python -m http.server` in `site/`) when a browser tool is
   available and confirm: no console errors, the diagram renders, widgets respond.
 - Every `class="term"` has a `data-def`; links to `../../assets/...` resolve.
+- No horizontal scrolling at phone width (about 390px), and the page passes the design doc's
+  squint test (§15): the accent shows up only where it means something.
 - The library entry exists and its `id` matches `data-topic-id` on the page.

@@ -4,163 +4,224 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How a PID controller keeps things steady · Learning</title>
+  <link rel="stylesheet" href="../../assets/ui.css">
   <link rel="stylesheet" href="../../assets/lesson.css">
 </head>
 <body data-topic-id="electrical/pid-controller">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
 
-<header class="topbar">
-  <div class="wrap">
-    <a class="home" href="../../index.html">← Library</a>
-    <span class="meta">Electrical · Control</span>
-  </div>
-  <div class="progress" aria-hidden="true"></div>
-</header>
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <span>Electrical</span><span class="sep">/</span>
+      <span aria-current="page">PID controller</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
 
-<main class="wrap">
-  <section class="lesson-head">
-    <span class="area-tag">Electrical engineering</span>
-    <h1>How a PID controller keeps things steady</h1>
-    <p class="why">The quiet trick inside thermostats, cruise control, 3D printers, CNC machines and drones.</p>
-  </section>
+    <main class="ops-content ops-content--reading">
+      <header class="ops-page-header">
+        <div class="ops-label">Electrical engineering · Lesson</div>
+        <h1 class="ops-display">How a PID controller keeps things steady</h1>
+        <div class="ops-meta">The quiet trick inside thermostats, cruise control, 3D printers, CNC machines and drones · About 7 min · Interactive</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-2">Electrical engineering</span>
+          <span class="ops-tag">control</span>
+          <span class="ops-tag">manufacturing</span>
+          <span class="ops-tag">embedded</span>
+        </div>
+      </header>
 
-  <div class="core">
-    <div class="label">In one sentence</div>
-    <p class="thesis">A PID controller holds something at a target by checking, many times a second, how far off it is — and nudging the input by three amounts: one for how far off it is <em>now</em>, one for how long it has been off <em>in the past</em>, and one for where it is heading <em>next</em>.</p>
-    <div class="label">The picture to hold</div>
-    <p class="picture">You, in a shower, trying to get the water to exactly the temperature you like by turning one knob.</p>
-  </div>
+      <div class="ops-stack">
 
-  <h2>How it works</h2>
-  <p>Think about what you actually do in that shower. You don't calculate anything. You feel the water, compare it with what you want, and turn the knob. Then you feel again. Click through the steps.</p>
+        <section class="lesson-core" aria-label="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">A PID controller holds something at a target by checking, many times a second, how far off it is, and nudging the input by three amounts: one for how far off it is <strong>now</strong>, one for how long it has been off <strong>in the past</strong>, and one for where it is heading <strong>next</strong>.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>You, in a shower, trying to get the water to exactly the temperature you like by turning one knob.</p>
+          </div>
+        </section>
 
-  <div class="steps">
-    <ol>
-      <li><strong>Pick a target.</strong> You want the water at 38°C. Engineers call this the <span class="term" data-def="The value you want the thing to sit at. Here: 38°C.">setpoint</span>.</li>
-      <li><strong>Measure and compare.</strong> The water feels like 25°C. The gap between what you want and what you have — 13°C too cold — is called the <span class="term" data-def="Target minus what you measured right now. Positive means 'too low', negative means 'too high'.">error</span>. Everything the controller does is a reaction to this one number.</li>
-      <li><strong>Present: push in proportion to the gap.</strong> Big gap, big turn of the knob. Small gap, small turn. This is the <strong>P</strong>, for <span class="term" data-def="'In proportion to': twice the gap means twice the push.">proportional</span>. On its own it has a flaw: as the gap shrinks, the push shrinks too, so it can stall just short of the target.</li>
-      <li><strong>Past: notice a gap that won't go away.</strong> If you've been <em>slightly</em> cold for a whole minute, you keep adding a little more hot water. That running total of "how long and how much I've been off" is the <strong>I</strong>, for <span class="term" data-def="A running total of the error over time. A small gap that lasts a long time adds up to a big push.">integral</span>. It is what finally closes the last stubborn degree.</li>
-      <li><strong>Future: brake before you arrive.</strong> If the water is warming up <em>fast</em>, you ease off the knob before it reaches 38°C, because you know it will keep rising. Reacting to how fast the gap is changing is the <strong>D</strong>, for <span class="term" data-def="How fast something is changing right now. Here: how quickly the gap is shrinking or growing.">derivative</span>. It stops you overshooting.</li>
-      <li><strong>Add the three pushes, move the knob, and repeat.</strong> A real controller does this loop tens to thousands of times a second. Each of the three pushes has its own strength dial, called a <span class="term" data-def="A multiplier that sets how strongly one of the three parts reacts. Choosing these three numbers is called 'tuning'.">gain</span>.</li>
-    </ol>
-  </div>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Think about what you actually do in that shower. You don't calculate anything. You feel the water, compare it with what you want, and turn the knob. Then you feel again.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Pick a target.</strong> You want the water at 38°C. Engineers call this the <span class="term" data-def="The value you want the thing to sit at. Here: 38°C.">setpoint</span>.</li>
+            <li><span class="ops-label">Step 2</span><strong>Measure and compare.</strong> The water feels like 25°C. The gap between what you want and what you have, 13°C too cold, is called the <span class="term" data-def="Target minus what you measured right now. Positive means too low, negative means too high.">error</span>. Everything the controller does is a reaction to this one number.</li>
+            <li><span class="ops-label">Step 3 · Present</span><strong>Push in proportion to the gap.</strong> Big gap, big turn of the knob. Small gap, small turn. This is the <strong>P</strong>, for <span class="term" data-def="In proportion to: twice the gap means twice the push.">proportional</span>. On its own it has a flaw: as the gap shrinks, the push shrinks too, so it can stall just short of the target.</li>
+            <li><span class="ops-label">Step 4 · Past</span><strong>Notice a gap that won't go away.</strong> If you've been slightly cold for a whole minute, you keep adding a little more hot water. That running total of "how long and how much I've been off" is the <strong>I</strong>, for <span class="term" data-def="A running total of the error over time. A small gap that lasts a long time adds up to a big push.">integral</span>. It is what finally closes the last stubborn degree.</li>
+            <li><span class="ops-label">Step 5 · Future</span><strong>Brake before you arrive.</strong> If the water is warming up fast, you ease off the knob before it reaches 38°C, because you know it will keep rising. Reacting to how fast the gap is changing is the <strong>D</strong>, for <span class="term" data-def="How fast something is changing right now. Here: how quickly the gap is shrinking or growing.">derivative</span>. It stops you overshooting.</li>
+            <li><span class="ops-label">Step 6</span><strong>Add the three pushes, move the knob, repeat.</strong> A real controller runs this loop tens to thousands of times a second. Each of the three pushes has its own strength dial, called a <span class="term" data-def="A multiplier that sets how strongly one of the three parts reacts. Choosing these three numbers is called tuning.">gain</span>.</li>
+          </ol>
+        </section>
 
-  <figure class="diagram">
-    <pre class="mermaid">
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">The loop that never stops</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
 flowchart LR
-    T["Target<br/>38°C"] --> C(["Compare"])
+    T["Target 38°C"] --> C(["Compare"])
     C -->|gap| K["P + I + D"]
     K --> V["Knob"]
     V --> W["Water"]
     W --> S["Your skin"]
     S -->|measured| C
-    </pre>
-    <figcaption>Compare the target with what you measure, turn the gap into a push (P + I + D), move the knob, measure again. That circle never stops, and it is called a <span class="term" data-def="A setup where the result of an action is measured and fed back to decide the next action.">feedback loop</span>.</figcaption>
-  </figure>
+    class K accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Compare the target with what you measure, turn the gap into a push (P + I + D), move the knob, measure again. That circle is called a <span class="term" data-def="A setup where the result of an action is measured and fed back to decide the next action.">feedback loop</span>.</p>
+        </section>
 
-  <h2>Try it: the shower</h2>
-  <div class="widget" id="pid-widget">
-    <p class="hint">The water starts cold (15°C). Hot water takes 1.5 seconds to travel up the pipe, so whatever you do arrives late — just like a real shower. Try the presets in order, then play with the dials.</p>
-    <div class="presets" role="group" aria-label="Presets">
-      <button type="button" data-preset="p">1 · Only "present" (P)</button>
-      <button type="button" data-preset="pi">2 · Add "past" (P + I)</button>
-      <button type="button" data-preset="pid">3 · Add "future" (P + I + D)</button>
-      <button type="button" data-preset="eager">4 · Too eager</button>
-    </div>
-    <canvas id="pid-canvas" width="640" height="300" role="img" aria-label="Graph of water temperature over 60 seconds compared to the 38°C target"></canvas>
-    <p class="readout" id="pid-readout" aria-live="polite"></p>
-    <div class="slider">
-      <label for="kp">Present (P)</label>
-      <input id="kp" type="range" min="0" max="0.12" step="0.005">
-      <output for="kp" id="kp-out"></output>
-    </div>
-    <div class="slider">
-      <label for="ki">Past (I)</label>
-      <input id="ki" type="range" min="0" max="0.03" step="0.001">
-      <output for="ki" id="ki-out"></output>
-    </div>
-    <div class="slider">
-      <label for="kd">Future (D)</label>
-      <input id="kd" type="range" min="0" max="0.05" step="0.005">
-      <output for="kd" id="kd-out"></output>
-    </div>
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive</span><h2 class="ops-title" id="sim-title">Try it: the shower</h2></div>
+          </div>
+          <p class="lesson-lead">The water starts cold (15°C). Hot water takes 1.5 seconds to travel up the pipe, so whatever you do arrives late, like a real shower. Try the presets in order, then move the dials.</p>
+          <div class="ops-actions" role="group" aria-label="Presets">
+            <button type="button" class="ops-chip" data-preset="p">1 · Present only (P)</button>
+            <button type="button" class="ops-chip" data-preset="pi">2 · Add past (P + I)</button>
+            <button type="button" class="ops-chip" data-preset="pid">3 · Add future (P + I + D)</button>
+            <button type="button" class="ops-chip" data-preset="eager">4 · Too eager</button>
+          </div>
+          <canvas class="lesson-chart" id="pid-canvas" role="img" aria-label="Water temperature over 60 seconds compared with the 38°C target"></canvas>
+          <div class="lesson-readout" id="pid-readout" aria-live="polite"></div>
+          <div class="lesson-slider">
+            <label for="kp">Present (P)</label>
+            <input id="kp" type="range" min="0" max="0.12" step="0.005">
+            <output for="kp" id="kp-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="ki">Past (I)</label>
+            <input id="ki" type="range" min="0" max="0.03" step="0.001">
+            <output for="ki" id="ki-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="kd">Future (D)</label>
+            <input id="kd" type="range" min="0" max="0.05" step="0.005">
+            <output for="kd" id="kd-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Present only</strong> stalls around 28°C: as the gap shrinks, so does the push, and it never gets there.</li>
+              <li><strong>Adding past</strong> reaches 38°C, but the built-up total overshoots to about 43°C before settling.</li>
+              <li><strong>Adding future</strong> brakes early and lands almost exactly on target in about 6 seconds.</li>
+              <li><strong>Too eager</strong> reacts hard to water that hasn't arrived yet, so it swings hot and cold forever. That delay is why real systems need careful tuning.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p>A <strong>3D printer</strong> holds its nozzle at 210°C with a PID loop driving the heater. A <strong>CNC machine</strong> holds its cutting spindle at a set speed even when the tool bites into metal and slows it down. A <strong>drone</strong> runs several loops hundreds of times a second to stay level when wind pushes it.</p>
+          <p>A factory oven, a car's cruise control, and the battery charger in your phone all do the same thing: measure, compare, push. If your startup builds anything with a heater, a motor or a pump, there is almost certainly a PID loop inside, usually a few lines of code running on a <span class="term" data-def="A tiny, cheap computer on a single chip that runs one program to control a device: the brain inside most electronics.">microcontroller</span>.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the shower picture breaks
+          </div>
+          <ul>
+            <li>A real controller doesn't feel or guess. It does the same exact arithmetic every cycle and knows only one number: the error.</li>
+            <li>The past part can misbehave in a way you never would. If the knob is already fully open and the water still isn't hot enough, the running total keeps growing, and when the water finally warms up it overshoots badly. Real controllers include a guard against this.</li>
+            <li>Dial settings that work for one system are useless for another. A shower's settings would make a drone flip over.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your 3D printer is set to 210°C, but the nozzle always settles at 205°C and stays there. Which part is too weak?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="More present push makes it react harder, but P alone always leaves a gap: the closer it gets, the weaker it pushes. A steady, stubborn gap is the past part's job.">The present part (P)</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="A small gap that never goes away is exactly what the past part exists to fix. It keeps adding up that 5°C until the push is big enough to close it.">The past part (I)</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The future part reacts to how fast things are changing. A gap that sits still at 5°C isn't changing at all, so D does nothing about it.">The future part (D)</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">You move a factory oven's temperature sensor to a spot where it notices changes 30 seconds late. Same settings as before. What probably happens?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The controller only knows what the sensor tells it. Reading late means it keeps pushing heat after the oven is already hot enough, like the too-eager preset.">Nothing changes; it's the same oven</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Late information makes the controller act on stale news, so it overshoots and swings: the shower with a longer pipe. You would need gentler dial settings.">It overshoots and swings back and forth</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Delay doesn't make it calmly slower. It makes it over-react, because it keeps pushing on old information.">It reaches the target more slowly but smoothly</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>The maths: the one-line formula and what each piece means</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the PID lesson: the maths behind the formula">Copy prompt</button></li>
+            <li><span>How engineers pick the three dial settings</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the PID lesson: how engineers tune the three gains">Copy prompt</button></li>
+            <li><span>Why the past part can blow up, and the guard against it</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the PID lesson: integral windup and how controllers prevent it">Copy prompt</button></li>
+            <li><span>What a PID loop looks like as code on a microcontroller</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the PID lesson: what a PID loop looks like in code on a microcontroller">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Setpoint</strong></td><td>The target value you want to hold, for example 38°C.</td></tr>
+              <tr><td><strong>Error</strong></td><td>Target minus what you measured right now.</td></tr>
+              <tr><td><strong>Proportional (P)</strong></td><td>Push in proportion to the gap right now.</td></tr>
+              <tr><td><strong>Integral (I)</strong></td><td>Push based on the running total of the gap over time.</td></tr>
+              <tr><td><strong>Derivative (D)</strong></td><td>Push based on how fast the gap is changing.</td></tr>
+              <tr><td><strong>Gain</strong></td><td>The strength dial for one of the three parts.</td></tr>
+              <tr><td><strong>Feedback loop</strong></td><td>Measure the result, feed it back, decide the next action, repeat.</td></tr>
+              <tr><td><strong>Microcontroller</strong></td><td>A tiny one-chip computer that runs a device.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-13</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+    </main>
   </div>
-
-  <div class="callout insight">
-    <span class="label">What the presets show</span>
-    <ul>
-      <li><strong>P alone</strong> stalls around 28°C: as the gap shrinks, so does the push, and it never quite gets there.</li>
-      <li><strong>Adding I</strong> reaches 38°C, but the built-up "past" overshoots to about 43°C before settling.</li>
-      <li><strong>Adding D</strong> brakes early, so it lands almost exactly on target in about 6 seconds.</li>
-      <li><strong>Too eager</strong> reacts hard to water that hasn't arrived yet, so it swings scalding-to-cold forever. That delay is why real systems need careful tuning.</li>
-    </ul>
-  </div>
-
-  <h2>Where you'll meet it</h2>
-  <p>A <strong>3D printer</strong> holds its nozzle at 210°C with a PID loop driving the heater. A <strong>CNC machine</strong> holds its cutting spindle at a set speed even when the tool bites into metal and slows it down. A <strong>drone</strong> runs several loops hundreds of times a second to stay level when wind pushes it. A <strong>factory oven</strong>, a <strong>car's cruise control</strong>, and the <strong>battery charger</strong> in your phone all do the same thing: measure, compare, push. If your startup builds anything with a heater, a motor or a pump, there is almost certainly a PID loop inside, usually a few lines of code running on a <span class="term" data-def="A tiny, cheap computer on a single chip that runs one program to control a device — the 'brain' inside most electronics.">microcontroller</span>.</p>
-
-  <div class="callout">
-    <span class="label">Where the shower picture breaks</span>
-    <ul>
-      <li>A real controller doesn't "feel" or guess; it does the same exact arithmetic every cycle. It has no idea what a shower is, only the one number called the error.</li>
-      <li>The "past" part can misbehave in a way you never would: if the knob is already fully open and still not hot enough, the running total keeps growing, and when the water finally warms up it massively overshoots. Real controllers include a guard against this.</li>
-      <li>The three dial settings that work for one system are useless for another. A shower's settings would make a drone flip over.</li>
-    </ul>
-  </div>
-
-  <h2>Think it through</h2>
-
-  <div class="think">
-    <p class="situation">Your 3D printer is set to 210°C, but the nozzle always settles at 205°C and stays there. Which part is too weak?</p>
-    <div class="options">
-      <button type="button" data-right="false" data-why="Not quite. More 'present' push makes it react harder, but P alone always leaves a gap — the closer it gets, the weaker it pushes. A stubborn, steady gap is the 'past' part's job.">The "present" part (P)</button>
-      <button type="button" data-right="true" data-why="Yes. A small gap that never goes away is exactly what the 'past' part exists to fix: it keeps adding up that 5°C until the push is big enough to close it.">The "past" part (I)</button>
-      <button type="button" data-right="false" data-why="Not this one. The 'future' part reacts to how fast things are changing. A gap that sits still at 5°C isn't changing at all, so D does nothing about it.">The "future" part (D)</button>
-    </div>
-    <p class="feedback" hidden></p>
-  </div>
-
-  <div class="think">
-    <p class="situation">You move a factory oven's temperature sensor to a spot where it notices changes 30 seconds late. With the same settings as before, what probably happens?</p>
-    <div class="options">
-      <button type="button" data-right="false" data-why="The controller only knows what the sensor tells it. Reading late means it keeps pushing heat after the oven is already hot enough — like the 'too eager' preset.">Nothing changes; the oven is the same oven</button>
-      <button type="button" data-right="true" data-why="Right. Late information makes the controller act on stale news, so it overshoots and swings — the shower with a longer pipe. You would have to turn the dials down to make it gentler.">It overshoots and swings back and forth</button>
-      <button type="button" data-right="false" data-why="Delay doesn't make it slower to reach a steady value in a calm way; it makes it over-react, because it keeps pushing on old information.">It reaches the target more slowly but smoothly</button>
-    </div>
-    <p class="feedback" hidden></p>
-  </div>
-
-  <h2>Go deeper (only if you want)</h2>
-  <p class="meta">Each one is a prompt. Copy it and paste it into Cursor; the deep dive gets added to this page.</p>
-  <ul class="deeper-list">
-    <li><span>The maths: the one-line formula and what each piece means</span>
-      <button type="button" data-copy="Go deeper on the PID lesson: the maths behind the formula">Copy prompt</button></li>
-    <li><span>How engineers pick the three dial settings</span>
-      <button type="button" data-copy="Go deeper on the PID lesson: how engineers tune the three gains">Copy prompt</button></li>
-    <li><span>Why the "past" part can blow up, and the guard against it</span>
-      <button type="button" data-copy="Go deeper on the PID lesson: integral windup and how controllers prevent it">Copy prompt</button></li>
-    <li><span>What a PID loop looks like as code on a microcontroller</span>
-      <button type="button" data-copy="Go deeper on the PID lesson: what a PID loop looks like in code on a microcontroller">Copy prompt</button></li>
-  </ul>
-
-  <!-- deep-dives: new <details class="deep-dive"> sections are appended here -->
-
-  <h2>Words introduced here</h2>
-  <dl class="glossary">
-    <dt>Setpoint</dt><dd>The target value you want to hold, e.g. 38°C.</dd>
-    <dt>Error</dt><dd>Target minus what you measured right now.</dd>
-    <dt>Proportional (P)</dt><dd>Push in proportion to the gap right now.</dd>
-    <dt>Integral (I)</dt><dd>Push based on the running total of the gap over time.</dd>
-    <dt>Derivative (D)</dt><dd>Push based on how fast the gap is changing.</dd>
-    <dt>Gain</dt><dd>The strength dial for one of the three parts.</dd>
-    <dt>Feedback loop</dt><dd>Measure the result, feed it back, decide the next action, repeat.</dd>
-    <dt>Microcontroller</dt><dd>A tiny one-chip computer that runs a device.</dd>
-  </dl>
-
-  <footer class="lesson-foot">
-    <button type="button" class="got-it" aria-pressed="false">I've got the core of this</button>
-    <span class="meta">Learned 2026-10-13</span>
-  </footer>
-</main>
+</div>
 
 <script src="../../assets/vendor/mermaid.min.js"></script>
 <script src="../../assets/lesson.js"></script>
@@ -173,62 +234,66 @@ flowchart LR
     pid:   { kp: 0.03, ki: 0.01, kd: 0.02 },
     eager: { kp: 0.1,  ki: 0.02, kd: 0 },
   };
+  const Y_MIN = 10, Y_MAX = 55, DURATION_S = 60, SETTLE_BAND_C = 0.5, SWING_WINDOW = 200;
   const canvas = document.getElementById("pid-canvas");
   const ctx = canvas.getContext("2d");
   const readout = document.getElementById("pid-readout");
   const sliders = ["kp", "ki", "kd"].map((id) => document.getElementById(id));
   const presetButtons = document.querySelectorAll("[data-preset]");
-  const Y_MIN = 10, Y_MAX = 55;
+  const t = window.Learning.token;
 
-  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-
-  function describe(r) {
-    const t = r.temps;
-    const peak = Math.max(...t);
-    const settleIdx = t.findIndex((_, i) => t.slice(i).every((x) => Math.abs(x - r.target) < 0.5));
-    const final = t[t.length - 1];
+  function assess(r) {
+    const temps = r.temps;
+    const peak = Math.max(...temps);
+    const settleIdx = temps.findIndex((_, i) => temps.slice(i).every((x) => Math.abs(x - r.target) < SETTLE_BAND_C));
     if (settleIdx >= 0) {
       const over = peak - r.target;
-      return `Settles at ${r.target}°C after ${(settleIdx * r.dt).toFixed(1)} s` +
-        (over > 0.5 ? `, overshooting to ${peak.toFixed(1)}°C on the way.` : ` with almost no overshoot.`);
+      return { kind: "success", word: "Settles", text: `Reaches ${r.target}°C after ${(settleIdx * r.dt).toFixed(1)} s` +
+        (over > SETTLE_BAND_C ? `, overshooting to ${peak.toFixed(1)}°C on the way.` : " with almost no overshoot.") };
     }
-    const tail = t.slice(-200);
+    const tail = temps.slice(-SWING_WINDOW);
     const swing = Math.max(...tail) - Math.min(...tail);
-    if (swing > 2) return `Never settles: still swinging by about ${swing.toFixed(0)}°C after a minute.`;
-    return `Stalls at about ${final.toFixed(1)}°C — ${(r.target - final).toFixed(1)}°C short of the target.`;
+    if (swing > 2) return { kind: "critical", word: "Never settles", text: `Still swinging by about ${swing.toFixed(0)}°C after a minute.` };
+    const final = temps[temps.length - 1];
+    return { kind: "warning", word: "Stalls", text: `Stops at about ${final.toFixed(1)}°C, ${(r.target - final).toFixed(1)}°C short of the target.` };
   }
 
   function draw(r) {
     const dpr = window.devicePixelRatio || 1;
-    const w = canvas.clientWidth, h = Math.round(w * 0.47);
+    const w = canvas.clientWidth, h = Math.round(Math.min(320, w * 0.45));
     canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const pad = { l: 40, r: 10, t: 10, b: 28 };
+    const pad = { l: 36, r: 8, t: 8, b: 24 };
     const x = (i) => pad.l + (i / (r.temps.length - 1)) * (w - pad.l - pad.r);
-    const y = (v) => pad.t + (1 - (v - Y_MIN) / (Y_MAX - Y_MIN)) * (h - pad.t - pad.b);
-
+    const y = (v) => pad.t + (1 - (Math.min(Y_MAX, v) - Y_MIN) / (Y_MAX - Y_MIN)) * (h - pad.t - pad.b);
     ctx.clearRect(0, 0, w, h);
-    ctx.font = "12px system-ui, sans-serif";
-    ctx.fillStyle = css("--ink-soft");
-    ctx.strokeStyle = css("--line");
-    ctx.lineWidth = 1;
+    ctx.font = `400 12px ${t("--font-sans")}`;
+
+    ctx.strokeStyle = t("--border"); ctx.lineWidth = 1; ctx.fillStyle = t("--text-muted");
     for (let v = 10; v <= 50; v += 10) {
-      ctx.beginPath(); ctx.moveTo(pad.l, y(v)); ctx.lineTo(w - pad.r, y(v)); ctx.stroke();
-      ctx.fillText(v + "°", 6, y(v) + 4);
+      ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke();
+      ctx.fillText(v + "°", 4, y(v) + 4);
     }
-    for (let s = 0; s <= 60; s += 10) ctx.fillText(s + "s", x((s / 60) * (r.temps.length - 1)) - 8, h - 8);
+    for (let s = 0; s <= DURATION_S; s += 10) ctx.fillText(s + " s", x((s / DURATION_S) * (r.temps.length - 1)) - 8, h - 6);
 
-    ctx.setLineDash([6, 5]);
-    ctx.strokeStyle = css("--warn");
-    ctx.beginPath(); ctx.moveTo(pad.l, y(r.target)); ctx.lineTo(w - pad.r, y(r.target)); ctx.stroke();
+    const grad = ctx.createLinearGradient(0, pad.t, 0, h - pad.b);
+    grad.addColorStop(0, t("--accent-500") + "1F");
+    grad.addColorStop(1, t("--accent-500") + "00");
+    ctx.beginPath(); ctx.moveTo(x(0), y(Y_MIN));
+    r.temps.forEach((v, i) => ctx.lineTo(x(i), y(v)));
+    ctx.lineTo(x(r.temps.length - 1), y(Y_MIN)); ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
+
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = t("--warning"); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad.l, y(r.target) + 0.5); ctx.lineTo(w - pad.r, y(r.target) + 0.5); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = css("--warn");
-    ctx.fillText("target 38°C", w - pad.r - 80, y(r.target) - 6);
+    ctx.fillStyle = t("--warning-text"); ctx.font = `600 12px ${t("--font-sans")}`;
+    const label = "Target 38°C";
+    ctx.fillText(label, w - pad.r - ctx.measureText(label).width, y(r.target) - 6);
 
-    ctx.strokeStyle = css("--accent");
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = t("--accent-500"); ctx.lineWidth = 2; ctx.lineJoin = "round";
     ctx.beginPath();
-    r.temps.forEach((v, i) => (i ? ctx.lineTo(x(i), y(Math.min(Y_MAX, v))) : ctx.moveTo(x(i), y(v))));
+    r.temps.forEach((v, i) => (i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v))));
     ctx.stroke();
   }
 
@@ -237,7 +302,11 @@ flowchart LR
     sliders.forEach((s) => (document.getElementById(s.id + "-out").textContent = Number(s.value).toFixed(3)));
     const r = PidSim.simulate({ kp, ki, kd });
     draw(r);
-    readout.textContent = describe(r);
+    const a = assess(r);
+    const tag = document.createElement("span");
+    tag.className = "ops-tag ops-tag--" + a.kind;
+    tag.append(Object.assign(document.createElement("span"), { className: "ops-dot" }), a.word);
+    readout.replaceChildren(tag, Object.assign(document.createElement("span"), { textContent: a.text }));
   }
 
   function applyPreset(name) {
@@ -253,6 +322,7 @@ flowchart LR
     run();
   }));
   window.addEventListener("resize", run);
+  document.fonts.ready.then(run);
   applyPreset("p");
 })();
 </script>

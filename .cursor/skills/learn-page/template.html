@@ -3,99 +3,172 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{TITLE}} · Learning</title>
+  <title>{{Title}} · Learning</title>
+  <link rel="stylesheet" href="../../assets/ui.css">
   <link rel="stylesheet" href="../../assets/lesson.css">
 </head>
-<body data-topic-id="{{AREA}}/{{SLUG}}">
+<!-- {{area}}/{{slug}} must match the id in site/assets/topics.js -->
+<body data-topic-id="{{area}}/{{slug}}">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
 
-<header class="topbar">
-  <div class="wrap">
-    <a class="home" href="../../index.html">← Library</a>
-    <span class="meta">{{AREA_LABEL}}</span>
-  </div>
-  <div class="progress" aria-hidden="true"></div>
-</header>
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <span>{{Area short name}}</span><span class="sep">/</span>
+      <span aria-current="page">{{Short topic name}}</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
 
-<main class="wrap">
-  <section class="lesson-head">
-    <span class="area-tag">{{AREA_LABEL}}</span>
-    <h1>{{TITLE}}</h1>
-    <p class="why">{{ONE_LINE_WHY_IT_MATTERS}}</p>
-  </section>
+    <main class="ops-content ops-content--reading">
+      <header class="ops-page-header">
+        <div class="ops-label">{{Area label}} · Lesson</div>
+        <h1 class="ops-display">{{Title}}</h1>
+        <div class="ops-meta">{{Why it matters, one line}} · About {{N}} min</div>
+        <div class="ops-tags">
+          <!-- area category class comes from LEARNING_AREAS in site/assets/topics.js -->
+          <span class="ops-tag {{ops-cat-N}}">{{Area label}}</span>
+          <span class="ops-tag">{{tag}}</span>
+        </div>
+      </header>
 
-  <div class="core">
-    <div class="label">In one sentence</div>
-    <p class="thesis">{{THESIS}}</p>
-    <div class="label">The picture to hold</div>
-    <p class="picture">{{MASTER_ANALOGY}}</p>
-  </div>
+      <div class="ops-stack">
 
-  <h2>How it works</h2>
-  <p>{{SHORT_LEAD_IN}}</p>
+        <section class="lesson-core" aria-label="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">{{The whole idea in one plain sentence.}}</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>{{One everyday analogy.}}</p>
+          </div>
+        </section>
 
-  <div class="steps">
-    <ol>
-      <li><strong>{{STEP_TITLE}}.</strong> {{STEP_TEXT_WITH <span class="term" data-def="plain-words definition">term</span>}}</li>
-      <!-- 3–7 steps -->
-    </ol>
-  </div>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">{{Optional one-paragraph lead-in.}}</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>{{Short step name.}}</strong> {{One idea, with a <span class="term" data-def="Plain definition.">term</span> where it first appears.}}</li>
+            <li><span class="ops-label">Step 2</span><strong>{{…}}</strong> {{…}}</li>
+            <li><span class="ops-label">Step 3</span><strong>{{…}}</strong> {{…}}</li>
+          </ol>
+        </section>
 
-  <figure class="diagram">
-    <pre class="mermaid">
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">{{Diagram title}}</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <!-- ≤ 8 nodes, 1–3 word labels. `class X accent` highlights the one node that matters most. -->
+            <pre class="mermaid">
 flowchart LR
-    A["Short label"] --> B["Short label"]
-    </pre>
-    <figcaption>{{WHAT_TO_NOTICE_IN_THE_DIAGRAM}}</figcaption>
-  </figure>
+    A["{{Start}}"] --> B["{{Middle}}"]
+    B --> C["{{End}}"]
+    class B accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">{{What the diagram shows, in words.}}</p>
+        </section>
 
-  <!-- OPTIONAL interactive widget: only when moving something makes the idea click.
-  <h2>Try it: {{NAME}}</h2>
-  <div class="widget">
-    <p class="hint">What to try first.</p>
-    ... controls, <canvas> or inline <svg>, and <p class="readout" aria-live="polite"> describing the result in words ...
+        <!-- OPTIONAL interactive widget. Logic in site/assets/{{slug}}-sim.js, verified with node.
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive</span><h2 class="ops-title" id="sim-title">Try it: {{…}}</h2></div>
+          </div>
+          <p class="lesson-lead">{{What to try.}}</p>
+          <div class="ops-actions" role="group" aria-label="Presets">
+            <button type="button" class="ops-chip" data-preset="a">{{Preset}}</button>
+          </div>
+          <canvas class="lesson-chart" role="img" aria-label="{{What the chart shows}}"></canvas>
+          <div class="lesson-readout" aria-live="polite"></div>   status tag + one sentence in words
+          <div class="lesson-slider">
+            <label for="x">{{Dial}}</label><input id="x" type="range"><output for="x"></output>
+          </div>
+        </section>
+        Chart rules (design doc §9.12): subject series --accent-500 2px with a 12% → 0 fill,
+        horizontal gridlines --border, axis text 12px --text-muted, target line dashed --warning
+        labelled at its right end. Read colours with Learning.token("--name").
+        -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p>{{Concrete real cases, ideally relevant to building products.}}</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the {{analogy}} picture breaks
+          </div>
+          <ul>
+            <li>{{Honest limit of the analogy.}}</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">{{A situation where the idea applies. Question?}}</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="{{Why this isn't it.}}">{{Option}}</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="{{Why this is it.}}">{{Option}}</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>{{Direction in plain words}}</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the {{topic}} lesson: {{aspect}}">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>{{Term}}</strong></td><td>{{Plain definition.}}</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned {{YYYY-MM-DD}}</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+    </main>
   </div>
-  -->
-
-  <h2>Where you'll meet it</h2>
-  <p>{{CONCRETE_REAL_WORLD_EXAMPLES — prefer ones relevant to building a startup}}</p>
-
-  <div class="callout">
-    <span class="label">Where the picture breaks</span>
-    <ul>
-      <li>{{LIMIT_OF_THE_ANALOGY}}</li>
-    </ul>
-  </div>
-
-  <h2>Think it through</h2>
-  <div class="think">
-    <p class="situation">{{REAL_SITUATION_QUESTION}}</p>
-    <div class="options">
-      <button type="button" data-right="false" data-why="{{WHY_NOT}}">{{OPTION}}</button>
-      <button type="button" data-right="true" data-why="{{WHY_YES}}">{{OPTION}}</button>
-      <button type="button" data-right="false" data-why="{{WHY_NOT}}">{{OPTION}}</button>
-    </div>
-    <p class="feedback" hidden></p>
-  </div>
-
-  <h2>Go deeper (only if you want)</h2>
-  <p class="meta">Each one is a prompt. Copy it and paste it into Cursor; the deep dive gets added to this page.</p>
-  <ul class="deeper-list">
-    <li><span>{{DEEPER_DIRECTION}}</span>
-      <button type="button" data-copy="Go deeper on the {{SHORT_TOPIC}} lesson: {{DIRECTION}}">Copy prompt</button></li>
-  </ul>
-
-  <!-- deep-dives: new <details class="deep-dive"> sections are appended here -->
-
-  <h2>Words introduced here</h2>
-  <dl class="glossary">
-    <dt>{{TERM}}</dt><dd>{{PLAIN_DEFINITION}}</dd>
-  </dl>
-
-  <footer class="lesson-foot">
-    <button type="button" class="got-it" aria-pressed="false">I've got the core of this</button>
-    <span class="meta">Learned {{YYYY-MM-DD}}</span>
-  </footer>
-</main>
+</div>
 
 <script src="../../assets/vendor/mermaid.min.js"></script>
 <script src="../../assets/lesson.js"></script>

@@ -17,7 +17,8 @@ API keys — the coding agent is the tutor.
    names, one master analogy, every term defined at first use, honest about where the
    picture breaks.
 2. Follow `.cursor/skills/learn-page/SKILL.md` for the form: build or extend a lesson page in
-   `site/topics/<area>/<slug>.html` and list it in `site/assets/topics.js`.
+   `site/topics/<area>/<slug>.html` and list it in `site/assets/topics.js`. The site's look
+   follows the Cobalt UI design system in `docs/cobalt-ui-design-system.md`.
 3. In chat, give a short summary and the page path — not the whole lesson.
 
 Quick factual follow-ups ("what does X stand for?") can be answered directly in chat without
