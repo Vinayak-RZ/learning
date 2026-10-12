@@ -30,6 +30,8 @@ shadows or a second primary button. Read the doc before adding a new kind of com
 | Results in words | `ops-tag--success / --warning / --critical` plus a sentence; never colour alone |
 | Glossary | `ops-table` |
 | Area tag | `ops-tag` + the area's `cat` class from `LEARNING_AREAS` in `site/assets/topics.js` |
+| Page layout | `ops-content--split`: reading column (`ops-main`) + sticky context column (`ops-aside`) |
+| "On this page" | Built automatically from every `h2.ops-title`; add `data-toc="Label"` to blocks without one |
 
 Light mode only. Only one primary button is visible per region; "I've got the core of this"
 is the page's main one.

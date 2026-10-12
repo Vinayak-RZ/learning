@@ -29,7 +29,8 @@
       <span class="ops-progress-line" aria-hidden="true"></span>
     </nav>
 
-    <main class="ops-content ops-content--reading">
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
       <header class="ops-page-header">
         <div class="ops-label">{{Area label}} · Lesson</div>
         <h1 class="ops-display">{{Title}}</h1>
@@ -43,7 +44,8 @@
 
       <div class="ops-stack">
 
-        <section class="lesson-core" aria-label="Core idea">
+        <!-- "On this page" lists every h2.ops-title plus anything with data-toc="Label" -->
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
           <div class="ops-reco ops-reco--primary">
             <div class="ops-label ops-reco__label">In one sentence</div>
             <p class="ops-reco__action">{{The whole idea in one plain sentence.}}</p>
@@ -109,7 +111,7 @@ flowchart LR
           <p>{{Concrete real cases, ideally relevant to building products.}}</p>
         </section>
 
-        <div class="ops-banner ops-banner--warning lesson-prose" role="note">
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
           <div class="ops-label">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
             Where the {{analogy}} picture breaks
@@ -167,6 +169,19 @@ flowchart LR
         </section>
 
       </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the {{topic}} lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
     </main>
   </div>
 </div>

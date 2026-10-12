@@ -6,6 +6,7 @@
  *   <button data-got-it>                               mark lesson understood (localStorage)
  *   <button data-copy="...">                           copy a prompt to the clipboard
  *   <pre class="mermaid">                              diagrams (needs vendor/mermaid.min.js)
+ *   <ol data-toc-list>                                 page outline from h2.ops-title and [data-toc="Label"]
  */
 (function () {
   const STORAGE_KEY = "learning.understood";
@@ -168,6 +169,40 @@
     update();
   }
 
+  function slugify(text) {
+    return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  }
+
+  function initToc() {
+    const list = document.querySelector("[data-toc-list]");
+    if (!list) return;
+    const marks = [...document.querySelectorAll("main .ops-main h2.ops-title, main .ops-main [data-toc]")];
+    const entries = marks.map((mark) => {
+      const target = mark.hasAttribute("data-toc") ? mark : mark.closest("section") || mark;
+      const label = mark.dataset.toc || mark.textContent.trim();
+      if (!target.id) target.id = slugify(label);
+      const li = el("li");
+      const a = el("a", "", label);
+      a.href = "#" + target.id;
+      li.appendChild(a);
+      list.appendChild(li);
+      return { target, link: a };
+    });
+    if (!entries.length) return;
+
+    let ticking = false;
+    function update() {
+      ticking = false;
+      const line = parseFloat(token("--crumb-h")) + window.innerHeight * 0.25;
+      let active = entries[0];
+      for (const e of entries) if (e.target.getBoundingClientRect().top <= line) active = e;
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) active = entries[entries.length - 1];
+      entries.forEach((e) => (e === active ? e.link.setAttribute("aria-current", "location") : e.link.removeAttribute("aria-current")));
+    }
+    window.addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    update();
+  }
+
   function initMermaid() {
     if (!window.mermaid) return;
     window.mermaid.initialize({
@@ -208,6 +243,7 @@
     initGotIt();
     initCopy();
     initReadingProgress();
+    initToc();
     initMermaid();
   });
 })();

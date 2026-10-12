@@ -1,6 +1,6 @@
-# Cobalt UI — Design System v1.1
+# Cobalt UI — Design System v1.2
 
-**Status:** v1.1 · 2026-10-13 · standalone (not tied to any one product)
+**Status:** v1.2 · 2026-10-13 · standalone (not tied to any one product)
 **For:** people and coding agents building operational and technical software, such as dashboards, control-room consoles, monitoring tools, decision feeds, and technical reading tools.
 **One-line brief:** a calm, high-density technical workstation for making decisions from complex information, with a cobalt accent that tells you where you are and what to do next.
 
@@ -403,7 +403,8 @@ Whitespace is part of the hierarchy: wide between sections, tight inside related
 | Rail | 56px wide, `--surface`, 1px right `--border`. Brand mark tile (28px, `--accent-500`, `--radius-sm`, white mark) at top. Destinations, then account avatar and collapse at the bottom. |
 | Workspace panel | One `--surface` panel, `--radius-md`, 1px `--border`, inset `--space-2` from the window. Everything lives inside it. |
 | Breadcrumb bar | 44px, `label` style, 1px bottom `--border`. Past crumbs `--text-muted`; current crumb `--text-primary`. |
-| Content column | Left-aligned, `--space-6` gutter. Max width 880px for feeds and reading, 1280px for tables and boards, full width for control-room views. |
+| Content column | **Centered** in the workspace, `--space-6` gutter. Max width 760px (`--reading-w`) for a reading column, 1280px for tables and boards, full width for control-room views. Never pin a narrow column to the left of a wide panel: the leftover space becomes one dead slab on the right. |
+| Context column | Reading pages (feeds, articles, details) pair the reading column with a 264px (`--aside-w`) sticky context column, separated by `--space-7`. The two are centered as one group (8+4). It holds a page outline (§9.19) and at most one or two small context blocks. |
 | Ask bar | Optional, pinned to the bottom of the workspace. |
 
 ### 8.2 Grid and responsive
@@ -412,9 +413,8 @@ Whitespace is part of the hierarchy: wide between sections, tight inside related
 
 | Width | Behavior |
 |-------|----------|
-| ≥ 1440 | MAY show a right-hand context column (4 of 12). |
-| 1024–1439 | Single column for feeds; tables scroll inside their section. |
-| 768–1023 | Splits collapse to one column. |
+| ≥ 1200 | Reading pages SHOULD show the right-hand context column (reading column + context column, centered together). |
+| 768–1199 | The context column hides; the reading column stays centered at 760px. Other splits collapse to one column; tables scroll inside their section. |
 | < 768 | Rail becomes a 56px bottom bar (max five icons). Panel loses inset and border. Section padding `--space-4`. |
 
 ### 8.3 Density
@@ -708,6 +708,28 @@ LABEL                  ← label, --text-secondary
 - Empty: one sentence in `--text-secondary`, last check time, at most one secondary action.
 - Stale: hollow dot plus "Stale · last update 14 min ago". Stale data MUST be labelled before it supports a recommendation.
 
+### 9.19 Page outline (context column)
+
+The default occupant of the context column (§8.1): an "On this page" list that turns the spare width into wayfinding.
+
+- Sticky at `top: calc(--crumb-h + --space-5)`; scrolls on its own if taller than the window.
+- `label` heading "ON THIS PAGE", then a list with a 1px `--border` left edge. Links are 13/20, `--text-secondary`, with `--space-1` vertical padding.
+- The section in view gets `aria-current="location"`: `--text-primary`, weight 500, and a 2px `--accent-500` left indicator (the same trace as the rail's active item). Only one item is current at a time.
+- Built from the page's section titles. Anchor jumps respect `scroll-padding-top` so headings land below the sticky breadcrumb bar.
+- Below it, at most one or two small blocks (an `inset` with a secondary action, key facts). Never a primary button, never a second recommendation.
+
+```html
+<aside class="ops-aside" aria-label="Page outline">
+  <nav aria-label="On this page">
+    <div class="ops-label">On this page</div>
+    <ol class="ops-toc">
+      <li><a href="#overview" aria-current="location">Overview</a></li>
+      <li><a href="#evidence">Evidence</a></li>
+    </ol>
+  </nav>
+</aside>
+```
+
 ---
 
 ## 10 — Visual behavior
@@ -916,6 +938,12 @@ Items marked ⚙ can be checked automatically.
   --section-pad: var(--space-5);
   --row-h: 40px;
   --feed-text: 16px;
+
+  /* layout */
+  --rail-w: 56px;
+  --crumb-h: 44px;
+  --reading-w: 760px;  /* reading column: ~75 characters at 16px */
+  --aside-w: 264px;    /* context column */
 }
 
 [data-density="compact"] { --section-pad: var(--space-4); --row-h: 32px; --feed-text: 14px; }
@@ -1211,7 +1239,7 @@ Tailwind spacing keys follow its 4px convention (`p-6` = 24px). Use only the key
 Paste this into a UI-building agent's instructions when the full document is too long for its context.
 
 ```text
-Follow "Cobalt UI — Design System v1.1".
+Follow "Cobalt UI — Design System v1.2".
 FEEL: calm, dense, technical workstation. One continuous workspace of flat sections on a grid. Professional and stable, not bland; confident, not salesy.
 FONTS: Geist (UI, headings, labels, numbers) + Geist Mono (IDs/codes only). Scale 28/20/16/14/13/12/11px, weights 400/500/600.
   Eyebrows/labels: Geist 11px 600 UPPERCASE, letter-spacing .06em, #5F5F5C. Never monospace labels. Nothing under 11px. Tabular numbers.
@@ -1246,7 +1274,7 @@ How the library maps onto this system:
 
 - **Shell (§8.1):** the rail holds the brand tile and Library; the crumbs bar is Library / Area / Topic, with a 2px accent reading-progress line.
 - **Library page (§8.4 T1 feed header + T3 table workspace):** KPI row (lessons, understood, areas, interactive), area tabs with counts, search input, `ops-table` of lessons. Status is a word tag: "Understood" (success) or "Not yet" (neutral).
-- **Lesson page (a T2-style detail page at an 880px reading width):** the one-sentence core idea is the page's single `ops-reco--primary`. The analogy, feedback and notes use `ops-inset`. "Where the picture breaks" is an `ops-banner--warning`. Simulation presets are `ops-chip`s, and the simulation result is a status tag plus a sentence. The glossary is an `ops-table`.
+- **Lesson page (a T2-style 8+4 split):** a centered 760px reading column plus a sticky context column with "On this page" (§9.19) and a "check me" prompt to copy. The one-sentence core idea is the page's single `ops-reco--primary`. The analogy, feedback and notes use `ops-inset`. "Where the picture breaks" is an `ops-banner--warning`. Simulation presets are `ops-chip`s, and the simulation result is a status tag plus a sentence. The glossary is an `ops-table`.
 - **Areas → categories (§5.5):** electrical copper `cat-2`, software `cat-3`, manufacturing `cat-4`, AI `cat-5`, psychology `cat-6`, other neutral. Category 1 is skipped because it is the accent.
 - **Charts (§9.12):** the subject series is accent-500 2px with a 12% → 0 fill, gridlines use `--border`, and the target line is dashed `--warning` with a label at its right end.
 - **Diagrams:** Mermaid `base` theme fed from tokens (white nodes, `--border-strong` outlines, no shadows). `class <node> accent` marks the one node that matters most.
@@ -1259,3 +1287,4 @@ How the library maps onto this system:
 |---------|------|--------|
 | 1.0 | 2026-10-07 | First release (as "Operations UI", orange default accent). |
 | 1.1 | 2026-10-13 | Renamed "Cobalt UI". Default accent is now cobalt (`#2F6FEB`); orange becomes a preset. Category 2 is now copper (`#E07A3F`) so data never blends into cobalt indicators; the orange preset restores slate blue, and the teal preset now swaps category 3 to slate blue. Contrast table updated: the cobalt primary button meets WCAG AA by default. Added offline font guidance, two anti-patterns, and an adoption appendix for the learning library. |
+| 1.2 | 2026-10-13 | Content is centered instead of left-aligned. Reading column narrowed to 760px for a comfortable line length; reading pages pair it with a 264px sticky context column from 1200px wide (§8.1, §8.2). New §9.19 page outline. New layout tokens `--reading-w` and `--aside-w`. |
