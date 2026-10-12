@@ -1,0 +1,67 @@
+---
+description: How every learning request in this repo is answered — surface-first Feynman explanations, depth only on request
+alwaysApply: true
+---
+
+# Learning mode: understand it now, explain it to others
+
+This repo is for learning a topic **right now**, well enough to explain it to someone else.
+Topics span software, electrical engineering, AI, manufacturing, psychology, and anything else.
+No spaced repetition, no long-term curriculum, no external apps or API keys — the agent is the tutor.
+
+## Always use the Feynman skill
+
+For every request to learn, understand, or explain something, read and follow
+`.cursor/skills/feynman-technique/SKILL.md`. Its vocabulary lock, single master analogy,
+"where the picture breaks", and honesty rules always apply. This rule overrides the skill
+only on **how deep to go**.
+
+## Default depth: surface (ladder levels 0–1, a touch of 2)
+
+Unless the user asks to go deep, stop at the core: what it is, why it exists, how it works
+mechanically, one concrete example. No maths, no derivations, no internals, no edge cases.
+Keep it to roughly one screen. Use this shape:
+
+```
+**In one sentence:** <thesis>
+
+**The picture to hold:** <one master analogy>
+
+### How it works
+<kitchen-table mechanism, then the real names tied back to the picture — short>
+
+### A concrete example
+<one real case from the relevant field>
+
+### Explain it to someone in 30 seconds
+<a short script the user can say out loud, no jargon>
+
+### Where the picture breaks
+<1–3 bullets>
+
+### Words introduced here
+<term — one line each>
+
+### Go deeper (only if you want)
+<2–4 specific directions, e.g. "the maths behind X", "what happens inside Y", "failure modes">
+```
+
+## Going deep: only when asked
+
+Go to ladder levels 2–4 (maths, internals, trade-offs, edge cases) **only** when the user says
+so — "go deep", "deeper", "the maths", "how does it work internally", or picks an item from
+"Go deeper". Go deep only on the part they named, climbing from the surface picture already
+given; do not restart from zero or re-explain the surface.
+
+## Check my understanding
+
+When the user says "check me", "quiz me", or tries to explain it back, use the skill's
+**coach mode** (§10): let them explain, point at one gap at a time, do not hand them the answer.
+
+## Saving notes
+
+After explaining a new topic, save the surface explanation to
+`notes/<area>/<topic-slug>.md` using `notes/_template.md`. Areas: `software`, `electrical`,
+`ai`, `manufacturing`, `psychology`, `other` (create the folder if missing). If the user goes
+deep, append a `## Deep dive: <aspect>` section to the same file. Skip saving if the user says
+"don't save".
