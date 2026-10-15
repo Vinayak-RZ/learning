@@ -11,6 +11,15 @@ window.LEARNING_TOPICS = [
     interactive: true,
   },
   {
+    id: "manufacturing/evidence-grounded-rca-agents",
+    title: "Root-cause agents that only rank what the data proves",
+    area: "manufacturing",
+    summary: "Deterministic, regime-matched statistics say what moved and which way; an LLM only ranks which fault explains it, with 'normal' always allowed.",
+    tags: ["process monitoring", "ai agents", "root cause", "spc"],
+    learned: "2026-10-15",
+    interactive: false,
+  },
+  {
     id: "electrical/pid-controller",
     title: "How a PID controller keeps things steady",
     area: "electrical",

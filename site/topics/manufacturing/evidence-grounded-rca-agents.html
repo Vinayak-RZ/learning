@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Root-cause agents that only rank what the data proves · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/evidence-grounded-rca-agents">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <span>Manufacturing</span><span class="sep">/</span>
+      <span aria-current="page">Evidence-grounded RCA agents</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Root-cause agents that only rank what the data proves</h1>
+        <div class="ops-meta">How to put an LLM on top of multivariate SPC without letting it make things up · About 12 min · Engineer depth · Python exercise</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">process monitoring</span>
+          <span class="ops-tag">AI agents</span>
+          <span class="ops-tag">root cause</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Let plain, repeatable statistics say <strong>what moved, which way, and compared with what normal</strong>; let the language model do only the last step, ranking which physical fault best explains those numbers, with "nothing is wrong" always on the list.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A doctor and a lab. The lab runs the blood tests and prints each result next to the normal range <em>for someone your age and sex</em>, with an arrow up or down. The doctor never invents a number. The doctor's job is to look at the arrows and say "this pattern fits anaemia better than infection", or "you're fine".</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Background</span><h2 class="ops-title">First, what SPC already gives you</h2></div>
+          </div>
+          <p class="lesson-lead">Put a furnace on a chart. Temperature wiggles around 930°C. Ordinary <span class="term" data-def="Statistical process control: learn how a measurement wiggles when the process is healthy, then flag readings that wiggle more than that.">statistical process control (SPC)</span> draws a band around the normal wiggle and shouts when a reading leaves it. One chart, one variable.</p>
+          <p>The trouble starts when variables move together. Carbon potential, enrichment gas flow and the CO<sub>2</sub> reading all rise and fall as a family. Each can stay inside its own band while the family as a whole is doing something it never does. <span class="term" data-def="Multivariate SPC: monitoring many correlated variables together, so that an unusual combination is caught even when each value alone looks fine.">Multivariate SPC</span> catches that, usually in two numbers:</p>
+          <ul>
+            <li><span class="term" data-def="Hotelling's T-squared: how far the current point sits from the normal centre, measured in units that account for how the variables normally vary and co-vary. A multivariate cousin of the t-statistic.">Hotelling's T²</span> asks: <em>are we far from the normal centre, along directions the process normally moves in?</em> The variables kept their usual relationships, but they all went somewhere unusual.</li>
+            <li><span class="term" data-def="Squared prediction error (also called the Q statistic): fit a PCA model of normal behaviour, then measure how much of the current point that model cannot explain. Large SPE means the usual relationships between variables broke.">SPE</span> (squared prediction error, also called Q) asks: <em>do the variables still relate the way they normally do?</em> It comes from a <span class="term" data-def="Principal component analysis: finds the few directions along which a set of correlated variables mostly moves together. Anything outside those directions is left over as residual.">PCA</span> model of normal data. Whatever the model can't reconstruct is left over, and SPE is the size of that leftover.</li>
+          </ul>
+          <p>Both are excellent alarms. Neither tells you <em>why</em>. "T² is 41" doesn't say "probe drifting". Engineers bridge that gap with contribution plots and experience. AgentRCA's bet is that an LLM can do the bridging, <em>if</em> it is fed the right evidence.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How an evidence-grounded agent works</h2></div>
+          </div>
+          <p class="lesson-lead">This is the design in the AgentRCA paper (Wei and Fink, EPFL, arXiv 2607.22385). It is trained on healthy data only; no fault examples at all.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Learn normal, per operating regime.</strong> Split healthy history by <span class="term" data-def="A distinct steady way of running the plant, defined by its setpoints. A carburising boost step at 930°C and a diffuse step at 880°C are two regimes.">operating regime</span>, defined by setpoints. For each regime store the mean, the standard deviation and the correlation matrix of every variable. The paper also trains one autoencoder across all regimes.</li>
+            <li><span class="ops-label">Step 2</span><strong>Match the window to its regime.</strong> When a suspicious window arrives, compare its setpoints with each regime's and pick the nearest (the paper uses a standardised Euclidean distance). From here on, "normal" means normal <em>for this regime</em>.</li>
+            <li><span class="ops-label">Step 3</span><strong>Measure with signs.</strong> For each variable: how far did its average move, in standard deviations of the matched regime, and <em>which way</em>? Did its variance go up? These are <span class="term" data-def="A z-score that keeps its plus or minus sign: +3 means three standard deviations above the regime's normal mean, −3 means three below.">signed z-scores</span>. Direction matters, because faults are described in directions: "gas flow goes up", "CO<sub>2</sub> goes down".</li>
+            <li><span class="ops-label">Step 4</span><strong>Look for broken couplings.</strong> Compute the window's correlation matrix, subtract the regime's, and report the pairs whose change is bigger than their own 99th-percentile normal change. Two sensors that always agree and now don't is a strong clue. This is the explainable cousin of SPE.</li>
+            <li><span class="ops-label">Step 5</span><strong>The LLM keeps a hypothesis table.</strong> It gets a plant description, the list of candidate faults written in plain words, and these tools. It calls tools one at a time, and after each one must rewrite a ranked table of candidates, with evidence for and against. "Normal" is one of the rows.</li>
+            <li><span class="ops-label">Step 6</span><strong>Output: a ranked diagnosis with receipts.</strong> Every claim in the answer points at a tool output. If the numbers don't support any fault, the honest answer, "normal", is allowed to win.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Who does what</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    A["Sensor window"] --> B["Match regime"]
+    B --> C["Shift & corr tools"]
+    C --> D["LLM hypothesis table"]
+    D -->|"asks for more"| C
+    D --> E["Ranked diagnosis"]
+    class D accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Everything left of the highlighted box is deterministic: same window in, same numbers out, every time. The LLM only reads those numbers and ranks causes; it can ask for more evidence, but it never produces evidence itself.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The evidence</span><h2 class="ops-title">What the paper found</h2></div>
+          </div>
+          <p>Tested on <span class="term" data-def="A public benchmark from a real multiphase-flow test facility: 17 process signals, with four faults (air blockage, air leakage, diverted flow, slugging) induced on purpose.">PRONTO</span>, a real multiphase-flow rig with 17 signals and four induced faults, using the open-weight Qwen3-30B model:</p>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Setting (PRONTO)</th><th scope="col">Top-1</th><th scope="col">Top-2</th></tr></thead>
+            <tbody>
+              <tr><td>Full AgentRCA, zero fault examples</td><td>87.6%</td><td>96.8%</td></tr>
+              <tr><td>Supervised baselines, trained on labelled faults</td><td>94.5–99.6%</td><td>–</td></tr>
+              <tr><td>Without regime matching</td><td>40.6%</td><td>65.4%</td></tr>
+              <tr><td>Without signed (directional) shift scores</td><td>43.8%</td><td>–</td></tr>
+              <tr><td>Without autoencoder residuals</td><td>83.8%</td><td>–</td></tr>
+              <tr><td>Unstructured / ReAct-like / hypothesis table</td><td>83.2% / 85.4% / 87.6%</td><td>93.3% / 95.6% / 96.8%</td></tr>
+            </tbody>
+          </table>
+          <p><span class="term" data-def="Top-1 accuracy: how often the agent's first choice is the true condition. Top-2: how often the true condition is in its first two choices.">Top-1</span> means the first-ranked answer was right. Five conditions, so guessing gives 20%.</p>
+          <p>Read the middle rows twice. The fancy part, the neural autoencoder, could be removed for a loss of under 4 points. The boring parts, <em>which baseline</em> and <em>which direction</em>, were each worth over 40 points. Cost: about 5 tool calls, 4,615 tokens and 51 seconds per window on one A100. That is a diagnostic assistant, not an alarm.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Why it matters</span><h2 class="ops-title">Why regime matching is worth 47 points</h2></div>
+          </div>
+          <p>Think about what happens without it. You average a 930°C boost step and an 880°C diffuse step into one "normal". Now two things go wrong at once.</p>
+          <p><strong>Every healthy window looks shifted.</strong> A perfectly normal boost window sits above the pooled mean on temperature, gas flow and carbon potential, so the shift tool reports a neat pattern of "+1σ everywhere". To the LLM that is evidence. It will try to explain it.</p>
+          <p><strong>Real faults get hidden.</strong> The pooled standard deviation now includes the gap between the two regimes, which is far bigger than the real wiggle. A fault that pushes gas flow up by 0.3 m³/h, huge for one regime, becomes a small number against that inflated spread.</p>
+          <p>The paper's ablation is this exact effect: removing regime matching took PRONTO top-1 from 87.6% to 40.6%. The LLM was the same. Its evidence was worse.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Prompt design</span><h2 class="ops-title">The hypothesis table, and "normal" as an answer</h2></div>
+          </div>
+          <p>The paper's prompt has five parts: a plant description, the causal layout (which variables are measured and which are manipulated by controllers, and what depends on what), the fault list with each fault's expected symptoms, guidance on reading each tool, and the execution protocol. The protocol is the hypothesis table. A sketch of what that looks like in practice (my paraphrase, not the paper's verbatim prompt, which is in its supplementary material):</p>
+          <pre style="overflow-x: auto; max-width: 100%"><code>After every tool call, rewrite this table:
+
+| rank | hypothesis      | supporting evidence          | contradicting evidence |
+|------|-----------------|------------------------------|------------------------|
+| 1    | probe_drift     | gas_flow mean +2.4σ; ...     | ...                    |
+| 2    | air_leak        | gas_flow up                  | cp/IR still agree      |
+| 3    | normal          | -                            | 3 vars beyond 2σ       |
+
+Rules: cite a tool output for every entry. "normal" is a valid answer.
+Signed shifts tell you direction. Treat correlation evidence with caution.</code></pre>
+          <p>Why does a table help? Because it forces the model to keep rivals alive. Without it, the model grabs the first plausible story and stops looking. The paper's numbers (83.2% → 87.6%) are a modest but consistent gain, and the structured formats also held steady across sampling temperatures where the unstructured one degraded. One honest wrinkle: the small Gemma4-E4B model got <em>worse</em> with the table (75.5% → 71.7%). Bookkeeping costs reasoning capacity.</p>
+          <p>Why must "normal" be a row? Because otherwise the question is "which fault is this?", and the model will always name one. Every window your detector flags falsely becomes a confident wrong diagnosis. With "normal" allowed, the same agent also acts as a second-opinion detector.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · Illustrative data</span><h2 class="ops-title">On a carburising furnace</h2></div>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">Made-up numbers</div>
+            <p>Everything in this section is invented for teaching. It comes from the toy simulator in the exercise below, not from any real furnace or from the paper.</p>
+          </div>
+          <p>A gas-carburising furnace pushes carbon into steel parts. A controller holds the <span class="term" data-def="Carbon potential: the carbon content (in %) that the furnace atmosphere would drive into the steel surface if left long enough. The controller holds it at a setpoint by adding enrichment gas.">carbon potential (CP)</span> at a setpoint by adding <span class="term" data-def="A hydrocarbon gas, often natural gas or propane, added to the furnace atmosphere to raise the carbon potential.">enrichment gas</span>, steering by an oxygen probe. Many furnaces also carry an independent infrared CO<sub>2</sub> analyser. We log five tags: temperature, CP from the probe, gas flow, IR CO<sub>2</sub>, heater power. Two regimes: boost (930°C, 1.10% CP) and diffuse (880°C, 0.80% CP).</p>
+          <p>Fault descriptions, the kind an engineer writes once:</p>
+          <ul>
+            <li><strong>Probe drift:</strong> the probe starts reading low. The controller "corrects" by adding gas, so real CP rises. The probe still shows setpoint. The IR analyser sees CO<sub>2</sub> fall. Probe and IR stop agreeing.</li>
+            <li><strong>Air leak:</strong> oxygen gets in and knocks CP down in bursts. The controller adds gas and fights. CP gets noisy, but probe and IR still agree with each other.</li>
+            <li><strong>Weak heater element:</strong> heater power climbs, temperature gets noisier.</li>
+          </ul>
+          <p>A boost-step window with an early probe drift came back like this (illustrative):</p>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Tool</th><th scope="col">Output (vs boost-regime normal)</th></tr></thead>
+            <tbody>
+              <tr><td>Mean shift</td><td>gas_flow <strong>+1.3σ</strong>, co2_ir <strong>−0.5σ</strong>, cp_probe +0.1σ</td></tr>
+              <tr><td>Variance shift</td><td>gas_flow +5.8 (more variable)</td></tr>
+              <tr><td>Correlation break</td><td>gas_flow ~ co2_ir: normal +0.00 → now −0.30 (1.0× its 99th-pct limit)</td></tr>
+              <tr><td>Hypothesis table</td><td><span class="ops-tag ops-tag--warning"><span class="ops-dot"></span>Close call</span> probe_drift ≈ air_leak &gt; heater_element &gt; normal</td></tr>
+            </tbody>
+          </table>
+          <p>Notice what the agent can and can't say. Gas is up, CO<sub>2</sub> is down, and the probe is flat: that direction pattern fits "probe reads low" better than "air leak", where CP should get noisy. But the evidence is weak because the fault is young, and an honest table says so: two hypotheses nearly tied, with "check the probe against a shim stock or dew point" as the obvious next test. That is the point of keeping rivals alive.</p>
+          <p>Swap in a pooled baseline instead and every healthy boost window shows temp, CP, gas and heater all "+1.0σ". In the toy, across 200 random windows, the rule-based ranker's top-1 fell from 63% with regime matching to 28% without. The same direction of effect as the paper, on made-up data.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Exercise</span><h2 class="ops-title">Build the tools yourself</h2></div>
+          </div>
+          <p style="overflow-wrap: anywhere">The script is in the repo at <code>exercises/manufacturing/rca_evidence_tools.py</code>. It needs only <code>numpy</code>. Run <code>python3 rca_evidence_tools.py</code>.</p>
+          <ol>
+            <li>Read <code>simulate_window</code>. Every fault is a few lines of fake physics. Change <code>SEVERITY</code> from 0.3 to 1.0 and see how much easier the job gets.</li>
+            <li>Read <code>shift_scores</code>. It is AgentRCA's Eq. 3: (window mean − regime mean) / regime std, with the sign kept.</li>
+            <li>Read <code>correlation_breaks</code>. It divides each pair's correlation change by that pair's normal 99th-percentile change, so "1.0×" means "as large as the rarest 1% of healthy windows".</li>
+            <li style="overflow-wrap: anywhere"><code>hypothesis_table</code> is a ten-line rule-based stand-in for the LLM. Replace it with a real model call: pass it the tool outputs as text, and the fault descriptions above. Keep "normal" in the list.</li>
+            <li>Toggle regime matching (the script prints both) and explain to yourself, in one sentence, why the pooled numbers are worse.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Honest limits</span><h2 class="ops-title">Why it is weak on Tennessee Eastman</h2></div>
+          </div>
+          <p>The <span class="term" data-def="Tennessee Eastman Process: a simulated chemical plant published by Downs and Vogel (1993), with reactor, condenser, separator, stripper and recycle. A standard benchmark for process fault detection; AgentRCA used 52 measured and manipulated variables.">Tennessee Eastman Process (TEP)</span> is the standard plant-wide benchmark: a simulated chemical plant with recycle loops and many controllers. The paper used 52 variables and 10 physical fault types plus normal. AgentRCA scored <strong>40.0% top-1 and 61.5% top-2</strong>, against 78.5–85.7% for supervised models trained on thousands of labelled fault windows.</p>
+          <p>Why so much worse than on PRONTO? The paper names higher dimensionality and ambiguity. Push on the mechanism and you can see where that comes from. In a plant full of recycle loops and controllers, a fault in one place gets spread around: the controller cancels it locally and the disturbance reappears somewhere else, later. So many faults produce overlapping sets of "gas up, temperature down" arrows, and a ranker reading per-variable arrows can't tell them apart. The paper added a temporal tool (range, slope, lag-1 autocorrelation) for exactly this reason. It also excluded TEP faults 3, 9, 15 (too little signal for anyone) and 16–20 (causes unspecified).</p>
+          <p>One honest counterpoint from the paper: supervised models on TEP need roughly 40 labelled windows per fault (LightGBM) to beat 40%. If you don't have that history, 40% with receipts may still beat nothing.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p>Any plant where faults are rare but healthy history is plentiful: heat treatment, forging, chemical dosing, utilities. For a product like Stamped's investigation agent, the order of building falls out of the ablations: first an event/regime model that knows which setpoints are active, then regime-conditioned multivariate SPC that produces signed, citable numbers, and only then the LLM layer that ranks and explains. Built in the other order, the agent has nothing trustworthy to rank.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the doctor-and-lab picture breaks
+          </div>
+          <ul>
+            <li><strong>The lab can be wrong too.</strong> If a sensor fails or a tool misreads a spike, the agent will build a confident, plausible, wrong story on top of it. The paper says this directly.</li>
+            <li><strong>The doctor only knows the diseases on the list.</strong> AgentRCA is closed-set: a fault nobody described gets forced into the nearest described one, or into "normal". Open-set "this is something new" is listed as future work.</li>
+            <li><strong>New regimes have no normal range.</strong> A setpoint combination never seen in healthy history, or slow plant drift, quietly breaks Step 2. The baselines need updating.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">You have budget for one improvement before pilot. Which do you build?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="In the paper, removing the autoencoder cost under 4 points of top-1. A bigger one is unlikely to be your best spend.">A bigger autoencoder</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Regime matching was the single largest component: without it top-1 fell from 87.6% to 40.6%. Knowing which setpoints are active is the foundation.">Reliable regime / setpoint tagging for every window</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Model choice mattered, but the paper's message is that a 30B open model was enough when the evidence was good. Bad evidence sinks any model.">A larger LLM</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your MSPC flags a window, the agent says "normal". What should happen?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Then 'normal' was never really allowed. You'd be back to forcing a fault onto every alarm.">Force it to pick the most likely fault</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The disagreement is information: either a false alarm, or a fault outside the described list. Log it with the tool outputs and let an engineer see it; don't suppress the alarm silently.">Record it as "flagged, no known fault explains it" and keep the alarm visible</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The agent is an assistant, not a safety system. The paper explicitly says it is not meant to replace detectors or expert judgement.">Silently clear the alarm</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>The maths of T², SPE and their control limits</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the evidence-grounded RCA agents lesson: the maths of Hotelling T², SPE and their control limits">Copy prompt</button></li>
+            <li><span>Contribution plots: the classical way to ask "which variable?"</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the evidence-grounded RCA agents lesson: contribution plots for T² and SPE">Copy prompt</button></li>
+            <li><span>Temporal tools for coupled plants like TEP</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the evidence-grounded RCA agents lesson: temporal signature tools and why they matter on TEP">Copy prompt</button></li>
+            <li><span>Letting the agent say "this is something new" (open-set)</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the evidence-grounded RCA agents lesson: open-set diagnosis and abstaining">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Where this comes from</h2></div>
+          </div>
+          <ul>
+            <li><a href="https://arxiv.org/abs/2607.22385">Wei &amp; Fink, "Agentic Root Cause Analysis through Evidence-Grounded Reasoning" (AgentRCA), arXiv 2607.22385</a>. Every number on this page comes from here, except the illustrative furnace.</li>
+            <li><a href="https://www.itl.nist.gov/div898/handbook/pmc/section5/pmc543.htm">NIST/SEMATECH e-Handbook, Hotelling's T squared</a>. Plain derivation of T² as the multivariate t-statistic.</li>
+            <li><a href="https://doi.org/10.1016/0098-1354(93)80018-I">Downs &amp; Vogel, "A plant-wide industrial process control problem", Computers &amp; Chemical Engineering 17(3), 1993</a>. The original Tennessee Eastman paper.</li>
+            <li><a href="https://doi.org/10.7910/DVN/6C3JR1">Harvard Dataverse, "Additional Tennessee Eastman Process Simulation Data for Anomaly Detection Evaluation"</a>. The TEP data AgentRCA cites.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>SPC</strong></td><td>Learn the healthy wiggle of a measurement; flag what leaves it.</td></tr>
+              <tr><td><strong>Multivariate SPC</strong></td><td>Monitor correlated variables together so unusual combinations are caught.</td></tr>
+              <tr><td><strong>Hotelling's T²</strong></td><td>Distance from the normal centre, along directions the process normally moves.</td></tr>
+              <tr><td><strong>SPE (Q)</strong></td><td>How much of the current point a PCA model of normal can't explain; relationships broke.</td></tr>
+              <tr><td><strong>PCA</strong></td><td>Finds the few directions correlated variables mostly move along together.</td></tr>
+              <tr><td><strong>Operating regime</strong></td><td>A steady way of running the plant, defined by its setpoints.</td></tr>
+              <tr><td><strong>Signed z-score</strong></td><td>How many standard deviations a value moved, keeping up or down.</td></tr>
+              <tr><td><strong>Top-1 / Top-2</strong></td><td>Share of cases where the true answer is first / in the first two.</td></tr>
+              <tr><td><strong>PRONTO</strong></td><td>Public benchmark from a real multiphase-flow rig with four induced faults.</td></tr>
+              <tr><td><strong>Carbon potential</strong></td><td>The carbon % the furnace atmosphere would drive into steel; held by adding gas.</td></tr>
+              <tr><td><strong>Enrichment gas</strong></td><td>Hydrocarbon gas added to raise carbon potential.</td></tr>
+              <tr><td><strong>Tennessee Eastman (TEP)</strong></td><td>Simulated chemical plant; the standard fault-detection benchmark.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-15</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the evidence-grounded RCA agents lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/lesson.js"></script>
+</body>
+</html>
