@@ -45,6 +45,15 @@
 
       <div class="ops-stack">
 
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · SPC to root cause</div>
+          <ol>
+            <li><a href="statistical-process-control.html">1 · Statistical process control</a></li>
+            <li><a href="multivariate-spc.html">2 · Multivariate SPC: T², PCA, SPE</a></li>
+            <li aria-current="step"><strong>3 · Root-cause agents on top of MSPC</strong> <span class="ops-meta">you are here</span></li>
+          </ol>
+        </nav>
+
         <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
           <div class="ops-reco ops-reco--primary">
             <div class="ops-label ops-reco__label">In one sentence</div>
@@ -66,7 +75,7 @@
             <li><span class="term" data-def="Hotelling's T-squared: how far the current point sits from the normal centre, measured in units that account for how the variables normally vary and co-vary. A multivariate cousin of the t-statistic.">Hotelling's T²</span> asks: <em>are we far from the normal centre, along directions the process normally moves in?</em> The variables kept their usual relationships, but they all went somewhere unusual.</li>
             <li><span class="term" data-def="Squared prediction error (also called the Q statistic): fit a PCA model of normal behaviour, then measure how much of the current point that model cannot explain. Large SPE means the usual relationships between variables broke.">SPE</span> (squared prediction error, also called Q) asks: <em>do the variables still relate the way they normally do?</em> It comes from a <span class="term" data-def="Principal component analysis: finds the few directions along which a set of correlated variables mostly moves together. Anything outside those directions is left over as residual.">PCA</span> model of normal data. Whatever the model can't reconstruct is left over, and SPE is the size of that leftover.</li>
           </ul>
-          <p>Both are excellent alarms. Neither tells you <em>why</em>. "T² is 41" doesn't say "probe drifting". Engineers bridge that gap with contribution plots and experience. AgentRCA's bet is that an LLM can do the bridging, <em>if</em> it is fed the right evidence.</p>
+          <p>(New to these? The <a href="multivariate-spc.html">multivariate SPC lesson</a> builds T² and SPE from scratch, with a widget.) Both are excellent alarms. Neither tells you <em>why</em>. "T² is 41" doesn't say "probe drifting". Engineers bridge that gap with contribution plots and experience. AgentRCA's bet is that an LLM can do the bridging, <em>if</em> it is fed the right evidence.</p>
         </section>
 
         <section class="ops-section lesson-prose">
@@ -412,6 +421,11 @@ sequenceDiagram
             </tbody>
           </table>
         </section>
+
+        <nav class="lesson-pager" aria-label="Previous in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="multivariate-spc.html">← Previous: Multivariate SPC</a>
+          <span></span>
+        </nav>
 
         <section class="ops-section lesson-foot">
           <div>

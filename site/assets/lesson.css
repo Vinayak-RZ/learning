@@ -112,3 +112,11 @@ details.lesson-deep-dive > div { padding: 0 var(--section-pad) var(--section-pad
 .lesson-table-wrap .ops-table th { position: static; }
 @media (max-width: 640px) { .lesson-table-wrap .ops-table { min-width: 560px; } }
 .lesson-prose .lesson-code, .lesson-prose .lesson-table-wrap { margin: var(--space-3) 0; }
+
+/* learning sets: series outline at the top, prev/next pager at the bottom */
+.lesson-series ol { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.lesson-series li { font-size: 14px; line-height: 22px; }
+.lesson-series a { color: var(--accent-700); text-decoration: none; }
+.lesson-series a:hover { text-decoration: underline; }
+.lesson-pager { display: flex; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.lesson-pager .ops-btn { height: auto; min-height: 36px; white-space: normal; }
