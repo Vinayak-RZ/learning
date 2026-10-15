@@ -17,7 +17,7 @@ window.LEARNING_TOPICS = [
     summary: "Deterministic, regime-matched statistics say what moved and which way; an LLM only ranks which fault explains it, with 'normal' always allowed.",
     tags: ["process monitoring", "ai agents", "root cause", "spc"],
     learned: "2026-10-15",
-    interactive: false,
+    interactive: true,
   },
   {
     id: "electrical/pid-controller",

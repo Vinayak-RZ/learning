@@ -17,8 +17,8 @@ ALPHA = 0.10          # we want 90% coverage, so we allow 10% misses
 GAMMA = 0.01          # ACI step size (the value Lee & Lee 2026 used)
 WINDOW = 300          # recent-residual window for the rolling and ACI intervals
 GATE_WINDOW = 200     # the gate looks at the last 200 checked predictions
-GATE_FLOOR = 0.85
-REJECT = 1.5          # part 2: scores above 1.5x the threshold count as "significant" and are kept out     # below 85% recent coverage, the sensor may not advise
+GATE_FLOOR = 0.85     # below 85% recent coverage, the sensor may not advise
+REJECT = 1.5          # part 2: scores above 1.5x the threshold count as "significant" and are kept out
 N_CAL, N_TEST, DRIFT_START, DRIFT_END = 500, 5000, 1500, 3500
 
 

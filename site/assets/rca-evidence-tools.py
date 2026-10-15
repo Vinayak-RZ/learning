@@ -1,6 +1,7 @@
 """Exercise: regime-conditioned evidence tools for a root-cause agent.
 
-Companion to site/topics/manufacturing/evidence-grounded-rca-agents.html.
+Companion to the lesson "Root-cause agents that only rank what the data proves"
+(site/topics/manufacturing/evidence-grounded-rca-agents.html, downloadable from that page).
 
 ALL DATA HERE IS SYNTHETIC AND ILLUSTRATIVE. It is a toy gas-carburising
 furnace with made-up numbers, not measurements from any real furnace.
@@ -12,7 +13,7 @@ What you build (the deterministic layer an LLM agent would call as tools):
   4. hypothesis_table  - a tiny rule-based ranker standing in for the LLM,
                          with "normal" as an allowed answer
 
-Run:  python3 rca_evidence_tools.py      (needs only numpy)
+Run:  python3 rca-evidence-tools.py      (needs only numpy)
 """
 import numpy as np
 

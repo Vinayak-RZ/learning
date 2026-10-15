@@ -83,3 +83,32 @@ details.lesson-deep-dive > div { padding: 0 var(--section-pad) var(--section-pad
 
 /* footer */
 .lesson-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+
+/* widget controls with several chip groups */
+.lesson-controls { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); align-items: center; margin-bottom: var(--space-4); }
+.lesson-controls .ops-actions { margin: 0 !important; flex-wrap: wrap; }
+@media (max-width: 640px) { .lesson-controls { grid-template-columns: 1fr; } .lesson-controls .ops-label { margin-top: var(--space-2); } }
+.lesson-widget .ops-actions { flex-wrap: wrap; }
+.lesson-kpis { margin: var(--space-4) 0; row-gap: var(--space-4); }
+.lesson-breaks { margin-top: var(--space-3); overflow-wrap: anywhere; }
+
+/* wide content scrolls inside its own box, never the page */
+.lesson-table-wrap { overflow-x: auto; max-width: 100%; }
+.lesson-code { overflow-x: auto; max-width: 100%; background: var(--surface-subtle); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); }
+.lesson-code pre { margin: 0; }
+.lesson-code code { background: none; padding: 0; font-size: 12px; line-height: 18px; white-space: pre; }
+
+/* practice set: numbered tasks with a reveal for what to expect */
+.lesson-tasks { list-style: none; margin: 0; padding: 0; counter-reset: none; }
+.lesson-tasks > li { padding: var(--space-4) 0; border-top: 1px solid var(--border); font-size: var(--feed-text); line-height: 26px; }
+.lesson-tasks > li:first-child { border-top: 0; padding-top: 0; }
+.lesson-tasks .ops-label { display: block; color: var(--text-muted); }
+.lesson-tasks details { margin-top: var(--space-2); }
+.lesson-tasks summary { cursor: pointer; color: var(--accent-700); font: 500 13px/20px var(--font-sans); }
+.lesson-tasks details p { margin-top: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--surface-subtle); border-radius: var(--radius-sm); }
+.lesson-worked { counter-reset: none; }
+.lesson-worked td, .lesson-worked th { white-space: nowrap; }
+/* inside a scroll box the sticky header would offset by the crumb bar and cover row 1 */
+.lesson-table-wrap .ops-table th { position: static; }
+@media (max-width: 640px) { .lesson-table-wrap .ops-table { min-width: 560px; } }
+.lesson-prose .lesson-code, .lesson-prose .lesson-table-wrap { margin: var(--space-3) 0; }
