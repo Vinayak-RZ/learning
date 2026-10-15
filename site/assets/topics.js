@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "ai/conformal-prediction-under-drift",
+    title: "Conformal prediction under drift: error bars that keep their promise",
+    area: "ai",
+    summary: "Why a soft sensor's 90% interval quietly stops covering when the plant drifts, and how online methods like ACI, sliding calibration and a coverage gate keep the promise.",
+    tags: ["uncertainty", "soft sensors", "alarms", "manufacturing"],
+    learned: "2026-10-15",
+    interactive: true,
+  },
+  {
     id: "manufacturing/evidence-grounded-rca-agents",
     title: "Root-cause agents that only rank what the data proves",
     area: "manufacturing",

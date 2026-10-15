@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Conformal prediction under drift · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="ai/conformal-prediction-under-drift">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <span>AI</span><span class="sep">/</span>
+      <span aria-current="page">Conformal prediction under drift</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">AI · Lesson</div>
+        <h1 class="ops-display">Conformal prediction under drift: error bars that keep their promise</h1>
+        <div class="ops-meta">Why a soft sensor's "90% sure" quietly becomes 50% sure when the plant changes, and the small feedback loop that fixes it · About 8 min · Interactive</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-5">AI</span>
+          <span class="ops-tag">uncertainty</span>
+          <span class="ops-tag">soft sensors</span>
+          <span class="ops-tag">alarms</span>
+          <span class="ops-tag">manufacturing</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Conformal prediction draws an error bar around a model's guess by looking at how wrong the model was on recent cases it can check; that promise holds only while tomorrow looks like the cases you checked, so on a drifting plant you have to keep re-checking and widen or narrow the bar from what you <strong>just</strong> missed.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A weather forecaster who says "rain within 5 mm, nine days out of ten". She set that 5 mm by looking back at last summer's misses. Then the monsoon arrives. If she keeps the summer number she is wrong half the time. A forecaster who keeps a tally of this week's misses, and widens the margin a little every time she is caught out, gets back to nine out of ten within days.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Take a <span class="term" data-def="A model that estimates a hard-to-measure quantity (lab pH, carbon content, a quality value) from cheap readings the plant already logs, so you get it every few minutes instead of every few hours.">soft sensor</span> that guesses a reactor's pH ten minutes ahead. The lab confirms the true pH later. We want the soft sensor to say "pH 7.2, and the truth is between 7.1 and 7.3 nine times out of ten", and to mean it.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Measure how wrong the model was.</strong> Take a batch of past cases the model never trained on, where you know the true answer. For each one, write down how far the guess was from the truth. That distance is the <span class="term" data-def="A number saying how badly the model missed on one case. The simplest is the absolute error: |true value − guess|.">score</span>, and that batch is the <span class="term" data-def="A held-back set of recent, checked cases used only to measure how big the model's misses are. It is not used to train the model.">calibration set</span>.</li>
+            <li><span class="ops-label">Step 2</span><strong>Pick the miss size that covers 90%.</strong> Sort the scores. Walk up until you have passed 90% of them. Call that number <em>q</em>. Now every new guess gets a bar of ± <em>q</em>. This is <span class="term" data-def="Conformal prediction with one calibration set measured once: one fixed bar width for every future guess.">split conformal prediction</span>. The share of truths that land inside the bars is the <span class="term" data-def="The fraction of the time the true value lands inside the interval. A 90% interval should have coverage near 0.90.">coverage</span>.</li>
+            <li><span class="ops-label">Step 3</span><strong>Notice the promise has a condition.</strong> The 90% is guaranteed only if the new case is like a random draw from the calibration cases. Statisticians call that <span class="term" data-def="The order of the data doesn't matter: tomorrow's case is no different in kind from the ones you calibrated on. A drifting plant breaks this.">exchangeability</span>. A plant that changes catalyst, feed, season or operating point breaks it. That is <span class="term" data-def="The plant's behaviour slowly or suddenly changes, so data from last month no longer describes today.">drift</span>, and the old <em>q</em> is now too small: the bars stay the same width while the misses grow.</li>
+            <li><span class="ops-label">Step 4</span><strong>Reweighting helps only half the problem.</strong> If only the inputs moved (the plant runs hotter, but the physics is the same), you can count old cases that resemble today's inputs more heavily. That is <span class="term" data-def="Split conformal where each calibration case is weighted by how likely its inputs are now compared with then (Tibshirani et al., 2019). It fixes input shift, not a change in how inputs map to the answer.">weighted conformal</span>. If the relationship itself changed, no reweighting of old misses can tell you about the new ones.</li>
+            <li><span class="ops-label">Step 5</span><strong>Keep re-checking.</strong> Every time the lab confirms a value, add that miss to a sliding window and drop the oldest. The bar now tracks recent misses: a <span class="term" data-def="An interval whose width is the 90th-percentile miss over the last N checked cases. The method in the pH paper is inspired by EnbPI (Xu &amp; Xie, 2023).">rolling-residual interval</span>. It follows drift, but always a little late.</li>
+            <li><span class="ops-label">Step 6</span><strong>Steer by your own misses.</strong> <span class="term" data-def="Adaptive Conformal Inference (Gibbs &amp; Candès, 2021). After each checked guess, nudge the miss rate you aim for: missed means aim lower (wider bar), hit means aim slightly higher (narrower bar).">ACI</span> adds one dial. Missed? Widen a bit. Covered? Narrow a hair. Because a miss pushes nine times harder than a hit, the dial settles exactly where one guess in ten misses, whatever the plant is doing. Long-run coverage comes back to 90% by construction.</li>
+            <li><span class="ops-label">Step 7</span><strong>Gate the advice.</strong> Track coverage over the last few hundred checked guesses. If it falls below a floor (say 85%), the soft sensor may still show its number, but it may not drive a recommendation. That is a <span class="term" data-def="A rule that blocks a model from issuing advice while its recently measured coverage is below a floor.">coverage gate</span>.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">The loop that keeps the bar honest</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    G["Model guess"] --> B["± bar"]
+    B --> A["Lab answer"]
+    A --> M{"Inside?"}
+    M -->|miss| W["Widen"]
+    M -->|hit| N["Narrow a hair"]
+    W --> B
+    N --> B
+    class M accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Split conformal stops after the first bar. Rolling and ACI keep going round: every lab result feeds back into the width of the next bar. The check "was the truth inside?" is the part that makes the promise hold under drift.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive</span><h2 class="ops-title" id="sim-title">Try it: a soft sensor on a drifting plant</h2></div>
+          </div>
+          <p class="lesson-lead">Made-up data. A frozen model predicts a lab value. Between step 1,500 and 3,500 the plant moves to a new operating point, the input–output relationship shifts, and the noise doubles. The line is coverage over the last 200 checked guesses; the dashed line is the 90% target.</p>
+          <div class="ops-actions" role="group" aria-label="Interval method">
+            <button type="button" class="ops-chip" data-preset="split">1 · Split (fixed bar)</button>
+            <button type="button" class="ops-chip" data-preset="rolling">2 · Rolling residuals</button>
+            <button type="button" class="ops-chip" data-preset="aci">3 · ACI</button>
+          </div>
+          <canvas class="lesson-chart" id="cp-canvas" role="img" aria-label="Coverage over the last 200 guesses across 5,000 steps, compared with the 90% target"></canvas>
+          <div class="lesson-readout" id="cp-readout" aria-live="polite"></div>
+          <div class="lesson-slider">
+            <label for="gamma">ACI step size γ</label>
+            <input id="gamma" type="range" min="0" max="0.05" step="0.005" value="0.01">
+            <output for="gamma" id="gamma-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Split</strong> holds about 88% before the drift, then slides to about 45% once the plant has moved, with the bar stuck at the same width. The gate blocks advice for about 65% of the run.</li>
+              <li><strong>Rolling residuals</strong> recovers to 90% after the drift by widening the bar from about 0.69 to 1.63, but it lags: during the ramp it dips to about 84% and trips the gate for about 3% of the run.</li>
+              <li><strong>ACI</strong> on the same window lands on 90.0% overall and never drops below 86%, so the gate never fires. The cost is the same as rolling: a bar more than twice as wide, because the plant really is noisier now.</li>
+              <li>Set γ to 0 and ACI turns back into rolling residuals. Push γ up and it reacts faster, at the price of a jumpier bar.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Evidence</span><h2 class="ops-title">What a real plant showed</h2></div>
+          </div>
+          <p>Lee &amp; Lee (PMLR vol. 329, 2026) put exactly these four methods on a 10-minute-ahead pH soft sensor at a semiconductor wastewater plant: a model trained on one unit, frozen, then run across four units over several months, target 90%.</p>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Method</th><th scope="col">Coverage</th><th scope="col">Mean width</th></tr></thead>
+            <tbody>
+              <tr><td>Split, calibrated on the source unit's month</td><td>0.716</td><td>0.097</td></tr>
+              <tr><td>Split, calibrated on each unit's first month</td><td>0.747</td><td>0.110</td></tr>
+              <tr><td>Weighted, each unit's first month</td><td>0.827</td><td>0.132</td></tr>
+              <tr><td>Rolling residual (EnbPI-style)</td><td>0.890</td><td>0.147</td></tr>
+              <tr><td>ACI, γ = 0.01</td><td>0.898</td><td>0.165</td></tr>
+            </tbody>
+          </table>
+          <p>Read it as a trade. The static bars are narrow because they are wrong; the online bars are about 50% wider than split because that is how big the misses really became. Coverage versus width is the whole game: an interval is only useful if it is both honest and narrow enough to act on. The paper's own phrase is "near-nominal coverage at moderate width cost". Their per-unit plot shows split and weighted coverage falling further as the model's error grows; the online methods stay near 0.90.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Alarms</span><h2 class="ops-title">The same trick sets a false-alarm budget</h2></div>
+          </div>
+          <p>Flip the problem round. An anomaly detector gives each moment a score; high means odd. You want at most 1 false alarm per 100 normal moments. Treat recent normal scores as the calibration set and set the alarm threshold at the score that only 1% of them exceed. That 1% is the <span class="term" data-def="The fraction of normal moments that trigger an alarm anyway. Setting it is setting an alarm budget.">false-alarm rate</span>, and conformal prediction lets you choose it up front rather than discover it.</p>
+          <p>On a drifting plant the same failure appears: a threshold set once lets the normal noise creep over it. Yuan et al. (Reliability Engineering &amp; System Safety vol. 274, Oct 2026) use a <span class="term" data-def="The calibration set is the most recent N normal scores, updated as new data arrives, so the threshold moves with the plant.">sliding calibration set</span>, keep "significant anomalies" out of it so faults don't raise the bar, and report guaranteed false-alarm rates across a range of chosen budgets on a public industrial dataset. In the exercise below, a 1% budget with a fixed threshold drifts to 9.4% false alarms (16% by the end); the sliding version holds 0.87%.</p>
+          <p>For an operator this turns an alarm budget into a dial you set ("one nuisance alarm per shift"), not a number you find out about after people stop trusting the screen.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Soft sensors that gate advice.</strong> A carbon-potential or pH soft sensor that drives a "raise dosing" card should carry an interval and a running coverage check. If recent coverage is below the floor, the card says "sensor uncertain, check the lab value" instead of recommending an action.</p>
+          <p><strong>Alarm budgets.</strong> A monitoring product that promises "no more than N alarms per shift" can implement that promise as a conformal threshold on a sliding window of normal scores.</p>
+          <p><strong>Forecasts outside the plant.</strong> Gibbs &amp; Candès tested ACI on stock-market volatility and on county-by-county vote counts on the 2020 US election night, where the counties reporting first were not like those reporting last. In both, the fixed method drifted far from 90% and ACI held.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the forecaster picture breaks
+          </div>
+          <ul>
+            <li>ACI's guarantee is about the <strong>long-run average</strong>: over many steps, 10% misses. It does not promise 90% at any one moment, and right after a sudden jump it will miss several in a row before it catches up.</li>
+            <li>It needs the truth to come back. If lab results arrive hours late or in batches, the dial steers on stale news. Gibbs &amp; Candès list delayed and batched feedback as an open problem.</li>
+            <li>A good bar does not fix a bad model. When the plant drifts, the honest bar gets wide; at some width the soft sensor is useless and needs retraining, not wider bars.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A furnace soft sensor was calibrated in March with 91% coverage. In October, a check on the last 300 lab results shows 72%. The bars are as narrow as ever. What is going on?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Narrow bars are only good if they still hold the truth. 72% means the March miss size no longer describes October's misses.">The sensor got more precise</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="A split interval keeps March's width forever. The plant has drifted, the misses grew, and the fixed bar now covers far less than promised. Recalibrate on recent data or run an online method.">The plant drifted and the fixed bar didn't follow</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Random bad luck with 300 checks would move 90% by a few points, not 18. This is a real shift.">It's normal sampling noise</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">The plant switched to a new raw material, so the inputs look different, but you're not sure the chemistry is the same. Is weighted conformal enough?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Weighting fixes input shift only. If the same inputs now give a different answer, old misses reweighted are still old misses. The pH paper found weighted CP improved coverage but stayed below 90%.">Yes, weighting handles any shift</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="If the input-to-output relationship may have changed, you need feedback from new lab values. Use ACI or a rolling window, and let the coverage gate hold advice until coverage recovers.">No, it needs online feedback from new lab values</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">You set an alarm threshold to give 1% false alarms on last month's normal data. Should confirmed faults go into the sliding calibration window?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Faults have huge scores. Mixing them in pushes the threshold up, so the next fault is easier to miss. Yuan et al. exclude significant anomalies from the calibration set for exactly this reason.">Yes, more data is always better</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The window should describe normal behaviour, because the budget is a rate on normal moments. Keep clear anomalies out. But don't exclude everything near the threshold, or the window becomes too tidy and the threshold sinks: in the exercise, rejecting every alarmed point sent false alarms to 27%.">No, keep clear anomalies out, but not borderline normals</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Exercise</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p>Download <a href="../../assets/conformal-drift-exercise.py" download><code>conformal-drift-exercise.py</code></a> (needs only numpy) and run <code>python3 conformal-drift-exercise.py</code>. It builds the drifting soft sensor from the widget, wraps it in all four intervals, applies the 85% coverage gate, then runs the 1% alarm budget. The numbers it printed when this lesson was written:</p>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Method</th><th scope="col">Coverage before / during / after drift</th><th scope="col">Width before → after</th><th scope="col">Gate blocks</th></tr></thead>
+            <tbody>
+              <tr><td>Split</td><td>0.931 / 0.698 / 0.473</td><td>0.69 → 0.69</td><td>62%</td></tr>
+              <tr><td>Weighted</td><td>0.931 / 0.733 / 0.559</td><td>0.70 → 0.75 (plus 161 infinite bars)</td><td>61%</td></tr>
+              <tr><td>Rolling residual</td><td>0.903 / 0.871 / 0.900</td><td>0.64 → 1.71</td><td>5.5%</td></tr>
+              <tr><td>ACI, γ = 0.01</td><td>0.901 / 0.898 / 0.900</td><td>0.64 → 1.71</td><td>0%</td></tr>
+            </tbody>
+          </table>
+          <p>Things to try: set <code>GAMMA = 0</code> and watch ACI become rolling; make the drift a sudden step instead of a ramp; make <code>REJECT</code> 1.0 and see the alarm threshold collapse. The widget uses a different random generator, so its numbers differ slightly from the script's.</p>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>How to choose γ and the window length for a real plant</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the conformal prediction under drift lesson: choosing the ACI step size and window length">Copy prompt</button></li>
+            <li><span>Conformal intervals when lab results arrive late or in batches</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the conformal prediction under drift lesson: delayed and batched feedback">Copy prompt</button></li>
+            <li><span>Conformal p-values as a live anomaly-trend indicator</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the conformal prediction under drift lesson: conformal p-values for anomaly trends">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>The symbols.</strong> At step <em>t</em> the plant gives inputs <em>X<sub>t</sub></em> and, later, the true value <em>Y<sub>t</sub></em>. The model's guess is <em>μ̂(X<sub>t</sub>)</em>. The score is the size of the miss, <em>S<sub>t</sub> = |Y<sub>t</sub> − μ̂(X<sub>t</sub>)|</em>. <em>α</em> is the miss rate we allow (0.1 for a 90% interval). <em>n</em> is the number of calibration scores.</p>
+
+            <p><strong>Split.</strong> In words: sort the <em>n</em> calibration scores and take the one at rank ⌈(n + 1)(1 − α)⌉; the "+1" makes room for the new point. Call it <em>q̂</em>. The interval is <em>μ̂(X<sub>t</sub>) ± q̂</em>. If the calibration cases and the new case are exchangeable, then the new score's rank among all <em>n + 1</em> is equally likely to be anything, so P(Y<sub>t</sub> inside) ≥ 1 − α. With <em>n</em> = 500 and α = 0.1 that is the 451st smallest score. Nothing about the model needs to be right; only the exchangeability assumption.</p>
+
+            <p><strong>Weighted.</strong> If only the inputs' distribution moved, from <em>P<sub>0</sub>(x)</em> at calibration time to <em>P<sub>1</sub>(x)</em> now, weight each calibration score by <em>w(x) = P<sub>1</sub>(x) / P<sub>0</sub>(x)</em> and take a weighted quantile, with the new point's own weight parked at +∞ (Tibshirani et al., 2019). Gibbs &amp; Candès note the catch: this needs the relationship <em>Y given X</em> to be unchanged, and the ratio known or very well estimated. When the new inputs are rare in the old data, the test point's weight dominates and the bar becomes infinite; that is the 161 infinite bars in the exercise.</p>
+
+            <p><strong>Rolling residual.</strong> Same rule as split, but the <em>n</em> scores are the last <em>W</em> checked ones: <em>q̂<sub>t</sub></em> = the 90th-percentile score among <em>S<sub>t−W</sub>, …, S<sub>t−1</sub></em>. No formal guarantee under drift; it works when the drift is slower than the window.</p>
+
+            <p><strong>ACI.</strong> Keep a working miss rate <em>α<sub>t</sub></em>, starting at <em>α<sub>1</sub> = α</em>. Build the bar with <em>q̂<sub>t</sub>(1 − α<sub>t</sub>)</em>. When the truth arrives, set <em>err<sub>t</sub></em> = 1 if it fell outside, 0 if inside. Then</p>
+            <p><code>α<sub>t+1</sub> = α<sub>t</sub> + γ (α − err<sub>t</sub>)</code></p>
+            <p>In words: a miss subtracts γ(1 − α) = 0.009 (for γ = 0.01), so the next bar is wider; a hit adds γα = 0.001, so the next bar is a hair narrower. <em>γ</em> is the step size. If <em>α<sub>t</sub></em> drops below 0, the bar is infinite, so it can't miss and <em>α<sub>t</sub></em> climbs back; that keeps <em>α<sub>t</sub></em> within [−γ, 1 + γ]. Add the update up over <em>T</em> steps and rearrange, and Gibbs &amp; Candès get, for any data at all:</p>
+            <p><code>| (1/T) Σ err<sub>t</sub> − α | ≤ (max(α<sub>1</sub>, 1 − α<sub>1</sub>) + γ) / (T γ)</code></p>
+            <p>With α<sub>1</sub> = 0.1, γ = 0.01 and T = 5,000 steps, the bound is 0.91 / 50 ≈ 0.018: the long-run miss rate is within 1.8 points of 10%, whatever the plant did. It says nothing about any single moment. Their further theory (under a hidden-regime model) says γ should be larger when the plant shifts more, and smaller when it is calm, because a big γ makes the bar jumpy.</p>
+
+            <p><strong>Coverage versus width.</strong> Coverage alone can be gamed with infinite bars; width alone with zero bars. The pH paper scores both at once with the <span class="term" data-def="Width of the interval plus a penalty of 2/α times how far the truth fell outside it. Lower is better (Gneiting &amp; Raftery, 2007).">interval score</span>: width, plus (2/α) × the distance by which the truth fell outside. ACI had the best score there (0.251 vs 0.360 for split on the source month).</p>
+
+            <p><strong>Sliding calibration for false alarms.</strong> Let <em>a<sub>t</sub></em> be the anomaly score and <em>ε</em> the false-alarm budget. The conformal p-value of a new score is p = (1 + number of window scores ≥ a<sub>t</sub>) / (W + 1). Alarm when p ≤ ε. If the new normal moment is exchangeable with the <em>W</em> normal scores in the window, P(false alarm) ≤ ε. Sliding the window keeps that assumption roughly true on a slowly drifting plant; Yuan et al. add a temporal quantile adjustment for distribution shift that their abstract describes but this lesson doesn't reproduce.</p>
+
+            <p><strong>The gate.</strong> Over the last <em>G</em> checked guesses, coverage is ĉ = 1 − (1/G) Σ err. Allow advice only if ĉ ≥ c<sub>min</sub>. With G = 200 and true coverage exactly 0.90, ĉ has a standard deviation of about √(0.9 × 0.1 / 200) ≈ 0.021, so a floor of 0.85 sits about 2.4 standard deviations below target: an honest sensor trips it rarely, a drifting one quickly.</p>
+          </div>
+        </details>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://raw.githubusercontent.com/mlresearch/v329/main/assets/lee26a/lee26a.pdf">Lee &amp; Lee, Adaptive Conformal Prediction for Full-Scale Plant pH Forecasting under Process Drift, PMLR 329 (2026)</a>. Three pages; the table above is theirs.</li>
+            <li><a href="https://ira.lib.polyu.edu.hk/handle/10397/119033">Yuan, Li, Wang &amp; Zhang, Conformal machine learning for reliable anomaly detection in industrial cyber-physical systems, RESS 274 (Oct 2026)</a>. Abstract only; full text embargoed until Oct 2028.</li>
+            <li><a href="https://arxiv.org/abs/2106.00170">Gibbs &amp; Candès, Adaptive Conformal Inference Under Distribution Shift, NeurIPS 2021</a>. The ACI update, its guarantee, and the γ trade-off.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Soft sensor</strong></td><td>A model estimating a hard-to-measure value from readings the plant already logs.</td></tr>
+              <tr><td><strong>Score</strong></td><td>How badly the model missed on one case, e.g. |truth − guess|.</td></tr>
+              <tr><td><strong>Calibration set</strong></td><td>Held-back checked cases used only to measure miss sizes.</td></tr>
+              <tr><td><strong>Split conformal</strong></td><td>One calibration set, measured once; one fixed bar width.</td></tr>
+              <tr><td><strong>Coverage</strong></td><td>Fraction of the time the truth lands inside the bar.</td></tr>
+              <tr><td><strong>Exchangeability</strong></td><td>Tomorrow's case is no different in kind from the calibration cases.</td></tr>
+              <tr><td><strong>Drift</strong></td><td>The plant's behaviour changes, so old data stops describing today.</td></tr>
+              <tr><td><strong>Weighted conformal</strong></td><td>Split conformal with calibration cases reweighted towards today's inputs.</td></tr>
+              <tr><td><strong>Rolling-residual interval</strong></td><td>Bar width from the last N checked misses.</td></tr>
+              <tr><td><strong>ACI</strong></td><td>Adaptive Conformal Inference: nudge the target miss rate after every hit or miss.</td></tr>
+              <tr><td><strong>Coverage gate</strong></td><td>Blocks advice while recent coverage is below a floor.</td></tr>
+              <tr><td><strong>False-alarm rate</strong></td><td>Fraction of normal moments that trigger an alarm.</td></tr>
+              <tr><td><strong>Sliding calibration set</strong></td><td>The most recent N normal scores, used to set the alarm threshold.</td></tr>
+              <tr><td><strong>Interval score</strong></td><td>Width plus a penalty for how far the truth fell outside; lower is better.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-15</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the conformal prediction under drift lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/conformal-drift-sim.js"></script>
+<script>
+(function () {
+  const canvas = document.getElementById("cp-canvas");
+  const ctx = canvas.getContext("2d");
+  const readout = document.getElementById("cp-readout");
+  const gamma = document.getElementById("gamma");
+  const chips = document.querySelectorAll("[data-preset]");
+  const t = window.Learning.token;
+  let method = "split";
+  const Y_MIN = 0.3, Y_MAX = 1;
+
+  function draw(r) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = Math.round(Math.min(320, w * 0.45));
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const pad = { l: 40, r: 8, t: 8, b: 24 }, n = r.local.length;
+    const x = (i) => pad.l + (i / (n - 1)) * (w - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - (Math.max(Y_MIN, v) - Y_MIN) / (Y_MAX - Y_MIN)) * (h - pad.t - pad.b);
+    ctx.clearRect(0, 0, w, h);
+    ctx.font = `400 12px ${t("--font-sans")}`;
+    ctx.strokeStyle = t("--border"); ctx.lineWidth = 1; ctx.fillStyle = t("--text-muted");
+    for (let v = 0.4; v <= 1.0001; v += 0.2) {
+      ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke();
+      ctx.fillText(Math.round(v * 100) + "%", 4, y(v) + 4);
+    }
+    for (let s = 0; s <= n; s += (w < 500 ? 2500 : 1000)) ctx.fillText(String(s), Math.min(x(s), w - 30) - 8, h - 6);
+    [r.driftStart, r.driftEnd].forEach((s) => { ctx.beginPath(); ctx.moveTo(x(s) + 0.5, pad.t); ctx.lineTo(x(s) + 0.5, h - pad.b); ctx.stroke(); });
+    ctx.fillText("drift", x(r.driftStart) + 4, h - pad.b - 4);
+
+    const grad = ctx.createLinearGradient(0, pad.t, 0, h - pad.b);
+    grad.addColorStop(0, t("--accent-500") + "1F"); grad.addColorStop(1, t("--accent-500") + "00");
+    ctx.beginPath(); ctx.moveTo(x(0), y(Y_MIN));
+    r.local.forEach((v, i) => ctx.lineTo(x(i), y(v)));
+    ctx.lineTo(x(n - 1), y(Y_MIN)); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = t("--warning"); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad.l, y(r.target) + 0.5); ctx.lineTo(w - pad.r, y(r.target) + 0.5); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = t("--warning-text"); ctx.font = `600 12px ${t("--font-sans")}`;
+    const label = "Target 90%";
+    ctx.fillText(label, w - pad.r - ctx.measureText(label).width, y(r.target) - 6);
+
+    ctx.strokeStyle = t("--accent-500"); ctx.lineWidth = 2; ctx.lineJoin = "round";
+    ctx.beginPath(); r.local.forEach((v, i) => (i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v)))); ctx.stroke();
+  }
+
+  function run() {
+    const g = Number(gamma.value);
+    document.getElementById("gamma-out").textContent = g.toFixed(3);
+    gamma.disabled = method !== "aci";
+    const r = ConformalDriftSim.simulate({ method, gamma: g });
+    draw(r);
+    const pct = (v) => Math.round(v * 100) + "%";
+    const kind = r.blockedShare > 0.2 ? "critical" : r.blockedShare > 0 ? "warning" : "success";
+    const word = kind === "critical" ? "Under-covers" : kind === "warning" ? "Lags" : "Holds 90%";
+    const text = ` Coverage ${pct(r.covBefore)} before the drift, ${pct(r.covAfter)} after, worst recent stretch ${pct(r.minLocal)}. ` +
+      `Bar width ${r.widthBefore.toFixed(2)} → ${r.widthAfter.toFixed(2)}. The 85% gate blocks advice ${pct(r.blockedShare)} of the time.`;
+    const tag = document.createElement("span");
+    tag.className = "ops-tag ops-tag--" + kind;
+    tag.append(Object.assign(document.createElement("span"), { className: "ops-dot" }), word);
+    readout.replaceChildren(tag, Object.assign(document.createElement("span"), { textContent: text }));
+  }
+
+  function choose(name) {
+    method = name;
+    chips.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.preset === name)));
+    run();
+  }
+  chips.forEach((b) => b.addEventListener("click", () => choose(b.dataset.preset)));
+  gamma.addEventListener("input", run);
+  window.addEventListener("resize", run);
+  document.fonts.ready.then(run);
+  choose("split");
+})();
+</script>
+</body>
+</html>
