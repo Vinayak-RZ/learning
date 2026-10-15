@@ -61,3 +61,7 @@ These sharpen the style above; they don't replace it.
 
 Only when the user says "check me" or tries to explain it back: use the Feynman skill's coach
 mode (§10) in chat — let them explain, point at one gap at a time, don't hand them the answer.
+
+## Full lessons
+
+For a full lesson, follow the reference pattern and checklist in `.cursor/skills/learn-page/SKILL.md` ("Full lessons: the reference pattern"). The reference lessons are PID, evidence-grounded RCA, conformal prediction under drift, and the SPC → multivariate SPC learning set.
