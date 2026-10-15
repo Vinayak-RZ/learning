@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Multivariate SPC: watching the shape, not just the numbers · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/multivariate-spc">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <span>Manufacturing</span><span class="sep">/</span>
+      <span aria-current="page">Multivariate SPC</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson · Learning set 2 of 3</div>
+        <h1 class="ops-display">Multivariate SPC: watching the shape, not just the numbers</h1>
+        <div class="ops-meta">Hotelling T², PCA, SPE and contribution plots: catching what every one-tag chart misses · About 20 min · Interactive · Worked examples · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">spc</span>
+          <span class="ops-tag">process monitoring</span>
+          <span class="ops-tag">pca</span>
+          <span class="ops-tag">root cause</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · SPC to root cause</div>
+          <ol>
+            <li><a href="statistical-process-control.html">1 · Statistical process control</a></li>
+            <li aria-current="step"><strong>2 · Multivariate SPC: T², PCA, SPE</strong> <span class="ops-meta">you are here</span></li>
+            <li><a href="evidence-grounded-rca-agents.html">3 · Root-cause agents on top of MSPC</a></li>
+          </ol>
+        </nav>
+
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Multivariate SPC watches tags <strong>together</strong>: it asks how far each moment sits from normal, measured in the process's own correlated shape (T²), and how badly it breaks the relationships the tags normally keep (SPE), so it catches combinations that every one-tag chart would wave through.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Height and weight. 190 cm is ordinary. 55 kg is ordinary. A person who is 190 cm <em>and</em> 55 kg is very unusual, because height and weight normally rise together. A doctor checking each against its own range would say "fine, fine". A doctor who knows they travel together says "look at this".</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Picks up exactly where the SPC lesson ended: one chart per tag misses combinations. The fix, in seven steps.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Tags travel in families.</strong> In a carburising furnace, the carbon-potential probe, gas flow and the infrared CO₂ reading all respond to the same thing: how much carbon is in the atmosphere. When one goes up, the others move in a known way. That shared movement is <span class="term" data-def="How strongly two variables move together, from −1 (opposite) through 0 (unrelated) to +1 (in lockstep).">correlation</span>.</li>
+            <li><span class="ops-label">Step 2</span><strong>Separate limits draw a box; normal data fills an ellipse.</strong> Plot two correlated tags against each other. Healthy points form a tilted, cigar-shaped cloud. Two separate control charts accept anything inside a rectangle. The corners of that rectangle, and the strips along its sides, are full of combinations the process never makes.</li>
+            <li><span class="ops-label">Step 3</span><strong>Measure distance in the cloud's own shape.</strong> <span class="term" data-def="A single number for how far a point is from the normal centre, in units that account for each variable's spread and their correlations. Points with equal T² lie on an ellipse.">Hotelling's T²</span> is a distance that stretches along the cloud's long axis and shrinks across it. Equal-T² points form an ellipse that matches the cloud. One limit on T² replaces all the separate limits.</li>
+            <li><span class="ops-label">Step 4 · Phase I / II</span><strong>Get the limit from the right distribution.</strong> The mean and correlations are estimated from healthy data, so the limit has to allow for that estimation error. Phase I uses a <span class="term" data-def="A family of distributions on 0 to 1. The Phase I T² limit is a scaled beta quantile because the points being judged helped estimate the centre.">beta distribution</span>; Phase II uses an <span class="term" data-def="The distribution of a ratio of two scaled chi-square variables. The Phase II T² limit is a scaled F quantile because the new point is independent of the estimates.">F distribution</span>. With lots of data both approach a chi-square.</li>
+            <li><span class="ops-label">Step 5</span><strong>Many tags, few causes: compress with PCA.</strong> A plant has hundreds of tags but only a handful of things actually moving them. <span class="term" data-def="Principal component analysis: finds the few directions (components) along which correlated variables mostly move together. Each component is a weighted mix of the original tags.">PCA</span> finds those few directions, the <span class="term" data-def="The new axes PCA finds, ordered by how much of the variation each explains. Their values for one sample are its scores.">principal components</span>. Six furnace tags might really be driven by two things: heat demand and carbon demand.</li>
+            <li><span class="ops-label">Step 6</span><strong>Ask two questions, not one.</strong> T² on the kept components asks "is this an unusually big move <em>of the normal kind</em>?". <span class="term" data-def="Squared prediction error, also called Q: the squared distance between a sample and its reconstruction from the kept components. Large SPE means the usual relationships between tags broke.">SPE</span> (also called Q) asks "is this a <em>new kind</em> of move the model has never seen?", the leftover after reconstructing the sample from the kept components.</li>
+            <li><span class="ops-label">Step 7</span><strong>Point at the tags.</strong> An alarm on T² or SPE is one number. <span class="term" data-def="A breakdown of a T² or SPE value into one share per original tag, showing which tags drove the alarm.">Contribution plots</span> split it back into a share per tag, so an engineer (or the root-cause agent in lesson 3) knows where to look.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">From many tags to two numbers and back</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    A["Six tags"] --> B["Standardise"]
+    B --> C["PCA model"]
+    C --> D["T²: inside"]
+    C --> E["SPE: outside"]
+    D --> F{"Alarm?"}
+    E --> F
+    F -->|yes| G["Contributions"]
+    class F accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Standardise each tag (subtract its healthy mean, divide by its healthy spread), project onto the few components learnt from healthy data, and get two monitoring numbers. On an alarm, split the number back into per-tag contributions. That last box is where lesson 3's evidence tools take over.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-a-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive A · Made-up data</span><h2 class="ops-title" id="sim-a-title">Try it: the box versus the ellipse</h2></div>
+          </div>
+          <p class="lesson-lead">Two standardised tags: CP probe and IR CO₂ (sign-flipped so they rise together). 50 healthy Phase I points (grey) set the mean, spread and correlation. Then 50 new points: the first 20 healthy, the last 30 with a fault. The rectangle is two separate control charts; the ellipse is the T² limit. Both are set to the same 1% false-alarm rate.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-a-preset="none">1 · Healthy</button>
+            <button type="button" class="ops-chip" data-a-preset="break">2 · Correlation break</button>
+            <button type="button" class="ops-chip" data-a-preset="single">3 · One tag jumps</button>
+            <button type="button" class="ops-chip" data-a-preset="along">4 · Both move together</button>
+            <button type="button" class="ops-chip" data-a-preset="uncorr">5 · Uncorrelated tags</button>
+          </div>
+          <canvas class="lesson-chart" id="ell-canvas" role="img" aria-label="Scatter of two tags with the univariate control box and the T-squared control ellipse; flagged points marked"></canvas>
+          <div class="lesson-readout" id="ell-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="ell-kpis"></div>
+          <div class="lesson-slider">
+            <label for="rho">Correlation ρ</label>
+            <input id="rho" type="range" min="0" max="0.95" step="0.05" value="0.9">
+            <output for="rho" id="rho-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="asize">Fault size (σ)</label>
+            <input id="asize" type="range" min="0" max="3" step="0.25" value="1.5">
+            <output for="asize" id="asize-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Healthy:</strong> both methods stay almost silent. The ellipse hugs the cloud; the box wastes its corners.</li>
+              <li><strong>Correlation break:</strong> the probe reads 1.5σ high while CO₂ reads 1.5σ low, the classic drifting-probe signature. Each tag is well inside its own limits, so the box catches 9 of 30; the ellipse catches all 30.</li>
+              <li><strong>One tag jumps</strong> by 3σ. The box sees it about two thirds of the time (21 of 30); the ellipse every time, because with ρ = 0.9 a 3σ move in one tag alone is wildly out of shape.</li>
+              <li><strong>Both move together</strong> by 3σ, along the cloud's long axis. Now the box does slightly better (24 vs 19 of 30): this is a "normal-shaped" move, exactly what T² is built to tolerate. The ellipse is not magic; it's tuned to the correlation.</li>
+              <li><strong>Uncorrelated tags</strong> (ρ = 0): the ellipse becomes a circle, close to the box, and the advantage disappears (ellipse 8 vs box 11 of 30 on the break). MSPC pays off when tags are correlated, which plant tags nearly always are.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The statistic</span><h2 class="ops-title">Hotelling's T², in words then symbols</h2></div>
+          </div>
+          <p><strong>In words.</strong> Take the gap between this sample and the normal mean. Rotate it onto the cloud's natural axes. Divide each part by how much the cloud normally spreads along that axis. Square and add. A small step across the narrow axis counts as much as a big step along the wide one.</p>
+          <p><strong>In symbols.</strong> T² = (x − x̄)ᵀ S⁻¹ (x − x̄), where <em>x</em> is the new sample (a column of <em>p</em> tag values), <em>x̄</em> the Phase I mean, <em>S</em> the Phase I covariance matrix (each tag's variance on the diagonal, how pairs co-vary off it), and <em>S⁻¹</em> its inverse. With one tag this is just ((x − x̄)/s)², the square of an ordinary z-score.</p>
+          <p><strong>The limits.</strong> With <em>m</em> Phase I samples and <em>p</em> tags, at false-alarm rate α:</p>
+          <ul>
+            <li>Phase II (new, independent samples): UCL = p(m + 1)(m − 1) / (m² − mp) × F<sub>α; p, m−p</sub>.</li>
+            <li>Phase I (judging the same samples used to estimate x̄ and S): UCL = (m − 1)² / m × B<sub>α; p/2, (m−p−1)/2</sub>.</li>
+          </ul>
+          <p>For p = 2, m = 50, α = 0.01 those are 10.57 (Phase II) and 8.55 (Phase I), against 9.21 for the large-sample chi-square. With only m = 20 the Phase II limit grows to 13.33. Few healthy samples means an uncertain ellipse, and the limit has to widen to keep its promise.</p>
+          <p><strong>Small shifts: MEWMA and MCUSUM.</strong> T² has the same weakness as a Shewhart chart: no memory. The <span class="term" data-def="Multivariate EWMA (Lowry et al. 1992): smooth the vector of tags with an EWMA, then compute a T²-style distance of the smoothed vector.">MEWMA</span> smooths the vector of tags first and charts the T² of the smoothed vector; <span class="term" data-def="Multivariate CUSUM: accumulates the vector of deviations over time, with a shrinkage allowance, and charts its T²-style size.">MCUSUM</span> accumulates the deviation vector. In the exercise, with both tuned to the same false-alarm spacing (about 200 points), a 0.5σ shift along the correlation takes T² about 117 points to notice and MEWMA about 25.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-b-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive B · Made-up furnace data</span><h2 class="ops-title" id="sim-b-title">Try it: PCA monitoring with T² and SPE</h2></div>
+          </div>
+          <p class="lesson-lead">Six furnace tags, driven by two hidden causes (heat demand and carbon demand) plus sensor noise. PCA is learnt from 200 healthy samples. Then 120 new samples; a fault starts at sample 60 (dashed line). Pick a fault, pick how many components to keep, and watch which chart fires and which tag the contributions blame.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-b-preset="load">1 · Big but normal-shaped move</button>
+            <button type="button" class="ops-chip" data-b-preset="bias">2 · Probe reads low</button>
+            <button type="button" class="ops-chip" data-b-preset="break">3 · Probe stops tracking</button>
+            <button type="button" class="ops-chip" data-b-preset="drift">4 · Gas flow creeps up</button>
+            <button type="button" class="ops-chip" data-b-preset="k1">5 · Probe low, only 1 component</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Fault</div>
+            <div class="ops-actions" role="group" aria-label="Fault type">
+              <button type="button" class="ops-chip" data-bfault="none">None</button>
+              <button type="button" class="ops-chip" data-bfault="load">Normal-shaped</button>
+              <button type="button" class="ops-chip" data-bfault="bias">Probe bias</button>
+              <button type="button" class="ops-chip" data-bfault="break">Probe broken</button>
+              <button type="button" class="ops-chip" data-bfault="drift">Gas drift</button>
+            </div>
+          </div>
+          <canvas class="lesson-chart" id="t2-canvas" role="img" aria-label="Hotelling T-squared over 120 samples with its limit"></canvas>
+          <canvas class="lesson-chart" id="spe-canvas" role="img" aria-label="SPE over 120 samples with the Jackson-Mudholkar limit" style="margin-top: var(--space-3)"></canvas>
+          <div class="lesson-readout" id="pca-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="pca-kpis"></div>
+          <canvas class="lesson-chart" id="contrib-canvas" role="img" aria-label="Contribution of each tag to the first alarm"></canvas>
+          <div class="lesson-slider">
+            <label for="k">Components kept</label>
+            <input id="k" type="range" min="1" max="5" step="1" value="2">
+            <output for="k" id="k-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="bsize">Fault size</label>
+            <input id="bsize" type="range" min="0.25" max="2" step="0.25" value="1">
+            <output for="bsize" id="bsize-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Big but normal-shaped move:</strong> carbon demand jumps hard, but every tag moves the way carbon demand always moves them. T² fires (about 45% of fault samples), SPE stays quiet. Contributions are spread across several tags: a real but legitimate-looking upset, maybe a recipe change.</li>
+              <li><strong>Probe reads low:</strong> only the CP probe moves. The relationship breaks, so SPE fires straight away (about 58% of samples) and T² barely notices. Contributions point at the probe.</li>
+              <li><strong>Probe stops tracking:</strong> the probe's value is still a plausible size, but it no longer follows the other tags. Only SPE can see this; the contributions point at the probe again.</li>
+              <li><strong>Gas flow creeps up:</strong> a slow ramp. SPE catches it about 21 samples in, with gas flow on top of the contributions.</li>
+              <li><strong>Only 1 component:</strong> keep too few and the "carbon" direction is thrown into the residual. SPE's limit balloons to about 13.6 because normal carbon movement now lives there, and SPE never fires on the probe fault. Choosing the number of components matters.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">PCA monitoring</span><h2 class="ops-title">T² inside the model, SPE outside it</h2></div>
+          </div>
+          <p><strong>Two subspaces.</strong> PCA splits every sample into a part the model explains (its projection onto the kept components) and a leftover <span class="term" data-def="The part of a sample the PCA model can't reconstruct: the sample minus its projection onto the kept components.">residual</span>. T² monitors the first, SPE the second. They catch different faults, which is why every PCA monitoring system plots both.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Signal</th><th scope="col">Means</th><th scope="col">Typical cause</th></tr></thead>
+              <tbody>
+                <tr><td>T² high, SPE normal</td><td>A bigger-than-usual move of a normal kind</td><td>Load or recipe change, upstream disturbance, a real process upset</td></tr>
+                <tr><td>SPE high, T² normal</td><td>A new kind of move: relationships broke</td><td>Sensor fault, leak, a controller doing something new</td></tr>
+                <tr><td>Both high</td><td>Large and abnormal</td><td>Serious fault, or a new operating regime the model never saw</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>How many components?</strong> Too few and normal variation leaks into the residual: SPE's limit gets huge and it goes deaf (preset 5). Too many and the noise directions join the model, T² becomes the noisy one, and SPE has too little left to work with. Common rules: keep enough to explain 80–95% of variance, keep components with eigenvalue above 1 on standardised data, look for the "elbow" in a scree plot, or choose by cross-validation. In the toy, the eigenvalues are 3.79, 1.83, then 0.13 and below: an obvious elbow at two.</p>
+          <p><strong>The SPE limit.</strong> <span class="term" data-def="Jackson and Mudholkar (1979): an approximate upper limit for Q = SPE computed from the eigenvalues of the components NOT kept, using a normal approximation to a weighted sum of chi-squares.">The Jackson–Mudholkar limit</span> comes from the eigenvalues you threw away. If they are large, normal residuals are large, so the limit is high. A simpler alternative (Box 1954; Nomikos and MacGregor 1995) fits a scaled chi-square g·χ²<sub>h</sub> by matching the residuals' mean and variance. Both assume roughly normal data; many plants just take the 99th percentile of healthy SPE values.</p>
+          <p><strong>Contributions, and their catch.</strong> SPE splits exactly into one squared residual per tag, which makes its contribution plot easy to read. T² contributions are messier. And both <em>smear</em>: a fault in one tag shows up partly in the tags it's correlated with, because the model reconstructs it through them. In the exercise, a probe bias gives the probe 74% of the SPE contribution and CO₂ 14%. Contributions point you to the right neighbourhood; they don't prove the cause. Reconstruction-based contributions (Alcala and Qin 2009) reduce the smearing.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Variations</span><h2 class="ops-title">PLS, dynamic and recursive PCA</h2></div>
+          </div>
+          <p><strong>PLS: when you care about a quality variable.</strong> PCA finds the directions where the process tags vary most. <span class="term" data-def="Partial least squares (projection to latent structures): finds directions in the process tags that best predict a set of quality variables (e.g. case depth, hardness).">PLS</span> finds the directions that best predict a quality outcome, like case depth. Monitoring on PLS scores focuses alarms on variation that actually matters for the product, and the same model doubles as a soft sensor. MacGregor and Kourti's 1995 review is the standard introduction to both.</p>
+          <p><strong>Dynamic PCA: for autocorrelated tags.</strong> Plain PCA treats each sample as independent, the same assumption that tripped the SPC lesson's charts. <span class="term" data-def="Dynamic PCA (Ku, Storer and Georgakis 1995): build PCA on each sample stacked with its previous few samples (time lags), so the model captures how tags move over time, not just together.">Dynamic PCA</span> stacks each sample with its last few lags before doing PCA, so the model learns how tags move <em>over time</em>, and the residuals become closer to independent.</p>
+          <p><strong>Recursive and moving-window PCA: for slow drift.</strong> Catalysts age, furnaces wear, seasons change. <span class="term" data-def="PCA whose mean, scaling and components are updated as new healthy data arrives (recursively or over a moving window), so the model follows slow normal drift.">Recursive PCA</span> updates the model with new healthy data so slow, normal drift doesn't become a permanent alarm. The danger is the mirror image: update too eagerly and a slow fault gets learnt as normal. The conformal lesson's coverage gate is one way to decide when an updated model is trustworthy.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Do the arithmetic once</h2></div>
+          </div>
+          <p class="lesson-lead">Two standardised tags with correlation 0.9. Small enough for paper, and it makes the ellipse, PCA and SPE concrete.</p>
+          <p><strong>The covariance and its inverse.</strong> S = [[1, 0.9], [0.9, 1]]. Its determinant is 1 − 0.81 = 0.19, so S⁻¹ = (1/0.19) × [[1, −0.9], [−0.9, 1]].</p>
+          <p><strong>T² for a correlation break</strong>, x = (1.5, −1.5): T² = (1/0.19) × (1.5² − 2 × 0.9 × 1.5 × (−1.5) + 1.5²) = (1/0.19) × (2.25 + 4.05 + 2.25) = 8.55 / 0.19 = <strong>45.0</strong>. The Phase II limit (m = 50, α = 0.01) is 10.57. Huge alarm, from two values that are each only 1.5σ out.</p>
+          <p><strong>T² for a move along the correlation</strong>, x = (2, 2): (1/0.19) × (4 − 7.2 + 4) = 0.8 / 0.19 = <strong>4.21</strong>. No alarm, even though each tag is 2σ out. That's the ellipse at work.</p>
+          <p><strong>The same thing via PCA.</strong> For this S, the eigenvalues are λ₁ = 1.9 and λ₂ = 0.1, with components p₁ = (1, 1)/√2 ("both up") and p₂ = (1, −1)/√2 ("they disagree"). For x = (1.5, −1.5): scores t₁ = 0 and t₂ = 3/√2 = 2.12. Full T² = t₁²/λ₁ + t₂²/λ₂ = 0 + 4.5/0.1 = 45.0, the same answer. Keep only one component, and T² = 0 while SPE = t₂² = <strong>4.5</strong>.</p>
+          <p><strong>The SPE limit.</strong> One eigenvalue was discarded (0.1), so θ₁ = 0.1, θ₂ = 0.01, θ₃ = 0.001, h₀ = 1 − 2θ₁θ₃ / (3θ₂²) = 1/3, and with c<sub>0.01</sub> = 2.326 the Jackson–Mudholkar formula gives <strong>0.659</strong>. With a single discarded eigenvalue SPE is exactly 0.1 × χ²<sub>1</sub>, whose 99th percentile is 0.663, so the approximation is within 1%. SPE = 4.5 is far beyond it: the break is caught in the residual space, where it belongs.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Chemicals, pharma, semiconductors</strong> have run PCA/PLS monitoring since the 1990s: batch reactors, polymer lines, wafer etch. Kourti and MacGregor's papers are full of these case studies.</p>
+          <p><strong>A plant-data product like Stamped.</strong> The layering that falls out of these three lessons: (1) a regime model that knows which setpoints are active; (2) per-regime univariate SPC for explainable single-tag alarms; (3) per-regime PCA with T² and SPE for "the family is behaving oddly"; (4) contributions and the RCA lesson's signed shift and correlation-break tools as the evidence an agent reads. The RCA lesson's widget already computes T² and SPE from a 2-component PCA exactly like this, and its "pooled baseline" preset shows what happens when step (1) is skipped: the pooled PCA spends its first component on "boost vs diffuse" and SPE goes blind.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the height-and-weight picture breaks
+          </div>
+          <ul>
+            <li><strong>Relationships in a plant aren't always straight lines.</strong> PCA and T² assume linear correlation. Strongly nonlinear processes need kernel PCA, autoencoders, or separate models per regime.</li>
+            <li><strong>Plants change regime; people don't.</strong> A model learnt on one operating point treats every other operating point as a fault. Regime-aware models, or recursive updates with care, are essential.</li>
+            <li><strong>An alarm says "unusual", not "why".</strong> Contributions smear across correlated tags. The cause still needs physics, an engineer, or an evidence-grounded agent.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">SPE fires on the furnace model, T² is normal, and the contribution plot is dominated by the CP probe. Most likely?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A real carbon-demand change moves the probe, gas flow and CO₂ together in the normal pattern. That would raise T², not SPE.">A real change in carbon demand</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="SPE high with T² normal means the usual relationships broke without a big normal-shaped move. One tag dominating the contributions points at that tag: a drifting or failing probe. Check it against an independent measurement (IR analyser, shim stock).">The probe itself is drifting or failing</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A new regime usually shows up in both T² and SPE across many tags, not just one.">The furnace moved to a new operating regime</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your PCA model keeps 1 component, explaining 62% of variance. SPE never alarms, even on known sensor faults. What do you change?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="With too few components, normal variation sits in the residual, the SPE limit is huge, and real breaks hide under it. Keep enough components to capture the real causes (here 2, explaining about 94%). Preset 5 shows exactly this.">Keep more components</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Lowering α only moves the limit a little. The problem is that the residual is full of normal variation, so its limit is set far too high by design.">Use α = 0.05 instead of 0.01</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="T² monitors the model space. Sensor faults that break correlations live in the residual space, which is SPE's job.">Rely on T² instead</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">You built T² limits from 20 healthy samples using the chi-square value, 9.21. In use, it alarms far more often than 1% of the time. Why?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Possibly, but the first suspect is simpler: the limit ignores that the mean and covariance were estimated from very few samples.">The process is genuinely unstable</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Chi-square assumes the mean and covariance are known exactly. With m = 20, the Phase II F-based limit for p = 2 is 13.33, much higher. Using 9.21 makes the ellipse too small, so healthy points fall outside it.">Chi-square ignores estimation error; with m = 20 the right limit is about 13.3</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Build MSPC yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code> (it computes the F and beta quantiles itself). Box vs ellipse, Phase I/II limits, PCA with T² and SPE, contributions, and MEWMA.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/mspc-exercise.py" download="mspc-exercise.py">Download mspc-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 mspc-exercise.py</code> · about 1 second</span>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Predict, then run</span><strong>Part 1: for each fault, guess whether the box or the ellipse wins.</strong>
+              <details><summary>What it printed</summary><p>Normal: 1.8% vs 1.8% (same false-alarm rate, by design). Both up 3σ: box 67%, ellipse 56%. Correlation break: box 26%, ellipse 100%. One tag up 3σ: box 55%, ellipse 100%.</p></details></li>
+            <li><span class="ops-label">Task 2 · Limits</span><strong>Part 2: change <code>m</code> to 20 and to 500.</strong> Watch the Phase II limit approach the chi-square value.
+              <details><summary>What you should see</summary><p>m = 50: Phase I 8.546, Phase II 10.572, chi-square 9.210. Smaller m pushes Phase II up (13.33 at m = 20); larger m pulls both towards 9.21.</p></details></li>
+            <li><span class="ops-label">Task 3 · Components</span><strong>Part 3: find the row where a fault is missed. Explain why.</strong>
+              <details><summary>Answer</summary><p>Bias and break with k = 1: "never". The Q limit is 13.37 because the whole carbon-demand direction is in the residual. With k = 2 the Q limit drops to 1.32 and both are caught at once (68% and 42% of fault samples).</p></details></li>
+            <li><span class="ops-label">Task 4 · Contributions</span><strong>Part 4: does each alarm point at the tag you broke?</strong>
+              <details><summary>What it printed</summary><p>Bias: SPE, cp_probe 74%. Break: SPE, cp_probe 70%. Drift: SPE, gas_flow 43% (with dew point 26%, smearing). Load: T², spread over cp_probe, gas_flow, co2_ir (24–27% each), correctly saying "the whole carbon family moved".</p></details></li>
+            <li><span class="ops-label">Task 5 · Memory</span><strong>Part 5: compare T² and MEWMA run lengths.</strong>
+              <details><summary>What it printed</summary><p>In control: T² 185, MEWMA 174 (both near the 200 they were tuned for). 0.5σ along the correlation: T² 117, MEWMA 25. 1σ: T² 42, MEWMA 7. Same lesson as EWMA vs Shewhart, in more dimensions.</p></details></li>
+            <li><span class="ops-label">Task 6 · Build</span><strong>Add dynamic PCA.</strong> Make the hidden causes autocorrelated (each new value = 0.9 × previous + noise), then stack each sample with its previous one (12 columns) before PCA.
+              <details><summary>What to look for</summary><p>With static PCA on autocorrelated data, healthy alarm rates creep above 1%, and slow drifts look like noise. With lags in the model, the residuals are closer to independent. This task has no printed answer; it's the one to build yourself.</p></details></li>
+          </ol>
+        </section>
+
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths, symbol by symbol</summary>
+          <div class="lesson-prose">
+            <p><strong>Setup.</strong> X is the m × p matrix of Phase I data (m samples, p tags). Each tag is standardised: z<sub>ij</sub> = (x<sub>ij</sub> − x̄<sub>j</sub>) / s<sub>j</sub>, where x̄<sub>j</sub> and s<sub>j</sub> are tag j's healthy mean and standard deviation. R = ZᵀZ / (m − 1) is the correlation matrix.</p>
+            <p><strong>PCA.</strong> Solve R p<sub>a</sub> = λ<sub>a</sub> p<sub>a</sub>. The p<sub>a</sub> (loadings) are the component directions, unit-length and at right angles; λ<sub>a</sub> (eigenvalues) is the variance of the data along p<sub>a</sub>, sorted largest first. Keep k. P is the p × k matrix of kept loadings. For a new standardised sample z: scores t = Pᵀz; reconstruction ẑ = Pt; residual e = z − ẑ.</p>
+            <p><strong>Monitoring statistics.</strong> T² = Σ<sub>a=1..k</sub> t<sub>a</sub>² / λ<sub>a</sub> (the T² of the scores, whose covariance is diagonal). SPE = Q = eᵀe = Σ<sub>j</sub> e<sub>j</sub>². Their sum, with all components kept, is the full T² on z, as the worked example showed.</p>
+            <p><strong>T² limits.</strong> For k scores from m samples, Phase II: k(m² − 1) / (m(m − k)) × F<sub>α; k, m−k</sub> (the same formula as before, written with k for p). F<sub>α; d₁, d₂</sub> is the upper-α point of the F distribution with d₁ and d₂ degrees of freedom. Phase I uses (m − 1)²/m × B<sub>α; k/2, (m−k−1)/2</sub>, the upper-α point of a beta distribution.</p>
+            <p><strong>Jackson–Mudholkar SPE limit.</strong> From the discarded eigenvalues λ<sub>k+1</sub> … λ<sub>p</sub>: θ<sub>i</sub> = Σ<sub>a>k</sub> λ<sub>a</sub><sup>i</sup> for i = 1, 2, 3; h₀ = 1 − 2θ₁θ₃ / (3θ₂²); c<sub>α</sub> = the upper-α normal quantile (2.326 for α = 0.01). Then Q<sub>α</sub> = θ₁ [ c<sub>α</sub>√(2θ₂h₀²)/θ₁ + 1 + θ₂h₀(h₀ − 1)/θ₁² ]<sup>1/h₀</sup>. The idea: SPE is a weighted sum of chi-squares (one per discarded component, weighted by λ<sub>a</sub>), and the power transform with exponent h₀ makes it close to normal.</p>
+            <p><strong>Contributions.</strong> SPE: c<sub>j</sub> = e<sub>j</sub>², summing exactly to SPE. T²: c<sub>j</sub> = z<sub>j</sub> Σ<sub>a</sub> t<sub>a</sub> p<sub>aj</sub> / λ<sub>a</sub>, summing to T² (individual terms can be negative).</p>
+            <p><strong>MEWMA.</strong> z<sub>i</sub> = λx<sub>i</sub> + (1 − λ)z<sub>i−1</sub> on the deviation vector, z₀ = 0. Its covariance is Σ<sub>z<sub>i</sub></sub> = λ/(2 − λ) [1 − (1 − λ)<sup>2i</sup>] Σ. Chart T²<sub>i</sub> = z<sub>i</sub>ᵀ Σ<sub>z<sub>i</sub></sub>⁻¹ z<sub>i</sub> against a limit h chosen for the in-control ARL you want (Lowry et al. 1992 tabulate h; for p = 2, λ = 0.1, h = 8.66 gives about 200; the exercise's simulation lands at 170–200, within Monte Carlo noise).</p>
+          </div>
+        </details>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Batch processes: multiway PCA for a heat-treat cycle</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the multivariate SPC lesson: multiway PCA for batch processes like a heat-treat cycle">Copy prompt</button></li>
+            <li><span>Reconstruction-based contributions and fault isolation</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the multivariate SPC lesson: reconstruction-based contributions and fault isolation">Copy prompt</button></li>
+            <li><span>Nonlinear monitoring: kernel PCA and autoencoders vs PCA</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the multivariate SPC lesson: kernel PCA and autoencoders for nonlinear process monitoring">Copy prompt</button></li>
+            <li><span>PLS monitoring and soft sensors for case depth</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the multivariate SPC lesson: PLS monitoring and a soft sensor for case depth">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul>
+            <li><a href="https://www.itl.nist.gov/div898/handbook/pmc/section5/pmc543.htm">NIST/SEMATECH e-Handbook §6.5.4.3, Hotelling's T²</a>. Phase I and Phase II limits.</li>
+            <li><a href="https://www.itl.nist.gov/div898/handbook/pmc/section5/pmc55.htm">NIST/SEMATECH e-Handbook §6.5.5, Principal components</a>. A plain introduction to PCA.</li>
+            <li><a href="https://doi.org/10.1016/0967-0661(95)00014-L">MacGregor &amp; Kourti, "Statistical process control of multivariate processes", Control Engineering Practice 3(3), 1995</a>. The standard review: PCA/PLS monitoring, T², SPE, contributions.</li>
+            <li><a href="https://doi.org/10.1080/00401706.1979.10489779">Jackson &amp; Mudholkar, "Control procedures for residuals associated with principal component analysis", Technometrics 21(3), 1979</a>. The Q limit.</li>
+            <li><a href="https://doi.org/10.1080/00401706.1992.10485232">Lowry, Woodall, Champ &amp; Rigdon, "A multivariate exponentially weighted moving average control chart", Technometrics 34(1), 1992</a>. MEWMA.</li>
+            <li><a href="https://doi.org/10.1016/0169-7439(95)00076-3">Ku, Storer &amp; Georgakis, "Disturbance detection and isolation by dynamic principal component analysis", Chemometrics and Intelligent Laboratory Systems 30(1), 1995</a>. Dynamic PCA.</li>
+            <li>Montgomery, <em>Introduction to Statistical Quality Control</em> (Wiley, 8th ed. 2019), chapter on multivariate process monitoring.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Correlation</strong></td><td>How strongly two variables move together, −1 to +1.</td></tr>
+              <tr><td><strong>Hotelling's T²</strong></td><td>Distance from the normal centre in the data's own correlated shape.</td></tr>
+              <tr><td><strong>Beta / F distribution</strong></td><td>Where the Phase I / Phase II T² limits come from.</td></tr>
+              <tr><td><strong>PCA</strong></td><td>Finds the few directions correlated tags mostly move along.</td></tr>
+              <tr><td><strong>Principal components</strong></td><td>Those directions; a sample's values on them are its scores.</td></tr>
+              <tr><td><strong>Residual</strong></td><td>What the kept components can't reconstruct.</td></tr>
+              <tr><td><strong>SPE (Q)</strong></td><td>Squared size of the residual; high means relationships broke.</td></tr>
+              <tr><td><strong>Jackson–Mudholkar limit</strong></td><td>The SPE limit computed from the discarded eigenvalues.</td></tr>
+              <tr><td><strong>Contribution plot</strong></td><td>An alarm's T² or SPE split into a share per tag.</td></tr>
+              <tr><td><strong>MEWMA / MCUSUM</strong></td><td>Multivariate charts with memory, for small shifts.</td></tr>
+              <tr><td><strong>PLS</strong></td><td>Directions in process tags that best predict quality variables.</td></tr>
+              <tr><td><strong>Dynamic PCA</strong></td><td>PCA on samples stacked with their recent past.</td></tr>
+              <tr><td><strong>Recursive PCA</strong></td><td>PCA updated as new healthy data arrives.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <nav class="lesson-pager" aria-label="Previous and next in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="statistical-process-control.html">← Previous: SPC</a>
+          <a class="ops-btn ops-btn--secondary" href="evidence-grounded-rca-agents.html">Next: Root-cause agents →</a>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-16</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the multivariate SPC lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/mspc-sim.js"></script>
+<script>
+(function () {
+  const M = window.MspcSim, t = window.Learning.token;
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function kpi(label, value, meta, kind, word) {
+    const k = el("div", "ops-kpi"); k.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value));
+    const m = el("div", "ops-meta"); if (kind) m.append(tag(kind, word), " "); m.append(meta); k.append(m); return k;
+  }
+  function frame(canvas, h) {
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth;
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
+    const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    ctx.font = `400 12px ${t("--font-sans")}`; return { ctx, w, h };
+  }
+  const press = (sel, attr, val) => document.querySelectorAll(sel).forEach((c) => c.setAttribute("aria-pressed", String(c.getAttribute(attr) === String(val))));
+
+  // ---------------- Part A ----------------
+  const A_PRE = { none: { fault: "none", rho: 0.9, size: 1.5 }, break: { fault: "break", rho: 0.9, size: 1.5 }, single: { fault: "single", rho: 0.9, size: 1.5 },
+    along: { fault: "along", rho: 0.9, size: 1.5 }, uncorr: { fault: "break", rho: 0, size: 1.5 } };
+  const A = { ...A_PRE.break };
+  const rho = document.getElementById("rho"), asize = document.getElementById("asize");
+  function drawA(r) {
+    const c = document.getElementById("ell-canvas"), side = Math.min(c.clientWidth, 460);
+    const { ctx, w, h } = frame(c, side);
+    const R = 5, cx = w / 2, cy = h / 2, sc = (side / 2 - 16) / R;
+    const X = (v) => cx + v * sc, Y = (v) => cy - v * sc;
+    ctx.strokeStyle = t("--border"); ctx.lineWidth = 1;
+    for (let v = -4; v <= 4; v += 2) { ctx.beginPath(); ctx.moveTo(X(-R), Y(v) + 0.5); ctx.lineTo(X(R), Y(v) + 0.5); ctx.stroke(); }
+    ctx.fillStyle = t("--text-muted");
+    ctx.fillText("CP probe →", X(R) - 70, Y(0) - 6); ctx.save(); ctx.translate(X(0) + 14, Y(R) + 70); ctx.rotate(-Math.PI / 2); ctx.fillText("CO₂ (flipped) →", 0, 0); ctx.restore();
+    // box
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = t("--warning"); ctx.lineWidth = 1;
+    const bx = r.boxZ * r.sd[0], by = r.boxZ * r.sd[1];
+    ctx.strokeRect(X(r.mu[0] - bx), Y(r.mu[1] + by), 2 * bx * sc, 2 * by * sc);
+    ctx.fillStyle = t("--warning-text"); ctx.font = `600 12px ${t("--font-sans")}`; ctx.fillText("Box", X(r.mu[0] + bx) - 28, Y(r.mu[1] + by) - 6);
+    // ellipse via Cholesky
+    const S = r.S, l11 = Math.sqrt(S[0][0]), l21 = S[1][0] / l11, l22 = Math.sqrt(S[1][1] - l21 * l21), rad = Math.sqrt(r.lim);
+    ctx.setLineDash([]); ctx.strokeStyle = t("--critical"); ctx.beginPath();
+    for (let a = 0; a <= 2 * Math.PI + 0.01; a += 0.03) { const u = Math.cos(a) * rad, v = Math.sin(a) * rad; const px = r.mu[0] + l11 * u, py = r.mu[1] + l21 * u + l22 * v; a ? ctx.lineTo(X(px), Y(py)) : ctx.moveTo(X(px), Y(py)); }
+    ctx.stroke(); ctx.fillStyle = t("--critical-text"); ctx.fillText("T² ellipse", X(r.mu[0] - bx), Y(r.mu[1] - by) + 16);
+    ctx.font = `400 12px ${t("--font-sans")}`;
+    r.pts.forEach((p, i) => {
+      const phase1 = i < r.m, fault = i >= r.faultFrom;
+      ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), phase1 ? 2 : 3.5, 0, 2 * Math.PI);
+      if (phase1) { ctx.fillStyle = "#C4C4C2"; ctx.fill(); return; }
+      ctx.fillStyle = r.ell[i] ? t("--critical") : t("--accent-500"); ctx.fill();
+      if (fault) { ctx.strokeStyle = t("--text-primary"); ctx.lineWidth = 1; ctx.stroke(); }
+    });
+  }
+  function runA() {
+    const r = M.twoTags(A); drawA(r);
+    document.getElementById("rho-out").textContent = A.rho.toFixed(2);
+    document.getElementById("asize-out").textContent = A.size.toFixed(2);
+    asize.disabled = A.fault === "none";
+    const c = r.counts, better = c.ellFault > c.boxFault ? "ellipse" : c.ellFault < c.boxFault ? "box" : "tie";
+    const kind = A.fault === "none" ? "success" : better === "ellipse" ? "success" : "warning";
+    const word = A.fault === "none" ? "Healthy" : better === "ellipse" ? "Ellipse wins" : better === "box" ? "Box wins" : "Tie";
+    document.getElementById("ell-readout").replaceChildren(tag(kind, word), el("span", "", A.fault === "none"
+      ? ` Of 50 new healthy points, the box flags ${c.boxFalse + c.boxFault} and the ellipse ${c.ellFalse + c.ellFault}.`
+      : ` Of the 30 faulty points (outlined), the box flags ${c.boxFault} and the T² ellipse ${c.ellFault}. Filled red = outside the ellipse.`));
+    document.getElementById("ell-kpis").replaceChildren(
+      kpi("Box catches", `${c.boxFault} / ${c.nFault}`, `false alarms ${c.boxFalse} / ${c.nNormal}`),
+      kpi("Ellipse catches", `${c.ellFault} / ${c.nFault}`, `false alarms ${c.ellFalse} / ${c.nNormal}`),
+      kpi("T² limit", r.lim.toFixed(2), `Phase II, m = ${r.m}, α = 0.01`));
+  }
+  document.querySelectorAll("[data-a-preset]").forEach((b) => b.addEventListener("click", () => {
+    Object.assign(A, A_PRE[b.dataset.aPreset]); rho.value = A.rho; asize.value = A.size; press("[data-a-preset]", "data-a-preset", b.dataset.aPreset); runA();
+  }));
+  rho.addEventListener("input", () => { A.rho = Number(rho.value); press("[data-a-preset]", "data-a-preset", ""); runA(); });
+  asize.addEventListener("input", () => { A.size = Number(asize.value); press("[data-a-preset]", "data-a-preset", ""); runA(); });
+
+  // ---------------- Part B ----------------
+  const B_PRE = { load: { fault: "load", k: 2, size: 1 }, bias: { fault: "bias", k: 2, size: 1 }, break: { fault: "break", k: 2, size: 1 },
+    drift: { fault: "drift", k: 2, size: 1 }, k1: { fault: "bias", k: 1, size: 1 } };
+  const B = { ...B_PRE.bias };
+  const kS = document.getElementById("k"), bS = document.getElementById("bsize");
+  function chartB(id, vals, lim, label, r) {
+    const c = document.getElementById(id), { ctx, w, h } = frame(c, Math.round(Math.max(130, Math.min(170, c.clientWidth * 0.25))));
+    const pad = { l: 44, r: 8, t: 8, b: 20 }, n = vals.length, top = Math.max(lim * 2.2, Math.min(Math.max(...vals), lim * 6));
+    const x = (i) => pad.l + (i / (n - 1)) * (w - pad.l - pad.r), y = (v) => pad.t + (1 - Math.min(top, v) / top) * (h - pad.t - pad.b);
+    ctx.strokeStyle = t("--border"); ctx.fillStyle = t("--text-muted");
+    for (let k = 0; k <= 2; k++) { const v = (top * k) / 2; ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke(); ctx.fillText(v.toFixed(1), 2, y(v) + 4); }
+    ctx.fillText(label, pad.l + 4, pad.t + 12);
+    for (let i = 0; i <= n; i += 30) ctx.fillText(String(i), Math.min(x(i), w - 20) - 4, h - 4);
+    if (B.fault !== "none") { ctx.setLineDash([2, 3]); ctx.strokeStyle = t("--text-muted"); ctx.beginPath(); ctx.moveTo(x(r.faultFrom) + 0.5, pad.t); ctx.lineTo(x(r.faultFrom) + 0.5, h - pad.b); ctx.stroke(); }
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = t("--critical"); ctx.beginPath(); ctx.moveTo(pad.l, y(lim) + 0.5); ctx.lineTo(w - pad.r, y(lim) + 0.5); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = t("--critical-text"); ctx.font = `600 12px ${t("--font-sans")}`; const lb = "Limit " + lim.toFixed(2); ctx.fillText(lb, w - pad.r - ctx.measureText(lb).width, y(lim) - 5);
+    ctx.strokeStyle = t("--accent-500"); ctx.lineWidth = 1.5; ctx.beginPath(); vals.forEach((v, i) => (i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v)))); ctx.stroke();
+    vals.forEach((v, i) => { if (v > lim) { ctx.beginPath(); ctx.arc(x(i), y(v), 3, 0, 2 * Math.PI); ctx.fillStyle = t("--critical"); ctx.fill(); } });
+  }
+  function contrib(r) {
+    const c = document.getElementById("contrib-canvas");
+    const rowH = 26, { ctx, w, h } = frame(c, r.contrib ? 24 + rowH * M.TAGS.length : 40);
+    if (!r.contrib) { ctx.fillStyle = t("--text-muted"); ctx.fillText("No alarm after the fault, so nothing to break down.", 0, 24); return; }
+    const useSpe = r.spe[r.first] > r.model.qLim, vals = (useSpe ? r.contrib.cSpe : r.contrib.cT2).map(Math.abs), tot = vals.reduce((s, v) => s + v, 0) || 1;
+    ctx.fillStyle = t("--text-secondary"); ctx.font = `600 12px ${t("--font-sans")}`;
+    ctx.fillText(`Contributions to ${useSpe ? "SPE" : "T²"} at the first alarm (sample ${r.first})`, 0, 14);
+    const l = 100, maxV = Math.max(...vals) / tot;
+    M.TAGS.forEach((name, j) => {
+      const yc = 24 + rowH * j + rowH / 2, share = vals[j] / tot, bw = (share / maxV) * (w - l - 50);
+      ctx.fillStyle = t("--text-secondary"); ctx.font = `500 12px ${t("--font-sans")}`; ctx.fillText(name, 0, yc + 4);
+      ctx.fillStyle = share === maxV ? t("--accent-500") : t("--border-strong"); ctx.fillRect(l, yc - 7, Math.max(2, bw), 14);
+      ctx.fillStyle = t("--text-primary"); ctx.fillText(Math.round(share * 100) + "%", l + bw + 6, yc + 4);
+    });
+  }
+  function runB() {
+    const r = M.pcaMonitor(B);
+    chartB("t2-canvas", r.t2, r.model.t2Lim, "T²", r); chartB("spe-canvas", r.spe, r.model.qLim, "SPE (Q)", r); contrib(r);
+    document.getElementById("k-out").textContent = String(B.k); document.getElementById("bsize-out").textContent = B.size.toFixed(2);
+    bS.disabled = B.fault === "none"; press("[data-bfault]", "data-bfault", B.fault);
+    const pct = (v) => Math.round(v * 100) + "%";
+    let kind, word, text;
+    if (B.fault === "none") { kind = "success"; word = "Healthy"; text = ` T² over its limit on ${r.t2False + Math.round(r.t2Rate * 60)} and SPE on ${r.speFalse + Math.round(r.speRate * 60)} of 120 healthy samples.`; }
+    else if (r.first < 0 || Math.max(r.t2Rate, r.speRate) < 0.1) { kind = "critical"; word = "Missed"; text = ` Neither chart really sees the fault: T² over its limit ${pct(r.t2Rate)} of the fault period, SPE ${pct(r.speRate)} — no more than chance.`; }
+    else { const which = r.speRate > r.t2Rate ? "SPE" : "T²"; kind = "success"; word = which + " catches it"; text = ` First alarm ${r.first - r.faultFrom} sample${r.first - r.faultFrom === 1 ? "" : "s"} after the fault. Over the fault period T² is over its limit ${pct(r.t2Rate)} of the time, SPE ${pct(r.speRate)}.`; }
+    document.getElementById("pca-readout").replaceChildren(tag(kind, word), el("span", "", text));
+    document.getElementById("pca-kpis").replaceChildren(
+      kpi("Variance explained", pct(r.model.explained), `by ${B.k} component${B.k > 1 ? "s" : ""}`),
+      kpi("T² limit", r.model.t2Lim.toFixed(2), "Phase II F, α = 0.01"),
+      kpi("SPE limit", r.model.qLim.toFixed(2), "Jackson–Mudholkar, α = 0.01"));
+  }
+  document.querySelectorAll("[data-b-preset]").forEach((b) => b.addEventListener("click", () => {
+    Object.assign(B, B_PRE[b.dataset.bPreset]); kS.value = B.k; bS.value = B.size; press("[data-b-preset]", "data-b-preset", b.dataset.bPreset); runB();
+  }));
+  document.querySelectorAll("[data-bfault]").forEach((b) => b.addEventListener("click", () => { B.fault = b.dataset.bfault; press("[data-b-preset]", "data-b-preset", ""); runB(); }));
+  kS.addEventListener("input", () => { B.k = Number(kS.value); press("[data-b-preset]", "data-b-preset", ""); runB(); });
+  bS.addEventListener("input", () => { B.size = Number(bS.value); press("[data-b-preset]", "data-b-preset", ""); runB(); });
+
+  let pending = false;
+  window.addEventListener("resize", () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; runA(); runB(); }); } });
+  document.fonts.ready.then(() => { runA(); runB(); });
+  document.querySelector('[data-a-preset="none"]').click();
+  document.querySelector('[data-b-preset="load"]').click();
+})();
+</script>
+
+</body>
+</html>

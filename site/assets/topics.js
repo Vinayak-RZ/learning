@@ -2,6 +2,24 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/multivariate-spc",
+    title: "Multivariate SPC: watching the shape, not just the numbers",
+    area: "manufacturing",
+    summary: "Hotelling T², PCA with T² and SPE, and contribution plots: catching tag combinations that every one-tag chart waves through. Part 2 of the SPC learning set.",
+    tags: ["spc", "process monitoring", "pca", "root cause"],
+    learned: "2026-10-16",
+    interactive: true,
+  },
+  {
+    id: "manufacturing/statistical-process-control",
+    title: "Statistical process control: hearing the process's own voice",
+    area: "manufacturing",
+    summary: "Common vs special cause, control limits vs spec limits, Shewhart, run rules, EWMA and CUSUM, ARL, capability and the autocorrelation trap. Part 1 of the SPC learning set.",
+    tags: ["spc", "quality", "control charts", "heat treatment"],
+    learned: "2026-10-16",
+    interactive: true,
+  },
+  {
     id: "ai/conformal-prediction-under-drift",
     title: "Conformal prediction under drift: error bars that keep their promise",
     area: "ai",

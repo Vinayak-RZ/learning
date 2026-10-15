@@ -92,6 +92,32 @@ Go deep only on the named aspect, building on the surface picture already on the
 re-explain the surface. Introduce maths in words first, define every symbol, and include
 a diagram or widget where it helps. Remove that item from the "Go deeper" list.
 
+## Full lessons: the reference pattern
+
+When Vinayak asks for a real lesson (not a quick note), copy the shape of these four. They are the reference examples:
+
+- `site/topics/electrical/pid-controller.html`: the original pattern.
+- `site/topics/manufacturing/evidence-grounded-rca-agents.html`: interactive sim, practice set, Python download.
+- `site/topics/ai/conformal-prediction-under-drift.html`: sim with drift controls, worked examples by hand.
+- `site/topics/manufacturing/statistical-process-control.html` + `multivariate-spc.html`: a linked **learning set** (series nav + pager) feeding into the RCA lesson.
+
+Checklist (every item, in this order on the page):
+
+1. **Core sentence** (`lesson-core`) plus an everyday **analogy**.
+2. **3–7 click-through steps** (`ol.lesson-steps`). Every new term is a `.term[data-def]` tooltip. Words come before formulas, and every symbol is defined where it first appears.
+3. **Mermaid diagrams** with 1–3-word node labels.
+4. **A strong sim** in `site/assets/<topic>-sim.js`: seeded, numbered presets in teaching order, sliders, a readout with a status tag, KPIs. Then a "What the presets show" list whose numbers you **verified by running the sim** (node).
+5. **Worked example by hand** (`lesson-worked`), with arithmetic a reader can follow on paper.
+6. **Real world** section, plus **where the picture breaks** (`lesson-breaks`).
+7. **Think it through** cards (`.lesson-think` with `data-right` / `data-why`). These are for explaining, never for grading.
+8. **Practice set** (`lesson-tasks`): a downloadable numpy-only script in `site/assets/<topic>-exercise.py`. Actually run it, and paste the reveal answers from that real run.
+9. **Maths deep dive**, with symbols defined.
+10. **Go deeper** prompts, **sources** (open every link first; cite only verified ones), and a **glossary**.
+11. Multi-part topics: a `lesson-series` nav at the top and a `lesson-pager` at the bottom. Cross-link related lessons and add the reverse link on the older page.
+12. Tables go inside `.lesson-table-wrap`. Never let a page scroll sideways at 390px.
+13. Add the entry at the top of `site/assets/topics.js` (`interactive: true` if it has a sim).
+14. **Verify like production**: `npx wrangler dev` (Node 22) plus headless Chrome at 1280 and 390. Check for no console errors, no 4xx, Mermaid SVGs rendered, every preset clicked, downloads returning 200. Never touch secrets or `.env`.
+
 ## Checks before replying
 
 - Open the page via a local server (`python -m http.server` in `site/`) when a browser tool is
