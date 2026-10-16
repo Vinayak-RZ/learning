@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "ai/contextual-bandits-accept-decline",
+    title: "Contextual bandits for accept/decline loops: log why, not just yes",
+    area: "ai",
+    summary: "Operator accept/decline is bandit feedback, not labels. Log propensities so IPS can judge a new policy, treat declines and adjusted actions as biased hints, and explore only inside the safe action set.",
+    tags: ["bandits", "off-policy evaluation", "human feedback", "heat treatment"],
+    learned: "2026-10-16",
+    interactive: true,
+  },
+  {
     id: "manufacturing/multivariate-spc",
     title: "Multivariate SPC: watching the shape, not just the numbers",
     area: "manufacturing",

@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Contextual bandits for accept/decline loops: log why, not just yes · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="ai/contextual-bandits-accept-decline">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <span>AI</span><span class="sep">/</span>
+      <span aria-current="page">Contextual bandits for accept/decline</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">AI · Methods lesson</div>
+        <h1 class="ops-display">Contextual bandits for accept/decline loops: log why, not just yes</h1>
+        <div class="ops-meta">Propensity logging, biased declines and safe action sets for operator recommendation cards · About 12 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-5">AI</span>
+          <span class="ops-tag">bandits</span>
+          <span class="ops-tag">off-policy evaluation</span>
+          <span class="ops-tag">human feedback</span>
+          <span class="ops-tag">heat treatment</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">When operators only accept or decline the one card you showed them, you learn about <strong>that card in that situation</strong> and nothing else. To judge a new policy from those logs you must record <strong>how likely you were to show each card</strong>, treat declines and "do this instead" answers as biased hints rather than labels, and only ever try cards from inside the safe set.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A waiter who only ever suggests the house special. Diners say yes 70% of the time. That tells you diners will accept the special. It says nothing about whether the fish would have pleased them more, because nobody was ever offered the fish. If the waiter starts suggesting other dishes now and then, and notes how often he picks each one, he can work out how a new suggestion habit would do. He never suggests a dish the kitchen can't safely make.</p>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">This is a short methods lesson: the six ideas you need to design an accept/decline loop that can learn honestly.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>One situation, one card, one answer.</strong> The system sees the <span class="term" data-def="Everything the policy is allowed to look at before choosing: last hardness result, load size, alloy, shift, furnace state.">context</span> (say "last hardness high, heavy load"), shows one recommendation, called an <span class="term" data-def="One of the possible actions the system could recommend. Here: lower soak temperature 5 °C, shorten soak 10 min, leave as is.">arm</span>, and hears back accept or decline. That is a <span class="term" data-def="A decision problem where you choose an action using side information (the context), see the outcome only for the action you chose, and update. Named after slot machines (one-armed bandits).">contextual bandit</span>.</li>
+            <li><span class="ops-label">Step 2</span><strong>You only see the arm you pulled.</strong> Supervised learning gets the right answer for every example. Here you get <span class="term" data-def="Feedback only for the action taken, never for the actions not taken. Also called partial feedback.">bandit feedback</span>: the outcome of the shown card, and silence about the other cards.</li>
+            <li><span class="ops-label">Step 3</span><strong>Accept rate is not accuracy.</strong> Operators accept for many reasons: the card was good, it said "leave as is", they were busy. A high accept rate can sit on top of mediocre advice, and it only describes the policy that produced the log.</li>
+            <li><span class="ops-label">Step 4</span><strong>Log why each card was shown.</strong> With each card, store the <span class="term" data-def="The probability the logging policy had of showing this arm in this context, written down at the moment it chose. Also called the logging probability or policy probability.">propensity</span>, the safe set that applied, and the policy version. Then <span class="term" data-def="Inverse propensity scoring: estimate a new policy's value from an old log by reweighting each logged outcome by (new policy's probability of that arm) ÷ (old policy's probability).">IPS</span> can estimate how a <em>new</em> policy would have done, using only the old log.</li>
+            <li><span class="ops-label">Step 5</span><strong>A decline plus "do this instead" is a hint, not a label.</strong> The adjusted action is a noisy sample of the operator's preferred arm. You only get it after a decline, and only when someone had time to answer, so it is biased toward some situations and toward "leave as is".</li>
+            <li><span class="ops-label">Step 6</span><strong>Explore only inside the safe set.</strong> Learning needs some variety in what you show. That variety must come only from arms inside the metallurgical and process <span class="term" data-def="The arms that are allowed in this context: inside the recipe window, the equipment limits, and the plant's autonomy policy. Defined by the plant and engineering, not learned.">safe action set</span>. The safe set is part of the product, decided by people. The bandit never learns it.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">One turn of the loop</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    X["Context"] --> S["Safe set"]
+    S --> P["Pick arm"]
+    P --> L["Log propensity"]
+    L --> O{"Operator"}
+    O -->|accept| K["Run, verify KPI"]
+    O -->|decline| W["Ask why / instead"]
+    K --> U["Update"]
+    W --> U
+    class S accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The safe set comes before the choice, so nothing can explore past it. The propensity is logged before the operator answers, so an honest offline evaluation is possible later.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Illustrative heat-treat numbers</span><h2 class="ops-title" id="sim-title">Try it: judge a new policy from an old log</h2></div>
+          </div>
+          <p class="lesson-lead">Six contexts (last hardness high / on / low × light / heavy load) and four arms: A soak −5 °C, B soak −10 min, C leave as is, D soak −20 °C (below the safe window). The old rule ignores context: A 25%, B 15%, C 60%, never D. A new model proposes its own policy. Every bar below is computed from the old log. The dashed line is the new policy's true value, which only a simulator can know. Value = share of cards that were accepted <em>and</em> gave a batch in spec.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-b-preset="raw">1 · Raw accept rate</button>
+            <button type="button" class="ops-chip" data-b-preset="ips">2 · IPS with logged propensities</button>
+            <button type="button" class="ops-chip" data-b-preset="guess">3 · Propensities not logged</button>
+            <button type="button" class="ops-chip" data-b-preset="small">4 · Small log</button>
+            <button type="button" class="ops-chip" data-b-preset="far">5 · New policy far from old</button>
+            <button type="button" class="ops-chip" data-b-preset="worse">6 · New policy is worse</button>
+            <button type="button" class="ops-chip" data-b-preset="unsafe">7 · Model wants an unsafe arm</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Safe set</div>
+            <div class="ops-actions" role="group" aria-label="Safe set">
+              <button type="button" class="ops-chip" data-safe="on">Clip to safe arms</button>
+              <button type="button" class="ops-chip" data-safe="off">No safe set</button>
+            </div>
+          </div>
+          <canvas class="lesson-chart" id="bandit-canvas" role="img" aria-label="Bar chart of four estimates of the new policy's value, with the true value as a dashed line"></canvas>
+          <div class="lesson-readout" id="bandit-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="bandit-kpis"></div>
+          <div class="lesson-slider">
+            <label for="greedy">New policy: share on its favourite arm</label>
+            <input id="greedy" type="range" min="0.4" max="0.95" step="0.05" value="0.8">
+            <output for="greedy" id="greedy-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="logsize">Cards in the log</label>
+            <input id="logsize" type="range" min="200" max="5000" step="100" value="1000">
+            <output for="logsize" id="logsize-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="sq">Status-quo bonus for "leave as is"</label>
+            <input id="sq" type="range" min="0" max="0.3" step="0.05" value="0.15">
+            <output for="sq" id="sq-out"></output>
+          </div>
+          <div class="ops-actions" style="margin-top: var(--space-3)">
+            <button type="button" class="ops-btn ops-btn--secondary" id="bandit-repeat">Repeat with 200 fresh logs</button>
+            <span class="ops-meta" id="bandit-repeat-out"></span>
+          </div>
+          <div class="ops-label" style="margin-top: var(--space-4)">The new policy (probability of showing each arm)</div>
+          <div class="lesson-table-wrap" id="bandit-policy"></div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show (1,000-card log, seed 1)</div>
+            <ol>
+              <li><strong>Raw accept rate:</strong> 0.649. The new policy's true value is 0.500. The accept rate describes the old policy plus operator habits, and it doesn't move when you change the new policy.</li>
+              <li><strong>IPS with logged propensities:</strong> 0.461 on this log. Over 200 fresh logs it averages 0.497 ± 0.027, so it is centred on the truth.</li>
+              <li><strong>Propensities not logged:</strong> someone assumes "1 in 3" for every card. The estimate is 0.638 (average 0.669): confidently wrong, because the old rule really showed C 60% of the time.</li>
+              <li><strong>Small log (200 cards):</strong> IPS spread doubles to ± 0.062. The effective sample size is 105 cards.</li>
+              <li><strong>New policy far from old (95% on its favourite):</strong> truth 0.549. IPS is still centred (0.546 average) but noisier (± 0.032). The effective sample size drops to 376 of 1,000, because the cards the new policy loves were rare in the log.</li>
+              <li><strong>New policy is worse:</strong> with only 40% on its favourite, truth 0.368, below the old policy's 0.384. IPS says 0.356 (average 0.365), so it catches the regression. The accept rate still says 0.649.</li>
+              <li><strong>Model wants an unsafe arm:</strong> the model over-rates D when hardness is high, so 31% of its choices are D. The old log never showed D, so IPS cannot see that mass and quietly reads 0.333 against a 0.479 "truth". That truth is meaningless anyway, because D is outside the safe window. Clip to the safe set and you are back to preset 2.</li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The estimator</span><h2 class="ops-title">IPS in words, then symbols</h2></div>
+          </div>
+          <p>In words: go through the old log. For each card, ask "how much more (or less) likely would the new policy have been to show this card here than the old one was?" Weight the card's outcome by that ratio, then average. Cards the new policy likes but the old one rarely showed count a lot. Cards the new policy would never show count zero.</p>
+          <p>Symbols. Card <em>i</em> in the log has context <em>xᵢ</em>, shown arm <em>aᵢ</em>, outcome <em>rᵢ</em> (1 if accepted and verified in spec, else 0), and logged propensity π₀(<em>aᵢ</em> | <em>xᵢ</em>), the old policy's probability of that arm. The new policy gives π₁(<em>a</em> | <em>x</em>). With <em>n</em> cards:</p>
+          <p class="lesson-formula">V̂<sub>IPS</sub>(π₁) = (1/<em>n</em>) Σᵢ [ π₁(<em>aᵢ</em>|<em>xᵢ</em>) / π₀(<em>aᵢ</em>|<em>xᵢ</em>) ] · <em>rᵢ</em></p>
+          <p>Why it works: for a fixed context, the old policy shows arm <em>a</em> with probability π₀(<em>a</em>|<em>x</em>). Multiplying by π₁/π₀ cancels that and puts in π₁ instead, so on average you get Σₐ π₁(<em>a</em>|<em>x</em>)·E[<em>r</em> | <em>x</em>, <em>a</em>], the new policy's value. Two conditions make it unbiased:</p>
+          <ul>
+            <li><strong>The propensities are the real ones,</strong> written at decision time. Reconstructing them later from a rule that has since changed is guessing.</li>
+            <li><strong>Support:</strong> wherever π₁ &gt; 0, π₀ must also be &gt; 0. An arm the old policy never showed contributes nothing, and no amount of data fixes that (preset 7).</li>
+          </ul>
+          <p><strong>The cost is variance.</strong> A weight like 0.8 / 0.15 = 5.3 makes a few cards dominate. A quick gauge is the <span class="term" data-def="(Σw)² / Σw², where w are the IPS weights. Roughly how many equally weighted cards your log is worth for this new policy.">effective sample size</span>, (Σw)² / Σw². Jeunen et al. describe two common fixes: clipping large weights (as in POEM) and self-normalising, called <span class="term" data-def="Self-normalised IPS: divide Σ w·r by Σ w instead of by n. Slightly biased, much less variable, never above the largest observed reward.">SNIPS</span>. Their review notes that IPS-based estimators tend to fail as the new and old policies diverge, because variance grows.</p>
+          <p><strong>Old-policy bias.</strong> Every offline number is shaped by what the old policy chose to show. Arms it rarely showed are poorly measured, and arms it never showed are invisible. That is why a little deliberate, logged, in-safe-set exploration is worth building in from day one.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Declines</span><h2 class="ops-title">What a decline does and does not tell you</h2></div>
+          </div>
+          <p>Agarwal, Gentile and Marinov (2023) formalise this as <em>contextual bandits with user-triggered supervision</em>. Sometimes the user responds with the action they wanted, as when you ignore an autocomplete and type your own word. Two points from the paper carry straight over to operator cards:</p>
+          <ul>
+            <li><strong>The extra signal arrives on only some contexts, and the user decides which</strong>, as an unknown function of what you showed. Estimating "how close is my policy to what operators want" from those answers alone is biased.</li>
+            <li><strong>Reward and "the action they wanted" are not in the same units.</strong> The paper keeps them separate: maximise reward, subject to staying close to the user's choices. It also assumes a <em>revealing action</em>: something you can do that always gets the preferred action, like asking outright. In a plant that is a short, deliberate "what would you do here?" prompt on a random sample of cards, not only after declines.</li>
+          </ul>
+          <p>The simulator's follow-up question shows the bias. Operators are asked "what instead?" 80% of the time on light loads but only 30% on heavy loads (busy). Heavy loads are about half of all declines but about a third of the answers. 60% of answers name the truly best safe arm and the rest say "leave as is". In the two high-hardness contexts, where leave-as-is is the <em>worst</em> safe arm, about 40% of answers still say it. Count those answers as labels and you would learn the status quo.</p>
+          <p><strong>Capture why, not only what.</strong> Ma, Mueller, Icard and Gerstenberg (2026) ran three experiments (N = 354). People decided whether to act using experimental and observational data. Trial-by-trial feedback on the consequences of their choices, including what would have happened had they chosen otherwise, did not improve their decisions. The breakdown was at the inference step. Having people engage more closely with the data before deciding did help. For a card loop, outcome feedback alone ("that batch failed") won't make operators or the model better at the counterfactual question. Store the reason code and the operator's account of why the card was wrong, next to the outcome.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example</span><h2 class="ops-title">Do the arithmetic once</h2></div>
+          </div>
+          <p class="lesson-lead">This builds on the worked example in <em>The Vinayak Times</em> (16 Oct 2026, page A6): heat-treat furnace, last hardness high; arms "lower 5 °C", "shorten soak 10 min", "leave settings"; operator declines "lower 5 °C" and types "shorten soak instead". The numbers below are <strong>illustrative</strong>, added for this lesson.</p>
+          <p><strong>Context:</strong> last hardness high, heavy load. <strong>Safe set:</strong> A, B, C. D (−20 °C) is outside the recipe window, so it is removed before choosing, even though the model scores it 0.9. <strong>Old policy:</strong> A 0.25, B 0.15, C 0.60. <strong>New policy:</strong> B 0.8, A 0.1, C 0.1.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Card</th><th scope="col">Shown</th><th scope="col" class="num">π₀</th><th scope="col">Gate</th><th scope="col">Follow-up</th><th scope="col" class="num">r</th><th scope="col" class="num">w = π₁/π₀</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>C</td><td class="num">0.60</td><td>accept</td><td>batch out of spec</td><td class="num">0</td><td class="num">0.167</td></tr>
+                <tr><td>2</td><td>A</td><td class="num">0.25</td><td>decline</td><td>asked: "shorten soak instead" → B (noisy)</td><td class="num">0</td><td class="num">0.400</td></tr>
+                <tr><td>3</td><td>C</td><td class="num">0.60</td><td>accept</td><td>in spec</td><td class="num">1</td><td class="num">0.167</td></tr>
+                <tr><td>4</td><td>B</td><td class="num">0.15</td><td>accept</td><td>in spec</td><td class="num">1</td><td class="num">5.333</td></tr>
+                <tr><td>5</td><td>C</td><td class="num">0.60</td><td>decline</td><td>busy, not asked</td><td class="num">0</td><td class="num">0.167</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul>
+            <li><strong>Raw accept rate:</strong> 3/5 = 0.60. <strong>Worked rate</strong> (accepted and in spec): 2/5 = 0.40. Both describe the old policy.</li>
+            <li><strong>IPS for the new policy:</strong> (0.167 × 1 + 5.333 × 1) / 5 = 5.5 / 5 = <strong>1.10</strong>. Above 1, which is impossible for a rate: with five cards, one rare-but-good B card dominates. IPS is unbiased only on average.</li>
+            <li><strong>SNIPS:</strong> Σw = 0.167 + 0.4 + 0.167 + 5.333 + 0.167 = 6.233; 5.5 / 6.233 = <strong>0.88</strong>. Still optimistic, but at least a rate.</li>
+            <li><strong>Guessed propensities (1/3 each):</strong> weights 0.3, 0.3, 2.4 on the in-spec cards → (0.3 + 2.4) / 5 = <strong>0.54</strong>. A different answer from the same log, purely from bookkeeping.</li>
+            <li><strong>Truth</strong> (simulator values for this context): new 0.1·0.6·0.6 + 0.8·0.7·0.8 + 0.1·0.6·0.3 = <strong>0.50</strong>; old 0.25·0.36 + 0.15·0.56 + 0.60·0.18 = <strong>0.28</strong>. Five cards cannot tell you this. A few hundred can, if the propensities were logged.</li>
+            <li><strong>Card 2's "shorten soak":</strong> log it as <code>preferred_arm = B, asked_after = decline, asked_by = prompt</code>. It is evidence for B in this context, not a label, and next time explore between A and B, inside the window, then verify hardness.</li>
+          </ul>
+          <p>What one log row should hold:</p>
+          <pre class="lesson-code"><code>{ "card_id": "…", "policy_version": "m-2026-10-16", "context": {"last_hardness": "high", "load": "heavy"},
+  "safe_set": ["A","B","C"], "safe_set_version": "recipe-HT-7", "shown": "A", "propensity": 0.25,
+  "gate": "decline", "reason_code": "prefer_time_change", "preferred_arm": "B", "asked": true,
+  "why_text": "temp drop risks core hardness; shorter soak safer", "verified_kpi": null }</code></pre>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">For Stamped</span><h2 class="ops-title">Mapping to the capability map</h2></div>
+          </div>
+          <p>The AL1 recommend cards are bandit feedback. The capability names below come from Stamped's capability map (C01–C48, research package, October 2026), and the design implications come from the 16 Oct tech-innovation scan.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Code</th><th scope="col">Capability</th><th scope="col">What this lesson asks of it</th></tr></thead>
+              <tbody>
+                <tr><td><strong>C31</strong></td><td>Operator messages and card lifecycle</td><td>Each card is one arm in one context. Stamp it with policy version and propensity when it is created, before delivery.</td></tr>
+                <tr><td><strong>C33</strong></td><td>Operator feedback capture</td><td>Accept / defer / reject <em>with reason</em>, the adjusted action as a noisy preferred arm, a flag for whether it was asked, and a short "why". Override capture at the machine is what fills the gap when nobody answers.</td></tr>
+                <tr><td><strong>C35</strong></td><td>Autonomy policy and gating</td><td>The envelope is the safe action set, per action class and asset. Exploration happens only inside it, and a person grants it.</td></tr>
+                <tr><td><strong>C40</strong></td><td>Learning loop</td><td>Update from verified outcomes weighted by logged propensities, not from accept rate. Evaluate new policies offline with IPS / SNIPS before shadow or live.</td></tr>
+                <tr><td><strong>C46</strong></td><td>Predictive safety filter</td><td>The outer shell on every proposal source, including explored arms. Arm D in the sim is what it must stop.</td></tr>
+                <tr><td><strong>C48</strong></td><td>Action and intervention log</td><td>The append-only home for card, propensity, gate, override and outcome. That makes offline evaluation and later causal claims possible.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>And the line to keep: <strong>raw accept rate is an adoption number, not model accuracy.</strong> Report it next to a verified KPI, never instead of one.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li><strong>Furnace batches are not independent diners.</strong> Today's card changes the furnace state tomorrow. Once actions carry over, you are in reinforcement-learning territory and single-step IPS understates the problem.</li>
+            <li><strong>The outcome is delayed and partly hidden.</strong> Hardness comes back hours later, and declined cards run the operator's own action, so the shown arm's outcome is never seen.</li>
+            <li><strong>Operators learn too.</strong> Accept habits drift as trust grows or breaks, so an old log's accept behaviour may not hold for a new policy.</li>
+            <li><strong>The sim's numbers are made up.</strong> They show the direction of each bias, not the size you'd see on a real furnace.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Pilot dashboard: "Cards accepted 78%, up from 61%." The plant manager reads this as "the model is now 78% accurate." Fair?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Accept rate mixes card quality with habit, workload and a bias toward 'leave as is'. A policy that mostly suggests no change can push accept rate up while helping nothing. It also never says anything about the cards not shown.">Yes, accepts are the label</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Accept rate is adoption. Accuracy needs verified outcomes (hardness, scrap) for the shown arms, and comparing policies needs propensity-weighted estimates. Report both, labelled.">No: it's adoption; pair it with a verified KPI</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Six months of card logs exist, but nobody stored the probability of each card. A data scientist proposes "assume all three arms were equally likely" and runs IPS. Outcome?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That's preset 3: the old rule showed 'leave as is' 60% of the time, not 33%, so the weights are wrong and the estimate is confidently off (0.64 against a true 0.50 in the sim).">Fine, it averages out</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="If the old policy was a fixed known rule, you can sometimes rebuild its exact probabilities from the rule and its version history. If not, start logging now, and add a small, logged, in-safe-set exploration rate so the next six months are usable.">Biased; rebuild the true propensities or start logging them now</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">The model is very confident a 20 °C soak cut will fix high hardness. It has never been tried. Should exploration try it a few times to learn?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Exploration is how bandits learn, but an arm outside the metallurgical window can scrap a load or damage parts. The bandit doesn't get to decide where the window is.">Yes, a little exploration is how it learns</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Outside the safe set is never explored. If engineering thinks the arm might be valid, they widen the safe set deliberately (trial, sign-off), and only then can the bandit try it.">No: change the safe set through engineering first, if ever</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice</span><h2 class="ops-title">Build it yourself in Python</h2></div>
+          </div>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/bandit-exercise.py" download="bandit-exercise.py">Download bandit-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 bandit-exercise.py</code> · numpy only · under a second</span>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Predict, then run</span><strong>Which of accept rate, worked rate, IPS, guessed-IPS lands nearest the true 0.500?</strong>
+              <details><summary>What it printed</summary><p>Accept 0.644, worked 0.372, IPS 0.486, guessed 0.653 (seed 7). Only IPS with the logged propensities is near the truth.</p></details></li>
+            <li><span class="ops-label">Task 2 · Read the gauge</span><strong>How many cards is the 1,000-card log "worth" for this new policy?</strong>
+              <details><summary>What it printed</summary><p>Effective sample size 520 of 1,000. The new policy's favourite arms were shown less often by the old rule.</p></details></li>
+            <li><span class="ops-label">Task 3 · Bias vs spread</span><strong>Over 300 logs, which estimators are centred on the truth?</strong>
+              <details><summary>What it printed</summary><p>g = 0.8: truth 0.500, IPS 0.499 ± 0.029, guessed 0.673, accept 0.664. g = 0.95: truth 0.549, IPS 0.551 ± 0.033. g = 0.4: truth 0.368, IPS 0.370 ± 0.018. Unsafe allowed: truth 0.479, IPS 0.347, missing the D mass.</p></details></li>
+            <li><span class="ops-label">Task 4 · Support</span><strong>What share of the new policy lands on arms the old log never shows?</strong>
+              <details><summary>What it printed</summary><p>0.31 without a safe set, 0.00 with it. Clipping to the safe set is also what makes the policy evaluable.</p></details></li>
+            <li><span class="ops-label">Task 5 · Biased follow-ups</span><strong>Who answers "what instead?", and what do they say?</strong>
+              <details><summary>What it printed</summary><p>Heavy loads are 0.51 of declines but 0.28 of answers. 79% of answers say C. High/light: 142 A, 99 C. High/heavy: 56 B, 45 C. Counting answers as labels would undercount heavy loads and over-learn "leave as is".</p></details></li>
+            <li><span class="ops-label">Task 6 · Extend</span><strong>Add SNIPS and weight clipping at 5, and compare bias and spread against plain IPS for g = 0.95.</strong>
+              <details><summary>Hint</summary><p>SNIPS: <code>(w*r).sum()/w.sum()</code>. Clipped: <code>np.minimum(w, 5)</code>. Expect a little bias for less spread. This one isn't pre-run here; read your own output.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Go deeper</span><h2 class="ops-title">Prompts for Cursor</h2></div>
+          </div>
+          <ul>
+            <li>"Derive why IPS is unbiased when π₀ &gt; 0 wherever π₁ &gt; 0, then show where the proof breaks for preset 7."</li>
+            <li>"Explain doubly robust estimation for a card loop and when it beats IPS."</li>
+            <li>"How would I pick a safe exploration rate (ε inside the safe set) for a furnace that runs 20 loads a day?"</li>
+            <li>"Walk through the revealing-action idea from Agarwal et al. 2023 and design a random 'what would you do?' prompt for AL1 cards."</li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul>
+            <li><a href="https://doi.org/10.48550/arxiv.2302.03784">Agarwal, Gentile, Marinov (2023), Leveraging User-Triggered Supervision in Contextual Bandits.</a> User-triggered feedback on a subset of contexts, its bias, the revealing action, and a constrained reward-plus-fidelity objective.</li>
+            <li><a href="https://arxiv.org/pdf/1909.08471v1.pdf">Jeunen et al. (2019), Learning from Bandit Feedback: An Overview of the State-of-the-art.</a> Logging-policy reweighting, IPS, POEM's weight clipping and variance penalty, SNIPS.</li>
+            <li><a href="https://cicl.stanford.edu/papers/ma2026making.pdf">Ma, Mueller, Icard, Gerstenberg (2026), Making good decisions with counterfactuals.</a> Feedback on outcomes didn't improve counterfactual decisions; engaging with the data did.</li>
+            <li><em>The Vinayak Times</em>, 16 Oct 2026, A5–A6, "Contextual bandits for accept / decline". The source of the heat-treat example extended above.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Contextual bandit</strong></td><td>Choose one action using context; see only that action's outcome.</td></tr>
+              <tr><td><strong>Arm</strong></td><td>One possible recommendation.</td></tr>
+              <tr><td><strong>Bandit feedback</strong></td><td>Outcomes for chosen actions only.</td></tr>
+              <tr><td><strong>Logging policy (π₀)</strong></td><td>The policy that produced the log.</td></tr>
+              <tr><td><strong>Propensity</strong></td><td>π₀(a|x), recorded at decision time.</td></tr>
+              <tr><td><strong>IPS</strong></td><td>Average of (π₁/π₀) × outcome over the log.</td></tr>
+              <tr><td><strong>SNIPS</strong></td><td>IPS divided by the sum of weights instead of n.</td></tr>
+              <tr><td><strong>Support</strong></td><td>π₀ &gt; 0 wherever π₁ &gt; 0; without it IPS is blind.</td></tr>
+              <tr><td><strong>Effective sample size</strong></td><td>(Σw)²/Σw²; how many cards the log is worth.</td></tr>
+              <tr><td><strong>User-triggered supervision</strong></td><td>The user sometimes supplies the action they wanted; when is their choice.</td></tr>
+              <tr><td><strong>Safe action set</strong></td><td>Arms allowed in this context; product-defined, never learned.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-16</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the contextual bandits for accept/decline lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/bandit-sim.js"></script>
+<script>
+(function () {
+  const B = window.BanditSim, t = window.Learning.token;
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function kpi(label, value, meta) { const k = el("div", "ops-kpi"); k.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value), el("div", "ops-meta", meta)); return k; }
+  const PRE = { raw: { g: 0.8, n: 1000, sq: 0.15, safeOnly: true }, ips: { g: 0.8, n: 1000, sq: 0.15, safeOnly: true }, guess: { g: 0.8, n: 1000, sq: 0.15, safeOnly: true },
+    small: { g: 0.8, n: 200, sq: 0.15, safeOnly: true }, far: { g: 0.95, n: 1000, sq: 0.15, safeOnly: true }, worse: { g: 0.4, n: 1000, sq: 0.15, safeOnly: true },
+    unsafe: { g: 0.8, n: 1000, sq: 0.15, safeOnly: false } };
+  const S = { ...PRE.raw, focus: "acceptRate" }, FOCUS = { raw: "acceptRate", ips: "ips", guess: "guessed", small: "ips", far: "ips", worse: "ips", unsafe: "ips" };
+  let rep = null;
+  const g = document.getElementById("greedy"), n = document.getElementById("logsize"), sq = document.getElementById("sq");
+  const BARS = [["acceptRate", "Raw accept rate"], ["workedRate", "Old log 'worked' rate"], ["ips", "IPS, logged propensities"], ["guessed", "IPS, guessed propensities"]];
+  const f3 = (v) => v.toFixed(3);
+  function draw(r) {
+    const c = document.getElementById("bandit-canvas"), dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = 230;
+    c.width = w * dpr; c.height = h * dpr; c.style.height = h + "px";
+    const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const narrow = w < 520, lab = narrow ? 0 : 170, pad = { l: lab + 8, r: 46, t: narrow ? 6 : 10 }, rowH = narrow ? 52 : 46;
+    const x = (v) => pad.l + Math.min(1, Math.max(0, v)) * (w - pad.l - pad.r);
+    ctx.font = `400 12px ${t("--font-sans")}`; ctx.strokeStyle = t("--border"); ctx.fillStyle = t("--text-muted");
+    for (const v of [0, 0.25, 0.5, 0.75, 1]) { ctx.beginPath(); ctx.moveTo(x(v) + 0.5, pad.t); ctx.lineTo(x(v) + 0.5, pad.t + rowH * 4); ctx.stroke(); ctx.fillText(v.toFixed(2), x(v) - 10, pad.t + rowH * 4 + 14); }
+    BARS.forEach(([k, name], i) => {
+      const y0 = pad.t + i * rowH, v = r.est[k], focus = S.focus === k, by = narrow ? y0 + 18 : y0 + 12, bh = narrow ? 18 : 20;
+      ctx.fillStyle = t("--text-secondary"); ctx.font = `${focus ? 600 : 500} 12px ${t("--font-sans")}`;
+      narrow ? ctx.fillText(name, pad.l, y0 + 12) : ctx.fillText(name, 0, by + 14);
+      ctx.fillStyle = focus ? t("--accent-500") : t("--border-strong"); ctx.fillRect(x(0), by, x(v) - x(0), bh);
+      if (rep) { const m = rep[k]; ctx.strokeStyle = t("--text-primary"); ctx.lineWidth = 1.5; ctx.beginPath();
+        ctx.moveTo(x(m.mean - m.sd), by + bh / 2); ctx.lineTo(x(m.mean + m.sd), by + bh / 2); ctx.moveTo(x(m.mean - m.sd), by + 3); ctx.lineTo(x(m.mean - m.sd), by + bh - 3);
+        ctx.moveTo(x(m.mean + m.sd), by + 3); ctx.lineTo(x(m.mean + m.sd), by + bh - 3); ctx.stroke(); ctx.lineWidth = 1; }
+      ctx.fillStyle = t("--text-primary"); ctx.font = `500 12px ${t("--font-sans")}`; const end = rep ? Math.max(x(v), x(rep[k].mean + rep[k].sd)) : x(v); ctx.fillText(f3(v), Math.min(end + 6, w - 40), by + 14);
+    });
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = t("--critical"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x(r.truth) + 0.5, pad.t - 4); ctx.lineTo(x(r.truth) + 0.5, pad.t + rowH * 4); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+    ctx.fillStyle = t("--critical-text"); ctx.font = `600 12px ${t("--font-sans")}`; const lbl = "True " + f3(r.truth); ctx.fillText(lbl, Math.min(x(r.truth) + 4, w - ctx.measureText(lbl).width - 2), pad.t + rowH * 4 + 28);
+  }
+  function policyTable(pi) {
+    const tb = el("table", "ops-table"), hd = el("tr");
+    hd.append(el("th", "", "Context")); B.ARMS.forEach((a, k) => { const th = el("th", "num", a); if (!B.SAFE[k]) th.append(el("span", "ops-meta", " (unsafe)")); hd.append(th); });
+    const thead = el("thead"); thead.append(hd); tb.append(thead); const body = el("tbody");
+    pi.forEach((row, x) => { const tr = el("tr"); tr.append(el("td", "", B.CONTEXTS[x]));
+      row.forEach((p, a) => { const td = el("td", "num", p ? p.toFixed(2) : "–"); if (!B.SAFE[a] && p > 0) td.style.color = t("--critical-text"); if (p >= 0.5) td.style.fontWeight = "600"; tr.append(td); }); body.append(tr); });
+    tb.append(body); document.getElementById("bandit-policy").replaceChildren(tb);
+  }
+  function run() {
+    const r = B.run({ n: S.n, g: S.g, sq: S.sq, safeOnly: S.safeOnly, seed: 1 }); draw(r); policyTable(r.pi);
+    document.getElementById("greedy-out").textContent = Math.round(S.g * 100) + "%";
+    document.getElementById("logsize-out").textContent = String(S.n); document.getElementById("sq-out").textContent = "+" + S.sq.toFixed(2);
+    document.querySelectorAll("[data-safe]").forEach((c) => c.setAttribute("aria-pressed", String((c.dataset.safe === "on") === S.safeOnly)));
+    const e = r.est, d = (v) => (v - r.truth >= 0 ? "+" : "−") + Math.abs(v - r.truth).toFixed(3);
+    let kind = "success", word = "Centred", text;
+    if (e.unsupported > 0) { kind = "critical"; word = "Blind spot"; text = ` ${Math.round(e.unsupported * 100)}% of the new policy's choices are arm D, which the old log never shows and which sits outside the safe window. IPS cannot see that mass (${f3(e.ips)} vs ${f3(r.truth)}). Clip to the safe set.`; }
+    else if (S.focus === "acceptRate") { kind = "warning"; word = "Wrong question"; text = ` Raw accept rate ${f3(e.acceptRate)} (${d(e.acceptRate)} from the truth). It describes the old policy and operator habits, not the new policy.`; }
+    else if (S.focus === "guessed") { kind = "warning"; word = "Biased"; text = ` Guessing "1 in 3" for every card gives ${f3(e.guessed)} (${d(e.guessed)}). The old rule really showed "leave as is" 60% of the time.`; }
+    else { text = ` IPS ${f3(e.ips)} (${d(e.ips)} from the truth ${f3(r.truth)}). The old policy's value is ${f3(r.old)}${r.truth < r.old ? ", so this new policy is worse" : ""}. Repeat with fresh logs to see the spread.`; }
+    document.getElementById("bandit-readout").replaceChildren(tag(kind, word), el("span", "", text));
+    document.getElementById("bandit-kpis").replaceChildren(
+      kpi("True value (simulator only)", f3(r.truth), `old policy ${f3(r.old)}`),
+      kpi("Effective sample size", `${Math.round(e.ess)}`, `of ${S.n} cards`),
+      kpi("\u201cWhat instead?\u201d answers", `${r.adjust.asked}`, `${Math.round(r.adjust.heavyAsked * 100)}% heavy loads vs ${Math.round(r.adjust.heavyShare * 100)}% of declines; ${Math.round(r.adjust.saidC * 100)}% say "leave as is"`));
+  }
+  function reset() { rep = null; document.getElementById("bandit-repeat-out").textContent = ""; }
+  document.querySelectorAll("[data-b-preset]").forEach((b) => b.addEventListener("click", () => {
+    Object.assign(S, PRE[b.dataset.bPreset]); S.focus = FOCUS[b.dataset.bPreset]; g.value = S.g; n.value = S.n; sq.value = S.sq; reset();
+    document.querySelectorAll("[data-b-preset]").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); run();
+  }));
+  const clearPreset = () => document.querySelectorAll("[data-b-preset]").forEach((c) => c.setAttribute("aria-pressed", "false"));
+  document.querySelectorAll("[data-safe]").forEach((b) => b.addEventListener("click", () => { S.safeOnly = b.dataset.safe === "on"; clearPreset(); reset(); run(); }));
+  [[g, "g"], [n, "n"], [sq, "sq"]].forEach(([inp, k]) => inp.addEventListener("input", () => { S[k] = Number(inp.value); clearPreset(); reset(); run(); }));
+  document.getElementById("bandit-repeat").addEventListener("click", () => {
+    rep = B.repeat({ n: S.n, g: S.g, sq: S.sq, safeOnly: S.safeOnly, reps: 200 });
+    document.getElementById("bandit-repeat-out").textContent = `200 logs: IPS ${f3(rep.ips.mean)} ± ${f3(rep.ips.sd)}, guessed ${f3(rep.guessed.mean)}, accept rate ${f3(rep.acceptRate.mean)}; truth ${f3(rep.truth)}. Whiskers = ±1 sd.`;
+    run();
+  });
+  let pending = false;
+  window.addEventListener("resize", () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; run(); }); } });
+  document.fonts.ready.then(run);
+  document.querySelector('[data-b-preset="raw"]').click();
+})();
+</script>
+
+</body>
+</html>

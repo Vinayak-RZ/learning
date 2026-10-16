@@ -120,3 +120,6 @@ details.lesson-deep-dive > div { padding: 0 var(--section-pad) var(--section-pad
 .lesson-series a:hover { text-decoration: underline; }
 .lesson-pager { display: flex; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .lesson-pager .ops-btn { height: auto; min-height: 36px; white-space: normal; }
+
+/* a displayed formula line */
+.lesson-formula { font-family: var(--font-mono, monospace); font-size: 14px; line-height: 22px; padding: var(--space-3); background: var(--surface-sunken, #f4f4f2); border-radius: var(--radius-md, 6px); overflow-x: auto; }
