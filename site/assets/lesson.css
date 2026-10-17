@@ -88,6 +88,17 @@ details.lesson-deep-dive > div { padding: 0 var(--section-pad) var(--section-pad
 .lesson-controls { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); align-items: center; margin-bottom: var(--space-4); }
 .lesson-controls .ops-actions { margin: 0 !important; flex-wrap: wrap; }
 @media (max-width: 640px) { .lesson-controls { grid-template-columns: 1fr; } .lesson-controls .ops-label { margin-top: var(--space-2); } }
+@media (max-width: 767px) {
+  .lesson-foot { align-items: stretch; }
+  .lesson-foot .ops-btn--primary { width: 100%; justify-content: center; }
+  .lesson-deeper li { flex-direction: column; align-items: stretch; }
+  .lesson-deeper .ops-btn { justify-content: center; }
+  .lesson-slider { grid-template-columns: 1fr auto; height: auto; row-gap: var(--space-1); }
+  .lesson-slider label { grid-column: 1 / -1; }
+  .lesson-slider input[type="range"] { min-height: 44px; }
+  .lesson-steps-bar { flex-wrap: wrap; }
+  .mermaid { max-width: 100%; overflow-x: auto; }
+}
 .lesson-widget .ops-actions { flex-wrap: wrap; }
 .lesson-kpis { margin: var(--space-4) 0; row-gap: var(--space-4); }
 .lesson-breaks { margin-top: var(--space-3); overflow-wrap: anywhere; }

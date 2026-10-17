@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Practice on a trusted simulator before dreaming the furnace · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/rl-environment-vs-world-model">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Simulator, then dream</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Practice on a trusted simulator before dreaming the furnace</h1>
+        <div class="ops-meta">So a learned policy meets a model you can check · About 7 min</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">control</span>
+        </div>
+      </header>
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">First practice decisions on a simulator you have already checked. A learned dream of the furnace comes later, and it uses the same moves.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A driving instructor's closed course, versus trying to imagine the road from old dashcam footage. You learn the pedals on the course, where the barriers are real. Footage can suggest a manoeuvre. It cannot be the only road you have.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Two ideas get the same name in talks. A training environment is a place you step through. A world model is a dream you learned from data. They are not interchangeable.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>The course.</strong> Wrap the checked furnace model so a learner can reset it and take one action at a time. That wrapper is the <span class="term" data-def="A simulator with a start and a single next-step, so a learner can practice moves.">training environment</span>.</li>
+            <li><span class="ops-label">Step 2</span><strong>Bad weather on purpose.</strong> Change delay, sensor bias and load during practice, so a policy that only works on the average day fails here, in simulation, where that is cheap.</li>
+            <li><span class="ops-label">Step 3</span><strong>A baseline that already exists.</strong> Compare with the controller the plant already runs. The plant's own controller stays. The learner, if it is ever used, adds a bounded correction. This page is not a lesson on that controller.</li>
+            <li><span class="ops-label">Step 4</span><strong>Replay, then shadow.</strong> Play the candidate back over historical days. Then let it watch live days without acting.</li>
+            <li><span class="ops-label">Step 5</span><strong>The dream, second.</strong> A <span class="term" data-def="A learned stand-in for how the furnace moves, trained on logs or on the simulator.">world model</span> is a later track on the same states and actions. Video models built for robots are the wrong dream for zone temperatures.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Course first</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    Model["Checked model"] --> Course["Practice"]
+    Course --> Replay["Replay"]
+    Replay --> Dream["World model"]
+    class Course accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The dream sits after replay. Skipping to it means planning with a furnace you invented.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Limits</span><h2 class="ops-title">Hard stops</h2></div>
+          </div>
+          <ul>
+            <li>No silent control of safety systems or critical equipment. The plant's own interlocks stay in force.</li>
+            <li>No release of a quality hold, no conformance sign-off, and no process acceptance.</li>
+            <li>No maintenance authorisation and no lockout bypass.</li>
+            <li>No silent change to customer priority, promise dates, routing, master data, or the full dispatch sequence.</li>
+          </ul>
+        </section>
+
+
+        <section class="ops-section lesson-widget" data-sim="path" aria-labelledby="sim-path">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive</span><h2 class="ops-title" id="sim-path">Try it: course before dream</h2></div>
+          </div>
+          <p class="lesson-lead">Move along the path. Skipping to a dream before a checked model does not make a controller.</p>
+          <div class="ops-actions" role="group" aria-label="What exists">
+            <button type="button" class="ops-chip" data-preset="none" aria-pressed="true">Tags only</button>
+            <button type="button" class="ops-chip" data-preset="course" aria-pressed="false">Checked model</button>
+            <button type="button" class="ops-chip" data-preset="replay" aria-pressed="false">Replay</button>
+            <button type="button" class="ops-chip" data-preset="dream" aria-pressed="false">World model</button>
+          </div>
+          <div class="lesson-readout" aria-live="polite"></div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p>Chemical plants that ship this pattern train in a simulator, check on history, and only then talk about the real unit, inside the existing safety layer. A batch furnace is slower and less instrumented. That makes the course more important, not less.</p>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>A perfect score on the course is not the street. If the simulator missed a regime, the policy learned the miss.</li>
+            <li>Dashcam footage of one season does not contain the storm you have never driven. A world model will happily invent it.</li>
+          </ul>
+        </div>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">There is no checked furnace model yet. Someone offers a world model trained only on the tags. What do you do with it?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Tags are not a course with barriers. A dream trained only on them can be confident and wrong.">Use it to plan setpoints, because it was trained on this plant.</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Path A is the course. Path B reuses it. The order is the safety.">Refuse it as a controller until a checked model exists and the dream is tested against that model.</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>What domain randomisation is for</span> <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the rl-environment-vs-world-model lesson: why you scramble delay and bias during practice">Copy prompt</button></li>
+            <li><span>Why a robot video model is the wrong furnace</span> <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the rl-environment-vs-world-model lesson: what video foundation models are built to do">Copy prompt</button></li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Training environment</strong></td><td>A simulator you can reset and step, with explicit limits.</td></tr>
+              <tr><td><strong>World model</strong></td><td>A learned dream of the dynamics, used to imagine moves.</td></tr>
+              <tr><td><strong>Replay</strong></td><td>Running a candidate on days that already happened, before it acts.</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-17</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the rl-environment-vs-world-model lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/domain-lessons-sim.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+</body>
+</html>
