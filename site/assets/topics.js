@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/safety-filter-and-causal-proof",
+    title: "A safety filter, then proof in the plant own numbers",
+    area: "manufacturing",
+    summary: "A signed window checks every proposal, only the writer sends, and a gain is measured against the alternative.",
+    tags: ["safety", "proof", "control"],
+    learned: "2026-10-17",
+    interactive: false,
+  },
+  {
     id: "manufacturing/one-connector-many-products",
     title: "One connector, only the products that are installed",
     area: "manufacturing",
