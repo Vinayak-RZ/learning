@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/always-on-plant-agent",
+    title: "The always-on plant agent",
+    area: "manufacturing",
+    summary: "The agent wakes on a real event, checkpoints, and stores the pause when a person must decide.",
+    tags: ["agents", "runtime", "plant"],
+    learned: "2026-10-17",
+    interactive: false,
+  },
+  {
     id: "manufacturing/four-products-one-plant",
     title: "Four products on one plant",
     area: "manufacturing",
