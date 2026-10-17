@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/self-improving-loop",
+    title: "A loop that improves only when a person promotes it",
+    area: "manufacturing",
+    summary: "Log the decision, shadow the challenger, and promote only by a person. The third plant loads the pack.",
+    tags: ["product", "learning", "plant"],
+    learned: "2026-10-17",
+    interactive: false,
+  },
+  {
     id: "manufacturing/offline-rl-and-policy-evaluation",
     title: "Learn a small correction from logs, then estimate it",
     area: "manufacturing",
