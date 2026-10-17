@@ -15,7 +15,18 @@
     .library-title:hover { color: var(--accent-700); text-decoration: underline; }
     .library-summary { color: var(--text-secondary); margin-top: var(--space-1); max-width: 64ch; }
     .library-empty { padding: var(--space-5) 0; color: var(--text-secondary); }
-    @media (max-width: 767px) { .library-hide-sm { display: none; } }
+    @media (max-width: 767px) {
+      .library-hide-sm { display: none; }
+      .library-toolbar { flex-wrap: wrap; }
+      .library-toolbar .ops-input { max-width: none; width: 100%; }
+      .library-title { font-size: 16px; line-height: 24px; }
+      .library-table thead { display: none; }
+      .library-table, .library-table tbody, .library-table tr, .library-table td { display: block; }
+      .library-table tr { padding: var(--space-4) 0; border-bottom: 1px solid var(--border); }
+      .library-table td { height: auto; border: 0; padding: 0; }
+      .library-table .library-area { margin-top: var(--space-2); }
+      .library-table.is-filtered .library-area { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -51,7 +62,7 @@
             <input id="q" class="ops-input" type="search" placeholder="Search topics, tags, ideas" autocomplete="off">
             <span class="ops-meta" id="count" aria-live="polite"></span>
           </div>
-            <table class="ops-table">
+            <table class="ops-table library-table">
               <thead>
                 <tr>
                   <th scope="col">Lesson</th>
@@ -152,7 +163,7 @@
     (t.tags || []).forEach((tag) => tags.appendChild(node("span", "ops-tag", tag)));
     lesson.append(link, summary, tags);
 
-    const area = node("td");
+    const area = node("td", "library-area");
     const a = areas[t.area] || areas.other;
     area.appendChild(node("span", "ops-tag " + a.cat, a.label));
 
@@ -183,8 +194,8 @@
     crumbs.appendChild(library);
     Object.entries(areas).forEach(([key, area]) => {
       if (!topics.some((t) => t.area === key)) return;
-      crumbs.appendChild(node("span", "sep", "/"));
-      const link = node("a", "", area.label);
+      crumbs.appendChild(node("span", "sep" + (activeArea === key ? "" : " sep-optional"), "/"));
+      const link = node("a", "crumb-area", area.label);
       link.href = "index.html?area=" + key;
       if (activeArea === key) link.setAttribute("aria-current", "page");
       crumbs.appendChild(link);
@@ -193,6 +204,8 @@
 
   function render() {
     renderCrumbs();
+    document.querySelector(".library-table")?.classList.toggle("is-filtered", activeArea !== "all");
+    if (window.Learning) window.Learning.initMobileRail();
     tabs.querySelectorAll(".ops-tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.area === activeArea)));
     const visible = topics.filter((t) => (activeArea === "all" || t.area === activeArea) && matches(t, q.value.trim()));
     rows.replaceChildren();

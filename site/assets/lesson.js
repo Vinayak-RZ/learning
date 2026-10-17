@@ -213,6 +213,39 @@
     Other: "other",
   };
 
+  function areaShort(label) {
+    return label.split(" ")[0];
+  }
+
+  function currentAreaKey() {
+    const fromQuery = new URLSearchParams(location.search).get("area");
+    if (fromQuery) return fromQuery;
+    const topicId = document.body.dataset.topicId || "";
+    if (topicId.includes("/")) return topicId.split("/")[0];
+    return "";
+  }
+
+  function initMobileRail() {
+    const rail = document.querySelector(".ops-rail");
+    const areas = window.LEARNING_AREAS;
+    const topics = window.LEARNING_TOPICS || [];
+    if (!rail || !areas) return;
+    const current = currentAreaKey();
+    const prefix = location.pathname.includes("/topics/") ? "../../" : "";
+    Object.entries(areas).forEach(([key, area]) => {
+      if (!topics.some((topic) => topic.area === key)) return;
+      let link = rail.querySelector('.ops-rail__area[data-area="' + key + '"]');
+      if (!link) {
+        link = el("a", "ops-rail__area", areaShort(area.label));
+        link.dataset.area = key;
+        link.href = prefix + "index.html?area=" + key;
+        rail.appendChild(link);
+      }
+      if (current === key) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+  }
+
   function initAreaCrumb() {
     const nav = document.querySelector("nav.ops-crumbs");
     if (!nav || nav.id === "crumbs") return;
@@ -256,7 +289,7 @@
     window.mermaid.run({ querySelector: ".mermaid" });
   }
 
-  window.Learning = { readUnderstood, token };
+  window.Learning = { readUnderstood, token, initMobileRail };
 
   document.addEventListener("DOMContentLoaded", () => {
     initTerms();
@@ -267,6 +300,7 @@
     initReadingProgress();
     initToc();
     initAreaCrumb();
+    initMobileRail();
     initMermaid();
   });
 })();
