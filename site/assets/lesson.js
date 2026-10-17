@@ -203,6 +203,28 @@
     update();
   }
 
+  const AREA_SLUGS = {
+    Manufacturing: "manufacturing",
+    AI: "ai",
+    Electrical: "electrical",
+    Software: "software",
+    Psychology: "psychology",
+    Economics: "economics",
+    Other: "other",
+  };
+
+  function initAreaCrumb() {
+    const nav = document.querySelector("nav.ops-crumbs");
+    if (!nav || nav.id === "crumbs") return;
+    const area = [...nav.children].find((node) => node.tagName === "SPAN" && !node.classList.contains("sep") && !node.classList.contains("ops-progress-line") && !node.hasAttribute("aria-current"));
+    if (!area) return;
+    const slug = AREA_SLUGS[area.textContent.trim()];
+    if (!slug) return;
+    const link = el("a", "", area.textContent.trim());
+    link.href = "../../index.html?area=" + slug;
+    area.replaceWith(link);
+  }
+
   function initMermaid() {
     if (!window.mermaid) return;
     window.mermaid.initialize({
@@ -244,6 +266,7 @@
     initCopy();
     initReadingProgress();
     initToc();
+    initAreaCrumb();
     initMermaid();
   });
 })();

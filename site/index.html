@@ -31,9 +31,7 @@
   </nav>
 
   <div class="ops-workspace">
-    <div class="ops-crumbs ops-label">
-      <span aria-current="page">Library</span>
-    </div>
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb" id="crumbs"></nav>
 
     <main class="ops-content ops-content--wide">
       <header class="ops-page-header">
@@ -91,7 +89,9 @@
   const tabs = document.getElementById("tabs");
   const q = document.getElementById("q");
   const count = document.getElementById("count");
-  let activeArea = "all";
+  const crumbs = document.getElementById("crumbs");
+  const requested = new URLSearchParams(location.search).get("area");
+  let activeArea = requested && topics.some((t) => t.area === requested) ? requested : "all";
 
   function node(tag, className, text) {
     const n = document.createElement(tag);
@@ -129,7 +129,7 @@
       b.setAttribute("role", "tab");
       b.dataset.area = key;
       b.append(label, node("span", "ops-tag", String(n)));
-      b.addEventListener("click", () => { activeArea = key; render(); });
+      b.addEventListener("click", () => setArea(key));
       tabs.appendChild(b);
     });
   }
@@ -166,7 +166,33 @@
     return tr;
   }
 
+  function setArea(key) {
+    activeArea = key;
+    const url = new URL(location.href);
+    if (key === "all") url.searchParams.delete("area");
+    else url.searchParams.set("area", key);
+    history.replaceState(null, "", url);
+    render();
+  }
+
+  function renderCrumbs() {
+    crumbs.replaceChildren();
+    const library = node("a", "", "Library");
+    library.href = "index.html";
+    if (activeArea === "all") library.setAttribute("aria-current", "page");
+    crumbs.appendChild(library);
+    Object.entries(areas).forEach(([key, area]) => {
+      if (!topics.some((t) => t.area === key)) return;
+      crumbs.appendChild(node("span", "sep", "/"));
+      const link = node("a", "", area.label);
+      link.href = "index.html?area=" + key;
+      if (activeArea === key) link.setAttribute("aria-current", "page");
+      crumbs.appendChild(link);
+    });
+  }
+
   function render() {
+    renderCrumbs();
     tabs.querySelectorAll(".ops-tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.area === activeArea)));
     const visible = topics.filter((t) => (activeArea === "all" || t.area === activeArea) && matches(t, q.value.trim()));
     rows.replaceChildren();
