@@ -90,6 +90,19 @@ flowchart LR
           </ul>
         </section>
 
+
+        <section class="ops-section lesson-widget" data-sim="improve" aria-labelledby="sim-improve">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive</span><h2 class="ops-title" id="sim-improve">Try it: who may change what acts</h2></div>
+          </div>
+          <p class="lesson-lead">The challenger won last week's replay. Pick who acts on that.</p>
+          <div class="ops-actions" role="group" aria-label="Who acts">
+            <button type="button" class="ops-chip" data-preset="self" aria-pressed="true">Challenger turns itself on</button>
+            <button type="button" class="ops-chip" data-preset="widen" aria-pressed="false">Widen the window</button>
+            <button type="button" class="ops-chip" data-preset="person" aria-pressed="false">Person promotes</button>
+          </div>
+          <div class="lesson-readout" aria-live="polite"></div>
+        </section>
         <section class="ops-section lesson-prose">
           <div class="ops-section__header">
             <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
@@ -167,6 +180,7 @@ flowchart LR
   </div>
 </div>
 <script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/domain-lessons-sim.js"></script>
 <script src="../../assets/lesson.js"></script>
 </body>
 </html>

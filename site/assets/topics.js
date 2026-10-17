@@ -8,7 +8,7 @@ window.LEARNING_TOPICS = [
     summary: "Log the decision, shadow the challenger, and promote only by a person. The third plant loads the pack.",
     tags: ["product", "learning", "plant"],
     learned: "2026-10-17",
-    interactive: false,
+    interactive: true,
   },
   {
     id: "manufacturing/offline-rl-and-policy-evaluation",
@@ -17,7 +17,7 @@ window.LEARNING_TOPICS = [
     summary: "A bounded residual from recorded runs, judged on those logs, then shadowed before anyone enables it.",
     tags: ["control", "offline learning", "evaluation"],
     learned: "2026-10-17",
-    interactive: false,
+    interactive: true,
   },
   {
     id: "manufacturing/rl-environment-vs-world-model",
@@ -26,7 +26,7 @@ window.LEARNING_TOPICS = [
     summary: "A training environment on a checked model comes first. A world model uses the same moves later.",
     tags: ["control", "simulation", "reinforcement learning"],
     learned: "2026-10-17",
-    interactive: false,
+    interactive: true,
   },
   {
     id: "manufacturing/physics-plus-data-models",
@@ -35,7 +35,7 @@ window.LEARNING_TOPICS = [
     summary: "A heat balance plus a learned leftover. Call it a twin only after a named job is checked.",
     tags: ["models", "furnace", "twin"],
     learned: "2026-10-17",
-    interactive: false,
+    interactive: true,
   },
   {
     id: "manufacturing/safety-filter-and-causal-proof",
@@ -44,7 +44,7 @@ window.LEARNING_TOPICS = [
     summary: "A signed window checks every proposal, only the writer sends, and a gain is measured against the alternative.",
     tags: ["safety", "proof", "control"],
     learned: "2026-10-17",
-    interactive: false,
+    interactive: true,
   },
   {
     id: "manufacturing/one-connector-many-products",
@@ -53,7 +53,7 @@ window.LEARNING_TOPICS = [
     summary: "One intake feeds every installed product and only those, without a shared product database.",
     tags: ["connectors", "products"],
     learned: "2026-10-17",
-    interactive: false,
+    interactive: true,
   },
   {
     id: "manufacturing/always-on-plant-agent",
@@ -62,7 +62,7 @@ window.LEARNING_TOPICS = [
     summary: "The agent wakes on a real event, checkpoints, and stores the pause when a person must decide.",
     tags: ["agents", "runtime", "plant"],
     learned: "2026-10-17",
-    interactive: false,
+    interactive: true,
   },
   {
     id: "manufacturing/four-products-one-plant",
@@ -71,7 +71,7 @@ window.LEARNING_TOPICS = [
     summary: "Process, quality, planning and maintenance install alone. Shared doors feed only what is installed.",
     tags: ["products", "plant", "agents"],
     learned: "2026-10-17",
-    interactive: false,
+    interactive: true,
   },
   {
     id: "ai/contextual-bandits-accept-decline",
