@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/rl-environment-vs-world-model",
+    title: "Practice on a trusted simulator before dreaming the furnace",
+    area: "manufacturing",
+    summary: "A training environment on a checked model comes first. A world model uses the same moves later.",
+    tags: ["control", "simulation", "reinforcement learning"],
+    learned: "2026-10-17",
+    interactive: false,
+  },
+  {
     id: "manufacturing/physics-plus-data-models",
     title: "Physics plus a correction from the plant own data",
     area: "manufacturing",
