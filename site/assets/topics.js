@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/offline-rl-and-policy-evaluation",
+    title: "Learn a small correction from logs, then estimate it",
+    area: "manufacturing",
+    summary: "A bounded residual from recorded runs, judged on those logs, then shadowed before anyone enables it.",
+    tags: ["control", "offline learning", "evaluation"],
+    learned: "2026-10-17",
+    interactive: false,
+  },
+  {
     id: "manufacturing/rl-environment-vs-world-model",
     title: "Practice on a trusted simulator before dreaming the furnace",
     area: "manufacturing",
