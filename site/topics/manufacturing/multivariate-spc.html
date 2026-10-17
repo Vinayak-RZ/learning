@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
   <link rel="icon" href="data:,">
   <title>Multivariate SPC: watching the shape, not just the numbers · Learning</title>
   <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
@@ -471,7 +472,7 @@ flowchart LR
     r.pts.forEach((p, i) => {
       const phase1 = i < r.m, fault = i >= r.faultFrom;
       ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), phase1 ? 2 : 3.5, 0, 2 * Math.PI);
-      if (phase1) { ctx.fillStyle = "#C4C4C2"; ctx.fill(); return; }
+      if (phase1) { ctx.fillStyle = t("--chart-muted"); ctx.fill(); return; }
       ctx.fillStyle = r.ell[i] ? t("--critical") : t("--accent-500"); ctx.fill();
       if (fault) { ctx.strokeStyle = t("--text-primary"); ctx.lineWidth = 1; ctx.stroke(); }
     });

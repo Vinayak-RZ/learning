@@ -237,6 +237,7 @@ code { font: 400 13px/20px var(--font-mono); background: var(--surface-subtle); 
   .ops-tab { height: 44px; flex: none; }
   .ops-btn, .ops-chip, .ops-input { min-height: 44px; height: auto; }
   .ops-content--split { display: flex; flex-direction: column; min-width: 0; }
+  .ops-content--split > .ops-main { width: 100%; max-width: 100%; }
   .ops-aside {
     display: flex; order: -1; position: static; max-height: none; overflow: visible;
     margin-bottom: var(--space-2); min-width: 0; width: 100%;
@@ -412,3 +413,112 @@ code { font: 400 13px/20px var(--font-mono); background: var(--surface-subtle); 
   .ops-kpi:nth-child(even) { border-left: 1px solid var(--border); padding-left: var(--space-4); padding-right: 0; }
   .ops-kpi:nth-child(n + 3) { border-top: 1px solid var(--border); padding-top: var(--space-4); }
 }
+
+/* ---------- dark theme ----------
+ * Applied by the inline head script (saved choice, else the OS preference) as <html data-theme="dark">.
+ * The media query covers the no-JS case. Values: docs/cobalt-ui-design-system.md §16.1.
+ */
+[data-theme="dark"] {
+  color-scheme: dark;
+  /* neutrals: blue-tinted near-black, elevation goes lighter (canvas < surface < subtle) */
+  --canvas: #111317;
+  --surface: #171A1F;
+  --surface-subtle: #1E2127;
+  --surface-sunken: #0D0F12;
+  --border: #2A2E35;
+  --border-strong: #3B4049;
+  --text-primary: #E9E9E7;
+  --text-secondary: #B0B2B7;
+  --text-muted: #8D9097;
+  --text-inverse: #0B1222;
+
+  /* accent: cobalt, lifted and slightly desaturated; the ramp keeps its roles (50/100 tints, 700/800 text) */
+  --accent-50: #141E33;
+  --accent-100: #1B2A48;
+  --accent-200: #24396A;
+  --accent-300: #3A5A9C;
+  --accent-500: #6E9BF2;
+  --accent-600: #86ACF5;
+  --accent-700: #9EBDF8;
+  --accent-800: #C3D6FB;
+
+  /* status */
+  --success: #45B984;  --success-text: #7AD3A6;  --success-tint: #15291F;
+  --warning: #E3B341;  --warning-text: #EAC36A;  --warning-tint: #2C2310;
+  --critical: #EF6461; --critical-text: #F59491; --critical-tint: #33191A;
+  --info: #5E9BE0;     --info-text: #93BDEE;     --info-tint: #16243A;
+
+  /* categories */
+  --cat-2: #E8925E; --cat-2-tint: #33221A; --cat-2-text: #F0B08A;
+  --cat-3: #4CBFB0; --cat-3-tint: #132B29; --cat-3-text: #82D6CB;
+  --cat-4: #D9B04F; --cat-4-tint: #2E2614; --cat-4-text: #E5C67A;
+  --cat-5: #B184BD; --cat-5-tint: #2A1F2E; --cat-5-text: #CFAAD8;
+  --cat-6: #A3B55A; --cat-6-tint: #232813; --cat-6-text: #C2D08A;
+  --cat-other: #8F918F; --chart-muted: #4A4E56;
+
+  /* depth: shadows need more weight on dark; a hairline top highlight does the lifting */
+  --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 16px rgba(0, 0, 0, 0.35);
+  --overlay: rgba(0, 0, 0, 0.55);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    /* neutrals: blue-tinted near-black, elevation goes lighter (canvas < surface < subtle) */
+    --canvas: #111317;
+    --surface: #171A1F;
+    --surface-subtle: #1E2127;
+    --surface-sunken: #0D0F12;
+    --border: #2A2E35;
+    --border-strong: #3B4049;
+    --text-primary: #E9E9E7;
+    --text-secondary: #B0B2B7;
+    --text-muted: #8D9097;
+    --text-inverse: #0B1222;
+
+    /* accent: cobalt, lifted and slightly desaturated; the ramp keeps its roles (50/100 tints, 700/800 text) */
+    --accent-50: #141E33;
+    --accent-100: #1B2A48;
+    --accent-200: #24396A;
+    --accent-300: #3A5A9C;
+    --accent-500: #6E9BF2;
+    --accent-600: #86ACF5;
+    --accent-700: #9EBDF8;
+    --accent-800: #C3D6FB;
+
+    /* status */
+    --success: #45B984;  --success-text: #7AD3A6;  --success-tint: #15291F;
+    --warning: #E3B341;  --warning-text: #EAC36A;  --warning-tint: #2C2310;
+    --critical: #EF6461; --critical-text: #F59491; --critical-tint: #33191A;
+    --info: #5E9BE0;     --info-text: #93BDEE;     --info-tint: #16243A;
+
+    /* categories */
+    --cat-2: #E8925E; --cat-2-tint: #33221A; --cat-2-text: #F0B08A;
+    --cat-3: #4CBFB0; --cat-3-tint: #132B29; --cat-3-text: #82D6CB;
+    --cat-4: #D9B04F; --cat-4-tint: #2E2614; --cat-4-text: #E5C67A;
+    --cat-5: #B184BD; --cat-5-tint: #2A1F2E; --cat-5-text: #CFAAD8;
+    --cat-6: #A3B55A; --cat-6-tint: #232813; --cat-6-text: #C2D08A;
+    --cat-other: #8F918F; --chart-muted: #4A4E56;
+
+    /* depth: shadows need more weight on dark; a hairline top highlight does the lifting */
+    --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 16px rgba(0, 0, 0, 0.35);
+    --overlay: rgba(0, 0, 0, 0.55);
+  }
+}
+:root { color-scheme: light; }
+::selection { background: var(--accent-200); color: var(--text-primary); }
+html { scrollbar-color: var(--border-strong) var(--canvas); }
+[data-theme="dark"] img:not([src$=".svg"]) { filter: brightness(0.92); }
+
+/* theme toggle (lives at the end of the top bar on every page) */
+.ops-theme-toggle {
+  margin-left: auto; flex: none; width: 32px; height: 32px; display: inline-grid; place-items: center;
+  border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+.ops-theme-toggle:hover { background: var(--surface-subtle); color: var(--text-primary); }
+.ops-theme-toggle:active { background: var(--surface-sunken); }
+.ops-theme-toggle svg { display: block; }
+.ops-theme-toggle .ops-theme-toggle__moon { display: none; }
+[data-theme="dark"] .ops-theme-toggle .ops-theme-toggle__sun { display: none; }
+[data-theme="dark"] .ops-theme-toggle .ops-theme-toggle__moon { display: block; }
+@media (max-width: 767px) { .ops-theme-toggle { width: 44px; height: 44px; } }
