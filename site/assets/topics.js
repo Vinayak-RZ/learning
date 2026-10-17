@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/four-products-one-plant",
+    title: "Four products on one plant",
+    area: "manufacturing",
+    summary: "Process, quality, planning and maintenance install alone. Shared doors feed only what is installed.",
+    tags: ["products", "plant", "agents"],
+    learned: "2026-10-17",
+    interactive: false,
+  },
+  {
     id: "ai/contextual-bandits-accept-decline",
     title: "Contextual bandits for accept/decline loops: log why, not just yes",
     area: "ai",
