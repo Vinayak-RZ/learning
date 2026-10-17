@@ -289,7 +289,7 @@
     window.mermaid.run({ querySelector: ".mermaid" });
   }
 
-  window.Learning = { readUnderstood, token, initMobileRail };
+  window.Learning = { readUnderstood, writeUnderstood, token, initMobileRail };
 
   document.addEventListener("DOMContentLoaded", () => {
     initTerms();

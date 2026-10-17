@@ -15,10 +15,22 @@
     .library-title:hover { color: var(--accent-700); text-decoration: underline; }
     .library-summary { color: var(--text-secondary); margin-top: var(--space-1); max-width: 64ch; }
     .library-empty { padding: var(--space-5) 0; color: var(--text-secondary); }
+    .library-empty p + p { margin-top: var(--space-1); }
+    .library-done { margin-top: var(--space-4); }
+    .library-reveal { gap: var(--space-2); padding-left: 0; padding-right: 0; color: var(--accent-700); }
+    .library-reveal:hover { color: var(--accent-800); background: transparent; text-decoration: underline; text-underline-offset: 3px; }
+    .library-reveal:focus-visible { outline: 2px solid var(--accent-500); outline-offset: 2px; }
+    .library-done__panel { margin-top: var(--space-1); }
+    .library-done__panel thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .library-done__panel.is-revealing { animation: library-reveal 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes library-reveal { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .library-done__panel.is-revealing { animation: none; } }
+    .library-unmark { white-space: nowrap; }
+
     @media (max-width: 767px) {
       .library-hide-sm { display: none; }
       .library-toolbar { flex-wrap: wrap; }
-      .library-toolbar .ops-input { max-width: none; width: 100%; }
+      .library-toolbar .ops-input { max-width: none; width: 100%; flex: 1 1 100%; }
       .library-title { font-size: 16px; line-height: 24px; }
       .library-table thead { display: none; }
       .library-table, .library-table tbody, .library-table tr, .library-table td { display: block; }
@@ -26,6 +38,8 @@
       .library-table td { height: auto; border: 0; padding: 0; }
       .library-table .library-area { margin-top: var(--space-2); }
       .library-table.is-filtered .library-area { display: none; }
+      .library-table .library-done-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-3); }
+      .library-sm-only { display: inline; }
     }
   </style>
 </head>
@@ -62,17 +76,34 @@
             <input id="q" class="ops-input" type="search" placeholder="Search topics, tags, ideas" autocomplete="off">
             <span class="ops-meta" id="count" aria-live="polite"></span>
           </div>
-            <table class="ops-table library-table">
-              <thead>
-                <tr>
-                  <th scope="col">Lesson</th>
-                  <th scope="col">Area</th>
-                  <th scope="col" class="library-hide-sm">Status</th>
-                  <th scope="col" class="num library-hide-sm">Learned</th>
-                </tr>
-              </thead>
-              <tbody id="rows"></tbody>
-            </table>
+          <table class="ops-table library-table" aria-label="Lessons to learn">
+            <thead>
+              <tr>
+                <th scope="col">Lesson</th>
+                <th scope="col">Area</th>
+                <th scope="col" class="num library-hide-sm">Added</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+
+          <div class="library-done" id="done" hidden>
+            <button type="button" class="ops-btn ops-btn--quiet library-reveal" id="done-toggle" aria-expanded="false" aria-controls="done-panel">
+              <span id="done-label">Show understood</span> <span class="ops-meta" id="done-count"></span>
+            </button>
+            <div class="library-done__panel" id="done-panel" role="region" aria-label="Understood lessons" hidden>
+              <table class="ops-table library-table" aria-label="Understood lessons">
+                <thead>
+                  <tr>
+                    <th scope="col">Lesson</th>
+                    <th scope="col">Area</th>
+                    <th scope="col" class="num">Understood</th>
+                  </tr>
+                </thead>
+                <tbody id="done-rows"></tbody>
+              </table>
+            </div>
+          </div>
         </section>
 
         <section class="ops-section">
@@ -93,16 +124,25 @@
 <script src="assets/lesson.js"></script>
 <script>
 (function () {
+  const L = window.Learning;
   const topics = window.LEARNING_TOPICS || [];
   const areas = window.LEARNING_AREAS || {};
-  const understood = window.Learning.readUnderstood();
+  const OPEN_KEY = "learning.library.understoodOpen";
+  let understood = L.readUnderstood();
   const rows = document.getElementById("rows");
+  const doneRows = document.getElementById("done-rows");
+  const done = document.getElementById("done");
+  const toggle = document.getElementById("done-toggle");
+  const panel = document.getElementById("done-panel");
+  const label = document.getElementById("done-label");
+  const doneCount = document.getElementById("done-count");
   const tabs = document.getElementById("tabs");
   const q = document.getElementById("q");
   const count = document.getElementById("count");
   const crumbs = document.getElementById("crumbs");
   const requested = new URLSearchParams(location.search).get("area");
   let activeArea = requested && topics.some((t) => t.area === requested) ? requested : "all";
+  let autoOpened = false;          // opened by a search, not by the reader: don't remember it
 
   function node(tag, className, text) {
     const n = document.createElement(tag);
@@ -110,17 +150,22 @@
     if (text !== undefined) n.textContent = text;
     return n;
   }
+  const isDone = (t) => Boolean(understood[t.id]);
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  function readOpen() { try { return localStorage.getItem(OPEN_KEY) === "1"; } catch { return false; } }
+  function writeOpen(v) { try { localStorage.setItem(OPEN_KEY, v ? "1" : "0"); } catch { /* not persisted */ } }
 
   function renderKpis() {
     const usedAreas = new Set(topics.map((t) => t.area));
-    const done = topics.filter((t) => understood[t.id]).length;
+    const n = topics.filter(isDone).length;
     const kpis = [
       ["Lessons", topics.length, "in the library"],
-      ["Understood", done, topics.length ? `${Math.round((done / topics.length) * 100)}% of lessons` : "none yet"],
+      ["Understood", n, topics.length ? `${Math.round((n / topics.length) * 100)}% of lessons` : "none yet"],
       ["Areas", usedAreas.size, "of " + Object.keys(areas).length],
       ["Interactive", topics.filter((t) => t.interactive).length, "with a simulation"],
     ];
     const wrap = document.getElementById("kpis");
+    wrap.replaceChildren();
     kpis.forEach(([label, value, meta]) => {
       const k = node("div", "ops-kpi");
       k.append(node("div", "ops-label", label), node("div", "ops-kpi__value", String(value)), node("div", "ops-meta", meta));
@@ -128,18 +173,23 @@
     });
   }
 
+  /* Tab badges count what is left to learn in each area; the title carries the full picture. */
   function renderTabs() {
-    const entries = [["all", "All", topics.length]];
+    tabs.replaceChildren();
+    const entries = [["all", "All", topics]];
     Object.entries(areas).forEach(([key, a]) => {
-      const n = topics.filter((t) => t.area === key).length;
-      if (n) entries.push([key, a.label, n]);
+      const inArea = topics.filter((t) => t.area === key);
+      if (inArea.length) entries.push([key, a.label, inArea]);
     });
-    entries.forEach(([key, label, n]) => {
+    entries.forEach(([key, label, list]) => {
+      const left = list.filter((t) => !isDone(t)).length;
       const b = node("button", "ops-tab");
       b.type = "button";
       b.setAttribute("role", "tab");
       b.dataset.area = key;
-      b.append(label, node("span", "ops-tag", String(n)));
+      b.title = `${left} to learn, ${list.length - left} understood`;
+      b.setAttribute("aria-label", `${label}: ${left} to learn of ${list.length}`);
+      b.append(label, node("span", "ops-tag", String(left)));
       b.addEventListener("click", () => setArea(key));
       tabs.appendChild(b);
     });
@@ -151,29 +201,60 @@
     return text.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
   }
 
-  function row(t) {
-    const tr = node("tr");
+  function lessonCell(t, withTags) {
     const lesson = node("td");
     const link = node("a", "library-title", t.title);
     link.href = `topics/${t.id}.html`;
-    const summary = node("p", "library-summary", t.summary);
-    const tags = node("div", "ops-tags");
-    tags.style.marginTop = "var(--space-2)";
-    if (t.interactive) tags.appendChild(node("span", "ops-tag", "Interactive"));
-    (t.tags || []).forEach((tag) => tags.appendChild(node("span", "ops-tag", tag)));
-    lesson.append(link, summary, tags);
-
+    lesson.append(link);
+    if (withTags) {
+      const tags = node("div", "ops-tags");
+      tags.style.marginTop = "var(--space-2)";
+      if (t.interactive) tags.appendChild(node("span", "ops-tag", "Interactive"));
+      (t.tags || []).forEach((tag) => tags.appendChild(node("span", "ops-tag", tag)));
+      lesson.append(node("p", "library-summary", t.summary), tags);
+    }
+    return lesson;
+  }
+  function areaCell(t) {
     const area = node("td", "library-area");
     const a = areas[t.area] || areas.other;
     area.appendChild(node("span", "ops-tag " + a.cat, a.label));
+    return area;
+  }
 
-    const status = node("td", "library-hide-sm");
-    const tag = node("span", "ops-tag " + (understood[t.id] ? "ops-tag--success" : ""));
-    tag.append(node("span", "ops-dot"), understood[t.id] ? "Understood" : "Not yet");
-    status.appendChild(tag);
+  function todoRow(t) {
+    const tr = node("tr");
+    tr.append(lessonCell(t, true), areaCell(t), node("td", "num ops-meta library-hide-sm", t.learned));
+    return tr;
+  }
 
-    const learned = node("td", "num ops-meta library-hide-sm", t.learned);
-    tr.append(lesson, area, status, learned);
+  /* Understood rows stay compact (title only) and can be sent back to the list in place. */
+  function doneRow(t) {
+    const tr = node("tr");
+    const meta = node("td", "num library-done-meta");
+    const date = node("span", "ops-meta");
+    date.append(node("span", "library-sm-only", "Understood "), understood[t.id]);
+    const undo = node("button", "ops-btn ops-btn--quiet library-unmark", "Mark as not yet");
+    undo.type = "button";
+    undo.dataset.unmark = t.id;
+    undo.setAttribute("aria-label", `Mark "${t.title}" as not yet understood`);
+    undo.addEventListener("click", () => {
+      delete understood[t.id];
+      L.writeUnderstood(understood);
+      refresh();
+      (doneRows.querySelector("[data-unmark]") || (done.hidden ? q : toggle)).focus();
+    });
+    meta.append(date, " ", undo);
+    tr.append(lessonCell(t, false), areaCell(t), meta);
+    return tr;
+  }
+
+  function emptyRow(lines) {
+    const tr = node("tr");
+    const td = node("td", "library-empty");
+    td.colSpan = 3;
+    lines.forEach((line) => td.appendChild(node("p", "", line)));
+    tr.appendChild(td);
     return tr;
   }
 
@@ -204,27 +285,55 @@
 
   function render() {
     renderCrumbs();
-    document.querySelector(".library-table")?.classList.toggle("is-filtered", activeArea !== "all");
-    if (window.Learning) window.Learning.initMobileRail();
+    document.querySelectorAll(".library-table").forEach((tb) => tb.classList.toggle("is-filtered", activeArea !== "all"));
+    if (L) L.initMobileRail();
     tabs.querySelectorAll(".ops-tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.area === activeArea)));
-    const visible = topics.filter((t) => (activeArea === "all" || t.area === activeArea) && matches(t, q.value.trim()));
+    const text = q.value.trim();
+    const inScope = topics.filter((t) => activeArea === "all" || t.area === activeArea);
+    const visible = inScope.filter((t) => matches(t, text));
+    const todo = visible.filter((t) => !isDone(t));
+    const doneList = visible.filter(isDone).sort((a, b) => String(understood[b.id]).localeCompare(String(understood[a.id])));
+    const areaName = activeArea === "all" ? "the library" : areas[activeArea]?.label || "this area";
+
+    count.textContent = text
+      ? `${plural(todo.length, "lesson")} to learn, ${doneList.length} understood match`
+      : `${plural(todo.length, "lesson")} to learn` + (doneList.length ? ` · ${doneList.length} understood` : "");
+
     rows.replaceChildren();
-    count.textContent = `${visible.length} of ${topics.length} lessons`;
-    if (!visible.length) {
-      const tr = node("tr");
-      const td = node("td", "library-empty", topics.length ? "Nothing matches that search." : "No lessons yet. Ask in Cursor to add the first one.");
-      td.colSpan = 4;
-      tr.appendChild(td);
-      rows.appendChild(tr);
-      return;
-    }
-    visible.forEach((t) => rows.appendChild(row(t)));
+    if (todo.length) todo.forEach((t) => rows.appendChild(todoRow(t)));
+    else if (!topics.length) rows.appendChild(emptyRow(["No lessons yet. Ask in Cursor to add the first one."]));
+    else if (text && doneList.length) rows.appendChild(emptyRow(["Nothing left to learn matches that search.", `${plural(doneList.length, "understood lesson")} below ${doneList.length === 1 ? "matches" : "match"}.`]));
+    else if (text) rows.appendChild(emptyRow(["Nothing matches that search.", "Try fewer or different words."]));
+    else rows.appendChild(emptyRow([`You've understood everything in ${areaName}.`, "Ask in Cursor for a new lesson, or reopen one below to revise it."]));
+
+    // Understood section: hidden when nothing is understood in scope, collapsed by default otherwise.
+    done.hidden = !doneList.length;
+    doneCount.textContent = String(doneList.length);
+    doneCount.setAttribute("aria-label", plural(doneList.length, "lesson"));
+    doneCount.textContent = `(${doneList.length})`; doneCount.className = "ops-meta";
+    doneRows.replaceChildren(...doneList.map(doneRow));
+    // A search that only finds understood lessons opens the section for you, without overriding your saved choice.
+    if (text && doneList.length && !todo.length && !isOpen()) { autoOpened = true; setOpen(true); }
+    else if (!text && autoOpened) { autoOpened = false; setOpen(readOpen()); }
   }
 
+  function refresh() { understood = L.readUnderstood(); renderKpis(); renderTabs(); render(); }
+
+  function isOpen() { return toggle.getAttribute("aria-expanded") === "true"; }
+  function setOpen(open, animate) {
+    toggle.setAttribute("aria-expanded", String(open));
+    label.textContent = open ? "Hide understood" : "Show understood";
+    doneCount.style.display = open ? "none" : "";
+    panel.hidden = !open;
+    panel.classList.toggle("is-revealing", Boolean(open && animate));
+  }
+  setOpen(readOpen());
+  toggle.addEventListener("click", () => { const open = !isOpen(); autoOpened = false; setOpen(open, true); writeOpen(open); });
   q.addEventListener("input", render);
-  renderKpis();
-  renderTabs();
-  render();
+  // Marked or unmarked on a lesson page in another tab, or coming Back from a lesson (bfcache): re-read.
+  window.addEventListener("storage", (e) => { if (e.key === "learning.understood" || e.key === null) refresh(); });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) refresh(); });
+  refresh();
 })();
 </script>
 </body>
