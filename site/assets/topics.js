@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/physics-plus-data-models",
+    title: "Physics plus a correction from the plant own data",
+    area: "manufacturing",
+    summary: "A heat balance plus a learned leftover. Call it a twin only after a named job is checked.",
+    tags: ["models", "furnace", "twin"],
+    learned: "2026-10-17",
+    interactive: false,
+  },
+  {
     id: "manufacturing/safety-filter-and-causal-proof",
     title: "A safety filter, then proof in the plant own numbers",
     area: "manufacturing",
