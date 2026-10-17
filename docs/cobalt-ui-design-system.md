@@ -1234,6 +1234,28 @@ Tailwind spacing keys follow its 4px convention (`p-6` = 24px). Use only the key
 
 ---
 
+### 16.1 — Dark theme
+
+Dark is composed, not inverted. It is applied by `[data-theme="dark"]` on `<html>` (set before paint by an inline head script from `localStorage["learning.theme"]`, falling back to `prefers-color-scheme`), and duplicated under `@media (prefers-color-scheme: dark) :root:not([data-theme])` for the no-JS case. Tokens keep their semantic roles, so component CSS is unchanged: 50/100 accent and status tints become dark tinted fills, 700/800 become light text.
+
+| Token | Dark | Why |
+|---|---|---|
+| `--canvas` / `--surface` / `--surface-subtle` / `--surface-sunken` | #111317 / #171A1F / #1E2127 / #0D0F12 | Cool-tinted near-black, never #000. Elevation goes up by getting lighter; sunken (code, formulas) sits below canvas. |
+| `--border` / `--border-strong` | #2A2E35 / #3B4049 | Hairlines visible without glowing. |
+| `--text-primary` / `-secondary` / `-muted` | #E9E9E7 / #B0B2B7 / #8D9097 | Off-white to stop halation; muted still 5.46:1 on surface. |
+| `--text-inverse` | #0B1222 | Dark text on accent fills (6.79:1 on accent-500). |
+| `--accent-50…300` | #141E33 #1B2A48 #24396A #3A5A9C | Navy fills for selected, tag and track states. |
+| `--accent-500…800` | #6E9BF2 #86ACF5 #9EBDF8 #C3D6FB | Cobalt, lightened and slightly desaturated so it does not vibrate on dark. |
+| success line / text / tint | #45B984 / #7AD3A6 / #15291F | |
+| warning | #E3B341 / #EAC36A / #2C2310 | |
+| critical | #EF6461 / #F59491 / #33191A | |
+| info | #5E9BE0 / #93BDEE / #16243A | |
+| `--cat-2…6` (line / tint / text) | #E8925E #4CBFB0 #D9B04F #B184BD #A3B55A, with matching dark tints and light text | Same hues, lifted for 3:1+ as chart lines. |
+| `--chart-muted` / `--cat-other` | #4A4E56 / #8F918F | Background points and "other". |
+| `--elevation` | 0 1px 2px rgba(0,0,0,.45), 0 6px 16px rgba(0,0,0,.35) | Shadows are weak on dark; lightness carries elevation. |
+
+All dark pairs pass WCAG AA: text 4.5:1, UI lines, icons and focus 3:1. Sims read colours via `Learning.token()` at draw time and repaint on `learning:themechange`/`resize`; Mermaid re-renders from its stored source. The toggle (`.ops-theme-toggle`) is mounted by `Learning.mountThemeToggle()` at the end of `.ops-crumbs`, with `aria-pressed` reflecting dark.
+
 ## 17 — Agent prompt snippet
 
 Paste this into a UI-building agent's instructions when the full document is too long for its context.

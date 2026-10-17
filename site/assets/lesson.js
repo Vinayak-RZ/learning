@@ -260,6 +260,10 @@
 
   function initMermaid() {
     if (!window.mermaid) return;
+    document.querySelectorAll(".mermaid").forEach((pre) => {
+      if (pre.dataset.src === undefined) pre.dataset.src = pre.textContent;
+      else { pre.removeAttribute("data-processed"); pre.textContent = pre.dataset.src; }
+    });
     window.mermaid.initialize({
       startOnLoad: false,
       securityLevel: "strict",
@@ -289,7 +293,52 @@
     window.mermaid.run({ querySelector: ".mermaid" });
   }
 
-  window.Learning = { readUnderstood, writeUnderstood, token, initMobileRail };
+
+  /* ---------- theme: light / dark ----------
+   * The inline head script sets <html data-theme> before paint. This adds the toggle to the top bar
+   * and repaints what can't follow CSS variables on its own (Mermaid SVGs, canvas sims).
+   */
+  const THEME_KEY = "learning.theme";
+  const SUN = '<svg class="ops-theme-toggle__sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+  const MOON = '<svg class="ops-theme-toggle__moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg>';
+  function currentTheme() { return document.documentElement.dataset.theme === "dark" ? "dark" : "light"; }
+  function syncToggles() {
+    const dark = currentTheme() === "dark";
+    document.querySelectorAll(".ops-theme-toggle").forEach((b) => {
+      b.setAttribute("aria-pressed", String(dark));
+      b.title = dark ? "Switch to light mode" : "Switch to dark mode";
+    });
+  }
+  function applyTheme(theme, save) {
+    if (theme === currentTheme()) return;
+    document.documentElement.dataset.theme = theme;
+    if (save) { try { localStorage.setItem(THEME_KEY, theme); } catch { /* not persisted */ } }
+    syncToggles();
+    initMermaid();
+    window.dispatchEvent(new CustomEvent("learning:themechange", { detail: { theme } }));
+    window.dispatchEvent(new Event("resize"));      // every sim redraws on resize, reading the new tokens
+  }
+  function mountThemeToggle(nav) {
+    nav = nav || document.querySelector("nav.ops-crumbs");
+    if (!nav || nav.querySelector(".ops-theme-toggle")) return;
+    const btn = el("button", "ops-theme-toggle");
+    btn.type = "button";
+    btn.setAttribute("aria-label", "Dark mode");
+    btn.innerHTML = SUN + MOON;
+    btn.addEventListener("click", () => applyTheme(currentTheme() === "dark" ? "light" : "dark", true));
+    nav.appendChild(btn);
+    syncToggles();
+  }
+  function initTheme() {
+    mountThemeToggle();
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const follow = () => { let saved = null; try { saved = localStorage.getItem(THEME_KEY); } catch { /* ignore */ }
+      if (saved !== "light" && saved !== "dark") applyTheme(mq.matches ? "dark" : "light", false); };
+    if (mq.addEventListener) mq.addEventListener("change", follow);
+    window.addEventListener("storage", (e) => { if (e.key === THEME_KEY && (e.newValue === "light" || e.newValue === "dark")) applyTheme(e.newValue, false); });
+  }
+
+  window.Learning = { readUnderstood, writeUnderstood, token, initMobileRail, mountThemeToggle };
 
   document.addEventListener("DOMContentLoaded", () => {
     initTerms();
@@ -302,5 +351,6 @@
     initAreaCrumb();
     initMobileRail();
     initMermaid();
+    initTheme();
   });
 })();

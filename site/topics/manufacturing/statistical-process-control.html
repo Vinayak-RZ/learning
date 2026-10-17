@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
   <link rel="icon" href="data:,">
   <title>Statistical process control: hearing the process's own voice · Learning</title>
   <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
@@ -588,7 +589,7 @@ flowchart TD
     const lab = "UCL"; ctx.fillText(lab, w - pad.r - ctx.measureText(lab).width, y(d.ucl[n - 1]) - 6);
     const line = (arr, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath(); arr.forEach((v, i) => (i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v)))); ctx.stroke(); };
     line(d.y, t("--accent-500"));
-    if (d.y2) line(d.y2, "#C4C4C2");
+    if (d.y2) line(d.y2, t("--chart-muted"));
     d.y.forEach((v, i) => {
       ctx.beginPath(); ctx.arc(x(i), y(v), d.flags[i] ? 3.5 : 2, 0, 2 * Math.PI);
       ctx.fillStyle = d.flags[i] ? t("--critical") : t("--accent-500"); ctx.fill();
