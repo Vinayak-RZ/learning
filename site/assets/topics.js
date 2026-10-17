@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/one-connector-many-products",
+    title: "One connector, only the products that are installed",
+    area: "manufacturing",
+    summary: "One intake feeds every installed product and only those, without a shared product database.",
+    tags: ["connectors", "products"],
+    learned: "2026-10-17",
+    interactive: false,
+  },
+  {
     id: "manufacturing/always-on-plant-agent",
     title: "The always-on plant agent",
     area: "manufacturing",
