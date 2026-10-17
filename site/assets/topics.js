@@ -30,7 +30,7 @@ window.LEARNING_TOPICS = [
   },
   {
     id: "manufacturing/physics-plus-data-models",
-    title: "Physics plus a correction from the plant own data",
+    title: "Physics plus a correction from the plant's own data",
     area: "manufacturing",
     summary: "A heat balance plus a learned leftover. Call it a twin only after a named job is checked.",
     tags: ["models", "furnace", "twin"],
@@ -39,7 +39,7 @@ window.LEARNING_TOPICS = [
   },
   {
     id: "manufacturing/safety-filter-and-causal-proof",
-    title: "A safety filter, then proof in the plant own numbers",
+    title: "A safety filter, then proof in the plant's own numbers",
     area: "manufacturing",
     summary: "A signed window checks every proposal, only the writer sends, and a gain is measured against the alternative.",
     tags: ["safety", "proof", "control"],
