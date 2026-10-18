@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Automation bias: design review so "no" is as easy as "yes" · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="ai/automation-bias-human-review">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=ai">AI</a><span class="sep">/</span>
+      <span aria-current="page">Automation bias in review</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">AI · Full lesson</div>
+        <h1 class="ops-display">Automation bias: design review so "no" is as easy as "yes"</h1>
+        <div class="ops-meta">Why people over-accept machine suggestions, what a 2,784-person experiment found, and how to build accept/decline review for plant recommendation cards · About 25 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-5">AI</span>
+          <span class="ops-tag">human review</span>
+          <span class="ops-tag">automation bias</span>
+          <span class="ops-tag">feedback design</span>
+          <span class="ops-tag">heat treatment</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">People reviewing a machine's suggestion lean toward agreeing with it, and they lean further when saying "no" takes more work than saying "yes". So a review screen has to make <strong>declining as cheap as accepting</strong>, and a team must never read <strong>acceptance as correctness</strong>: measure the reviewers with cards whose answers you already know, and score the model on verified outcomes.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A spell-checker underlines a word and offers a fix. Clicking the fix takes one tap. Rejecting it means opening a menu, choosing "ignore", and then typing the word you meant. Most people click the fix most of the time, including some of the times it is wrong. Nobody decided to trust the spell-checker; the screen made trusting it the easy path. Now imagine counting those clicks and announcing "the spell-checker is 92% right."</p>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Five ideas, in the order you need them.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>A suggestion changes how people look.</strong> Without one, a reviewer scans the evidence and forms a view. With one, they check the suggestion against the evidence, and checking is easier than forming a view. That shortcut is <span class="term" data-def="The tendency to over-rely on an automated aid: to follow its suggestions or wait for its prompts instead of weighing all the available information.">automation bias</span>.</li>
+            <li><span class="ops-label">Step 2</span><strong>It shows up as two kinds of error.</strong> An <span class="term" data-def="Missing a problem because the automated aid did not flag it, even though other information showed it.">omission error</span> is missing a problem because the system didn't raise it. A <span class="term" data-def="Following an automated suggestion even though other valid information says it is wrong.">commission error</span> is doing what the system said even though other evidence said otherwise. An accept/decline card mostly invites the second kind.</li>
+            <li><span class="ops-label">Step 3</span><strong>Effort tilts the answer.</strong> If accepting is one tap and declining is a tap plus a typed correction, every unsure moment pushes toward accept. Beck et al. (2026) measured this directly: requiring the corrected value made people flag fewer suggestions, including wrong ones.</li>
+            <li><span class="ops-label">Step 4</span><strong>Who reviews matters.</strong> People who were more sceptical of AI, measured a week before the task, caught more errors. The same screen produces different acceptance rates with different crews, so an acceptance rate describes the crew as much as the model.</li>
+            <li><span class="ops-label">Step 5</span><strong>Measure the reviewers, not just the model.</strong> Mix in <span class="term" data-def="Cards with a known right answer (some deliberately wrong) placed among real cards, indistinguishable to the reviewer, used to measure catch and false-flag rates.">seeded audit cards</span> with known answers. They tell you each reviewer's <span class="term" data-def="Of the cards that were really wrong, the share the reviewer declined.">catch rate</span> and <span class="term" data-def="Of the cards that were really right, the share the reviewer declined anyway. Beck et al. call this overcorrection.">false-flag rate</span>, which turn a raw decline rate into an estimate of how often the model is actually wrong.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Background</span><h2 class="ops-title">Forty years of people trusting the box</h2></div>
+          </div>
+          <p><strong>Aviation first.</strong> Skitka, Mosier and Burdick (1999) gave 80 students a flight-monitoring task on NASA's W/PANES simulator. Half had an automated aid that announced events and recommended actions. They were told it was not fully reliable and that their gauges were always right. Across 100 events, the aid stayed silent on six and gave a wrong instruction on six others. When it stayed silent, students with the aid responded correctly to 59% of those events; students without it got 97%. When it gave a wrong instruction that the gauges contradicted, the aided group responded correctly only 35% of the time, and 23.1% followed the wrong instruction all six times. On the 88 events where the aid was right, the aided group did better. So the aid helped when it worked and hurt when it didn't.</p>
+          <p>The same paper reviews earlier work with professional pilots. In Mosier, Skitka, Heers and Burdick (1998), 25 pilots flew a part-task simulator with a false engine-fire alert that every other indicator contradicted. Virtually all of them shut the engine down, although afterwards they said that alert alone wasn't enough to diagnose a fire. 67% remembered at least one extra fire cue that had never appeared. More experience did not protect them: omission errors were related to flight hours and years of experience, with more experience making a missed automation failure more likely.</p>
+          <p><strong>The synthesis.</strong> Parasuraman and Manzey (2010, <em>Human Factors</em>) reviewed the field and separated two ideas that are often blurred:</p>
+          <ul>
+            <li><span class="term" data-def="Monitoring an automated system less than you should, typically when other tasks compete for attention. Leads to missed failures.">Complacency</span> is checking the automation too little, mostly when other tasks compete for attention. It appears in both novices and experts, and practice alone doesn't remove it.</li>
+            <li><strong>Automation bias</strong> is letting the aid's output stand in for your own search, producing omission and commission errors. It also appears in novices and experts, in individuals and in teams. Training or instructions do not prevent it.</li>
+          </ul>
+          <p>They argue both come from the same place: attention moves away from the raw evidence once a machine seems to be handling it.</p>
+          <p><strong>Clinics.</strong> Goddard, Roudsari and Wyatt's systematic review (2012, <em>JAMIA</em>) found automation bias across clinical decision support. They screened 13,821 papers and kept 74. Trust, workload, task complexity and time pressure made it worse. Things that helped included emphasising the user's accountability, where the advice sits on the screen, and offering information rather than a recommendation. In their follow-up (2014), 26 UK GPs answered 20 prescribing scenarios before and after seeing simulated advice that was wrong in 6. Accuracy went from 50.4% to 58.3% with the advice. In 5.2% of all cases, though, a GP switched from a correct prescription to the advice's wrong one. That is the trade every recommender makes: a net gain on average, and a steady trickle of new errors that the machine introduced.</p>
+          <p>What these studies share with a plant card: the reviewer has the raw evidence available (gauges, chart, hardness log) and the machine's answer is shorter and easier to check against than to rebuild.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The study</span><h2 class="ops-title">Bias in the Loop (Beck, Eckman, Kern, Kreuter, 2026)</h2></div>
+          </div>
+          <p class="lesson-lead">Harvard Data Science Review 8.2, published 12 March 2026. Every number below was checked against the published paper.</p>
+          <p><strong>The task.</strong> Participants saw tables from companies' greenhouse-gas reports and a sentence like "The 2020 Scope 1 emissions are &lt;value&gt;, according to the AI. Is this correct?" They answered correct or incorrect. The "AI" was a <span class="term" data-def="A study set-up in which participants believe they are using an automated system, but its outputs are controlled by the researchers.">Wizard of Oz</span>: the researchers wrote every suggestion, so they controlled exactly which ones were wrong. Errors came in four kinds, modelled on real language-model extraction mistakes: wrong year, wrong scope, a spelling slip or invented number, and a value that breaks the reporting rules given in the tutorial. The correct answers came from an expert-checked benchmark.</p>
+          <p><strong>Who.</strong> 2,784 US crowdworkers on Prolific finished all 10 tables. 1,230 of them had answered a six-item attitudes-to-AI survey a week earlier; the rest were added from Prolific when the response rate came in at 39%. Pay was £1.95 for the task.</p>
+          <p><strong>Three switches, all combinations (2 × 2 × 2 = 8 groups):</strong></p>
+          <ol>
+            <li><strong>Early impression:</strong> the first three tables were all correct, or all wrong.</li>
+            <li><strong>Cost of flagging:</strong> flagging a suggestion as wrong either ended there, or also required typing the correct value.</li>
+            <li><strong>Bonus:</strong> half were offered £0.75 extra if they finished in the top 10% for accuracy.</li>
+          </ol>
+          <p>Performance was scored on the last seven tables only (four wrong, three right), because the first three were part of the manipulation. The paper's terms: <span class="term" data-def="Beck et al.'s term for accepting a suggestion that was wrong: the reviewer under-corrects the AI.">undercorrection</span> = accepting a wrong suggestion; <strong>overcorrection</strong> = flagging a right one.</p>
+          <p><strong>What they found.</strong></p>
+          <ul>
+            <li><strong>Typing the correction suppressed flagging.</strong> With a required correction, people made significantly fewer corrections and more undercorrections (accepted more wrong values). They also made fewer overcorrections. Overall accuracy was actually slightly <em>higher</em> in that group (68% vs 66%, p = .028), and in the regression model accuracy was unchanged, because fewer false flags offset the extra missed errors. The authors call it "a weak tendency for annotators to reduce their workload by underreporting errors". This is the effort asymmetry: the answer shifted toward whichever option cost less work.</li>
+            <li><strong>Attitude to AI was the strongest predictor of performance</strong>, ahead of demographics. People in the two more sceptical quartiles flagged more, caught more real errors, and had higher accuracy (they also overcorrected more). People with more favourable views undercorrected more. This held in the regression after controlling for the other variables. The large group who skipped the survey looked like the AI-favourable quartiles.</li>
+            <li><strong>Early impressions did nothing measurable.</strong> Seeing three wrong suggestions first did not change later behaviour (one slight rise in overcorrection, which the authors say may be spurious).</li>
+            <li><strong>The bonus did nothing measurable.</strong> A slight rise in flagging, too small to matter, and no accuracy gain. The authors suggest £0.75 for the top 10% may simply have been too small or seemed out of reach.</li>
+            <li><strong>Error type mattered a lot.</strong> Slips like two swapped digits were caught 82% of the time. A right number taken from the wrong cell (wrong year or scope) was caught about 77% of the time. Errors that needed you to understand the reporting rules were caught only 31% of the time. On one table where the suggestion was correct but recognising that required knowing market-based versus location-based Scope 2 emissions, accuracy fell to 21%.</li>
+            <li><strong>Time on task</strong> was associated with higher accuracy and fewer undercorrections in the model, but also more overcorrections.</li>
+          </ul>
+          <p><strong>The authors' own caveats, which you should keep.</strong> The effects are statistically significant but small, and "their practical meaningfulness is unclear". The participants were crowdworkers, not domain experts, on one task. There was no condition without AI suggestions, so the study can't say whether suggestions helped overall. The task was short (10 tables), so fatigue effects, such as the correction burden feeling heavier late in a shift, could be larger in real work. And the tool didn't record the order in which tables were shown.</p>
+          <p><strong>Their design advice.</strong> Keep workload comparable across answer options. If a correction is needed, decouple it: one person judges whether the suggestion is right, and a separate person (or a separate step) supplies the correction. Collect <span class="term" data-def="Data about the process of answering (time per item, who answered, how often they accept) rather than the answers themselves.">paradata</span> such as time and accept patterns. Don't count on pay incentives to fix quality. Treat disagreement as a sign that a case is hard, not as noise.</p>
+          <p><strong>Why effort changes behaviour.</strong> The paper borrows four principles from <span class="term" data-def="A survey-methodology idea (Lyberg et al., 2012): a coder who checks someone else's code tends to agree with it, for predictable reasons.">dependent verification</span> in survey coding. The first is simple: people minimise mental effort. When one answer carries an extra task, people learn which answer avoids it. Survey researchers already knew this from filter questions: respondents learn that "yes" triggers follow-up questions and start saying "no". A review screen is a survey the operator takes all day.</p>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">A review loop that measures itself</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart TD
+    M["Model writes card"] --> Q["Review queue"]
+    A["Seeded audit cards"] --> Q
+    Q --> J{"Judge: right?"}
+    J -->|accept| R["Run, verify outcome"]
+    J -->|decline, 1 tap + reason| C["Correction step"]
+    C --> R
+    J --> P["Reviewer profile"]
+    A -.-> P
+    R --> S["Score model on outcomes"]
+    P --> S
+    class J accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Judging is one cheap decision. Correcting happens afterwards, possibly by someone else. Audit cards flow through the same queue, so reviewer catch and false-flag rates are measured, not guessed. The model is scored on verified outcomes, corrected for what reviewers miss, never on the accept count.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Illustrative numbers</span><h2 class="ops-title" id="sim-title">Try it: what does the acceptance rate really measure?</h2></div>
+          </div>
+          <p class="lesson-lead">A month of 1,000 heat-treat cards. Some are wrong: half "obvious" slips (wrong furnace, swapped digits), half "subtle" errors that need process knowledge. Six reviewers, R1 (sceptical) to R6 (trusting), share the queue. 10% extra cards are seeded audits, half known-wrong and half known-right. Bars compare what the dashboard shows (acceptance) with the truth only a simulator knows and with what the audit cards estimate. <strong>These numbers are made up to show direction.</strong> They are not the Beck et al. results, whose effects were much smaller.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-ab-preset="tap">1 · One-tap decline</button>
+            <button type="button" class="ops-chip" data-ab-preset="typed">2 · Decline needs typed correction</button>
+            <button type="button" class="ops-chip" data-ab-preset="split">3 · Judge now, correct later</button>
+            <button type="button" class="ops-chip" data-ab-preset="trusting">4 · Trusting crew</button>
+            <button type="button" class="ops-chip" data-ab-preset="sceptic">5 · Sceptical crew</button>
+            <button type="button" class="ops-chip" data-ab-preset="subtle">6 · Mostly subtle errors</button>
+            <button type="button" class="ops-chip" data-ab-preset="easy">7 · Audit uses only easy plants</button>
+            <button type="button" class="ops-chip" data-ab-preset="better">8 · Model gets better</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Correction</div>
+            <div class="ops-actions" role="group" aria-label="When is the correction asked for">
+              <button type="button" class="ops-chip" data-split="off">At the moment of judging</button>
+              <button type="button" class="ops-chip" data-split="on">Separate step, later</button>
+            </div>
+          </div>
+          <canvas class="lesson-chart" id="ab-canvas" role="img" aria-label="Bar chart comparing acceptance rate, true model accuracy, reviewer catch rate, the audit estimate of catch rate and the audit-corrected accuracy estimate"></canvas>
+          <div class="lesson-readout" id="ab-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="ab-kpis"></div>
+          <div class="lesson-slider">
+            <label for="ab-effort">Effort to decline</label>
+            <input id="ab-effort" type="range" min="0" max="2" step="1" value="0">
+            <output for="ab-effort" id="ab-effort-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="ab-trust">Crew trust in the system</label>
+            <input id="ab-trust" type="range" min="-0.3" max="0.3" step="0.05" value="0">
+            <output for="ab-trust" id="ab-trust-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="ab-err">Cards that are really wrong</label>
+            <input id="ab-err" type="range" min="0.05" max="0.4" step="0.01" value="0.15">
+            <output for="ab-err" id="ab-err-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="ab-subtle">Share of errors that are subtle</label>
+            <input id="ab-subtle" type="range" min="0" max="1" step="0.05" value="0.5">
+            <output for="ab-subtle" id="ab-subtle-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="ab-audit">Seeded audit cards</label>
+            <input id="ab-audit" type="range" min="0" max="0.2" step="0.02" value="0.1">
+            <output for="ab-audit" id="ab-audit-out"></output>
+          </div>
+          <div class="ops-actions" style="margin-top: var(--space-3)">
+            <button type="button" class="ops-btn ops-btn--secondary" id="ab-repeat">Repeat over 200 months</button>
+            <span class="ops-meta" id="ab-repeat-out"></span>
+          </div>
+          <div class="ops-label" style="margin-top: var(--space-4)">Per-reviewer profile (real cards this month)</div>
+          <div class="lesson-table-wrap" id="ab-reviewers"></div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show (1,000 cards, seed 8; "over 200 months" = mean of 200 seeds)</div>
+            <ol>
+              <li><strong>One-tap decline:</strong> 84.9% accepted, and the model really is 85.0% right. They match this month by coincidence, not because one measures the other: the crew catches only 51.3% of wrong cards, and wrong-card misses happen to balance 74 false flags on right ones. 73 wrong cards went through.</li>
+              <li><strong>Typed correction:</strong> acceptance jumps to 91.1% with the same model. Catch rate falls to 39.3%; 91 wrong cards go through. False flags drop from 74 to 30, so a team reading only "fewer complaints" would call it an improvement.</li>
+              <li><strong>Judge now, correct later:</strong> the same typed-correction screen, but the correction becomes a separate queued step. Judging is back to one tap and the numbers return to preset 1. The 151 declined cards wait for someone to supply the right value.</li>
+              <li><strong>Trusting crew:</strong> same model, same screen. Acceptance 87.9%, catch 42.7%.</li>
+              <li><strong>Sceptical crew:</strong> acceptance 81.5%, catch 62.0%, and more false flags (92). Acceptance went <em>down</em> while the model stayed the same.</li>
+              <li><strong>Mostly subtle errors:</strong> catch falls to 39.3%. Slips are caught 73% of the time, subtle errors 31%. Acceptance barely moves (86.7%), so the dashboard can't tell you which kind of error is getting through.</li>
+              <li><strong>Audit uses only easy plants:</strong> real catch rate 51.3%, audit says 62.0%. Over 200 months the audit averages 67.0% against a true 51.3%, and the corrected accuracy reads 88.9% against 85.1%. Planted errors must look like the real ones.</li>
+              <li><strong>Model gets better:</strong> real accuracy goes from 85% to 95.7%, but acceptance only rises from 84.9% to 89.3%. False flags (84) now outnumber wrong cards (43). Acceptance understates a real improvement.</li>
+            </ol>
+            <p>Audit-corrected accuracy is noisy with 100 audit cards: over 200 months of preset 1 it averages 84.8% ± 8.7% against a true 85.1%. It is centred on the truth, and you need several months of audits, or more of them, before you trust a single number.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The correction</span><h2 class="ops-title">From decline rate to model accuracy, in words then symbols</h2></div>
+          </div>
+          <p>In words: declines are a mix of two things. Some are real catches of wrong cards, and some are false flags on right cards. If you know from the audit cards how often this crew catches a wrong card and how often it flags a right one, you can work backwards from the decline rate to how many cards must have been wrong.</p>
+          <p>Symbols. Let <em>e</em> be the share of real cards that are wrong, <em>c</em> the catch rate (P(decline | wrong)) and <em>f</em> the false-flag rate (P(decline | right)). The decline rate you observe is</p>
+          <p class="lesson-formula">D = <em>c</em>·<em>e</em> + <em>f</em>·(1 − <em>e</em>) &nbsp;⇒&nbsp; <em>ê</em> = (D − <em>f̂</em>) / (<em>ĉ</em> − <em>f̂</em>)</p>
+          <p>with <em>ĉ</em> and <em>f̂</em> measured on seeded audit cards. Epidemiologists use the same correction to get true prevalence from an imperfect test (the Rogan–Gladen estimator). It works only if:</p>
+          <ul>
+            <li><strong>Audit cards are indistinguishable from real ones,</strong> and the planted errors have the same mix of obvious and subtle as real errors (preset 7).</li>
+            <li><strong>Audit cards face the same screen,</strong> including the same decline effort, so <em>c</em> and <em>f</em> are measured under the same conditions as real cards.</li>
+            <li><strong><em>ĉ</em> is clearly above <em>f̂</em>.</strong> If reviewers flag right and wrong cards at similar rates, the decline rate carries no information and the formula blows up.</li>
+          </ul>
+          <p>The noise comes mostly from <em>ĉ</em>: 50 planted errors give a 90% interval about ±0.11 wide. Pool audits across months, or estimate per card type only once you have enough of them.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Design rules</span><h2 class="ops-title">Six rules for a plant recommendation screen</h2></div>
+          </div>
+          <ol>
+            <li><strong>Decline costs no more than accept.</strong> One tap each. A short pick-list reason ("wrong furnace", "spec limit", "already done", "other") is fine if accept also takes one deliberate tap. Free-text explanation is optional and asked later.</li>
+            <li><strong>Separate judging from correcting.</strong> "Is this card right?" first. "What should it be?" is a separate step, possibly by a different person such as the shift lead or process engineer. This is the authors' main recommendation.</li>
+            <li><strong>Never score a model on acceptance rate.</strong> Score it on verified outcomes: hardness in spec, scrap avoided, energy saved, measured later. Autonomy gates should use the same outcomes. Report acceptance as adoption, labelled as adoption.</li>
+            <li><strong>Track acceptance per reviewer and per card type.</strong> A reviewer who accepts 98% of cards is a signal to look at, not a success. Unusually high acceptance on one card type can mean that type is easy, or that its errors are invisible to the crew.</li>
+            <li><strong>Seed audit cards with known answers during pilots.</strong> A few per shift, both wrong and right, built from real past cases, with errors that match the real mix. Use them to estimate catch and false-flag rates per reviewer and per card type, and give reviewers feedback on them. Don't use them to grade people punitively, or reviewers will learn to spot the audits instead of the errors.</li>
+            <li><strong>Make the evidence the default view.</strong> Show the hardness trend, the spec limit and the batch record next to the recommendation, so checking means looking at the evidence rather than reading the card's own confidence. The clinical review found that information rather than bare recommendations, and where the advice sits on screen, reduced automation bias.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Learning loops</span><h2 class="ops-title">How reviewer bias leaks into bandit rewards</h2></div>
+          </div>
+          <p>The <a href="contextual-bandits-accept-decline.html">contextual bandits lesson</a> covers how to learn from accept/decline cards. If the learner's reward is "accepted", automation bias becomes training data:</p>
+          <ul>
+            <li><strong>Status quo wins.</strong> "Leave settings as they are" is easy to accept: no work, no risk of blame. Rewarded on accepts, the learner drifts toward suggesting nothing. Task 5 in the practice set shows a learner rewarded on accepts preferring "leave as is" (accepted 90%, in spec 30%) over "shorten soak" (accepted 75%, in spec 80%).</li>
+            <li><strong>Effort becomes signal.</strong> Card types that are harder to decline get accepted more, so the learner learns which cards are annoying to refuse, not which are right.</li>
+            <li><strong>The crew becomes the label.</strong> A context that mostly reaches trusting reviewers, such as a quieter night shift, looks like a context where the model is good.</li>
+          </ul>
+          <p><strong>Fixes, from strongest to weakest:</strong></p>
+          <ol>
+            <li>Reward on verified outcomes (hardness, scrap) for cards that ran, weighted by logged propensities as in the bandits lesson.</li>
+            <li>Where outcomes are slow, use accept as a provisional signal but correct it with each reviewer's audit-measured catch and false-flag rates, or include the reviewer as a variable in the model so their tendency isn't credited to the card.</li>
+            <li>Hold out a share of contexts from learning until outcome data arrives, and compare.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example</span><h2 class="ops-title">One heat-treat card, three ways to be wrong</h2></div>
+          </div>
+          <p class="lesson-lead">All values are <strong>illustrative</strong>, written for this lesson.</p>
+          <p><strong>The card.</strong> "Furnace 3, batch 4471, 42CrMo4 shafts. Last tempered batch measured 28 HRC; spec 30–34 HRC. Lower temper temperature from 560 °C to 540 °C." Lower tempering temperature leaves the steel harder, so the direction is right.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-cases">
+              <thead><tr><th scope="col">Version</th><th scope="col">What's wrong</th><th scope="col">Who catches it</th></tr></thead>
+              <tbody>
+                <tr><td>A · correct</td><td>Nothing</td><td>A sceptical reviewer may still flag it (false flag)</td></tr>
+                <tr><td>B · slip</td><td>Says "450 °C" (digits swapped)</td><td>Almost anyone looking at the number; like the paper's 82% case</td></tr>
+                <tr><td>C · wrong batch</td><td>Right numbers, but batch 4417 from Furnace 4</td><td>Anyone who checks the batch ID; like the paper's wrong-cell case</td></tr>
+                <tr><td>D · rule</td><td>The customer drawing requires tempering at no less than 550 °C for toughness</td><td>Only someone who knows that drawing; like the paper's 31% case</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Screen design.</strong> Accept = one tap. Decline = one tap plus a reason chip (wrong value / wrong batch / violates spec / other). The correct temperature is <em>not</em> asked for here. A declined card goes to the process engineer's queue, which proposes the fix. Version D's chip "violates spec" is exactly the information the model team needs.</p>
+          <p><strong>The month's numbers.</strong> 1,000 real cards; 15% declined, so 85% accepted. 100 audit cards: 26 of 50 planted errors caught (<em>ĉ</em> = 0.52, 90% interval 0.41–0.63); 4 of 50 planted right cards flagged (<em>f̂</em> = 0.08).</p>
+          <ul>
+            <li>Naive reading: "the model is 85% right."</li>
+            <li>Corrected: <em>ê</em> = (0.15 − 0.08) / (0.52 − 0.08) = 0.07 / 0.44 = <strong>0.16</strong>, so about <strong>84% right</strong>. Close to the naive number this time, but only because misses and false flags happened to cancel.</li>
+            <li>Of roughly 160 wrong cards, about 0.52 × 160 ≈ 83 were caught and <strong>about 77 went through</strong>. That is the number the plant should care about, and the acceptance rate hides it.</li>
+          </ul>
+          <p><strong>Same model, typed-correction screen.</strong> Suppose requiring the corrected temperature drops the audit catch to <em>ĉ</em> = 0.32 and false flags to <em>f̂</em> = 0.04. The expected decline rate becomes 0.04 + 0.16 × (0.32 − 0.04) ≈ 0.085, so the dashboard shows <strong>91.5% accepted</strong>. The correction still recovers <em>ê</em> = (0.085 − 0.04) / 0.28 ≈ 0.16, but now about 109 wrong cards go through, not 77. The audit cards measured the damage; they did not prevent it. Fix the screen.</p>
+          <p><strong>One reviewer.</strong> R6 accepted 96% of real cards and caught 1 of 8 planted errors (90% interval 0.03–0.41, wide with eight cards). The response is a conversation and more audit cards on R6's shifts, not a verdict.</p>
+          <p>What one review log row should hold:</p>
+          <pre class="lesson-code"><code>{ "card_id": "…", "card_type": "temper_temp", "reviewer": "R6", "shift": "N",
+  "audit": false, "audit_truth": null, "gate": "decline", "reason_code": "violates_spec",
+  "seconds_to_answer": 14, "screen_version": "review-v3-one-tap",
+  "correction_by": "process_eng", "corrected_value": "550 °C", "verified_kpi": null }</code></pre>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">For Stamped</span><h2 class="ops-title">"Stamped recommends and your team decides"</h2></div>
+          </div>
+          <p>That line only holds if the team's decision is a real check and not a rubber stamp. The capability codes come from Stamped's capability map (C01–C48, research package, October 2026); the gaps come from the 18 Oct tech-innovation scan.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Code</th><th scope="col">Capability</th><th scope="col">What this lesson asks of it</th></tr></thead>
+              <tbody>
+                <tr><td><strong>C31</strong></td><td>Operator messages and card lifecycle</td><td>Accept and decline cost the same. Correction is a later state of the card, not a field on the decline screen. Audit cards are a card type that can't be told apart from real ones.</td></tr>
+                <tr><td><strong>C33</strong></td><td>Operator feedback capture</td><td>Reason chips, reviewer ID, time-to-answer, screen version, audit flag. Per-reviewer and per-card-type acceptance as standing reports.</td></tr>
+                <tr><td><strong>C20</strong></td><td>Alarm and message governance</td><td>Message volume and wording are part of review effort. A flood of cards pushes reviewers toward accepting by default.</td></tr>
+                <tr><td><strong>C35</strong></td><td>Autonomy policy and gating</td><td>Never grant more autonomy because acceptance is high. Gate on verified outcomes, with reviewer catch rates known.</td></tr>
+                <tr><td><strong>C40</strong></td><td>Learning loop</td><td>Reward on verified outcomes, or on accepts corrected for reviewer effects. Raw accept is biased by who reviewed and how hard declining was.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Misconceptions</span><h2 class="ops-title">Things people say that aren't true</h2></div>
+          </div>
+          <ul>
+            <li><strong>"High acceptance means the model is good."</strong> It means the crew agreed. That depends on the crew's trust, the screen's effort and the kind of errors, as well as the model.</li>
+            <li><strong>"Experts don't fall for this."</strong> Parasuraman and Manzey found automation bias in experts as well as novices. In the pilot study, more experience went with more missed automation failures.</li>
+            <li><strong>"Pay people for accuracy and it goes away."</strong> The £0.75 bonus did nothing measurable in Beck et al. It may have been too small, but don't assume incentives fix a screen.</li>
+            <li><strong>"Asking for the correct value gives us better data."</strong> It gives you a correction on the cards that get declined, and fewer declines. Ask for it in a separate step.</li>
+            <li><strong>"Tell people to double-check."</strong> Skitka et al. report that instructions to verify, verification prompts and a second crew member did not reduce errors in their related studies. Change the design, not the instructions.</li>
+            <li><strong>"A sceptical reviewer is just slower."</strong> In Beck et al., sceptics caught more real errors. They also flagged more right answers, so a good crew has a mix and the audit measures both.</li>
+          </ul>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li><strong>Crowdworkers are not operators.</strong> Beck et al. studied paid non-experts extracting numbers from reports. Operators know their furnace and own the result, so the effects could be smaller (expertise) or larger (fatigue over a 12-hour shift). Treat the effort rule as design hygiene, not a proven plant result.</li>
+            <li><strong>The effects were small.</strong> The headline effort effect barely moved overall accuracy, because fewer false flags offset more misses. The sim exaggerates it so you can see the direction.</li>
+            <li><strong>Sometimes declining should cost more.</strong> For a card that would stop a line or override a safety interlock, a deliberate second step on <em>accept</em> may be right. The rule is "no accidental tilt", not "always symmetric".</li>
+            <li><strong>Audit cards have costs.</strong> They take reviewer time, a planted wrong card must never be executed, and if reviewers learn to spot them, the measurement breaks.</li>
+            <li><strong>Attitude surveys are not a hiring tool.</strong> The finding is about groups, it came from a crowd study, and screening operators on AI attitudes raises fairness problems. Use it to expect variation and measure it.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Pilot week 6: acceptance went from 82% to 91% after the team added a required "correct value" field to declines. The product lead calls it a model win. What do you say?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Nothing about the model changed; the screen did. Making decline cost more is exactly what lowered flagging in Beck et al. and in preset 2. Acceptance rose because 'no' got harder.">Agree, operators trust it more now</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The screen changed, not the model. Check the audit catch rate before and after, and move the correction into a separate step. The verified outcome rate is the model's score; acceptance is adoption.">It's probably the screen; check audit catch rates and move the correction to a later step</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Two reviewers: R2 accepts 74% of cards, R6 accepts 97%. Who is the better reviewer?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Acceptance alone can't say. R6 might be on a shift with easier cards, or might be waving everything through. R2 might be catching errors, or flagging right cards.">R6, fewer disagreements with the model</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Declining more isn't the same as catching more: R2 could be flagging many right cards. You need both rates.">R2, more declines means more careful</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Only the audit cards, seen under the same conditions, separate catching wrong cards from flagging right ones. Then compare like card types and shifts.">Can't tell; compare their catch and false-flag rates on audit cards</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">The audit shows the crew catches 90% of planted errors, but the planted errors were all swapped digits. Real errors are mostly spec-rule problems. How far do you trust 90%?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That's preset 7. In Beck et al., digit slips were caught 82% of the time and rule errors 31%. An audit made only of easy plants overstates catch and makes the model look more accurate than it is.">Fully, an error is an error</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Plant errors that look like the real ones, built from past real mistakes, and report catch per error type. Expect the rule errors to be caught far less often.">Not much; rebuild the audit to match the real error mix</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">The bandit for temper-temperature cards is converging on "leave settings as they are" in nearly every context. Hardness out-of-spec hasn't improved. Likely cause?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="If leave-as-is were best, out-of-spec rates would not stay flat while it dominates. The learner is optimising what it was paid for.">Leaving settings alone really is best</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Status-quo cards are the easiest to accept, so an accept reward favours them. Switch the reward to verified hardness outcomes, weighted by logged propensities, and compare (practice task 5).">The reward is 'accepted', and status-quo cards are easiest to accept</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice</span><h2 class="ops-title">Build it yourself in Python</h2></div>
+          </div>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/autobias-exercise.py" download="autobias-exercise.py">Download autobias-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 autobias-exercise.py</code> · numpy only · under a second</span>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Predict, then run</span><strong>As decline effort goes from one tap to a typed correction, which of acceptance, true accuracy and catch rate moves?</strong>
+              <details><summary>What it printed</summary><p>One tap: accept 0.845, true 0.851, catch 0.517. Tap + reason: 0.876, 0.851, 0.441. Typed correction: 0.907, 0.851, 0.363. Mean of 300 blocks. True accuracy never moves; acceptance rises and catch falls.</p></details></li>
+            <li><span class="ops-label">Task 2 · Read the profiles</span><strong>Does acceptance rank the reviewers the same way catch rate does?</strong>
+              <details><summary>What it printed</summary><p>Seed 7: R1 accept 0.809 / catch 0.565, R2 0.810 / 0.607, R3 0.799 / 0.500, R4 0.856 / 0.481, R5 0.875 / 0.375, R6 0.906 / 0.370. Roughly, but not exactly: R3 accepts least yet catches less than R1 and R2. With about 25 wrong cards each, one month is noisy.</p></details></li>
+            <li><span class="ops-label">Task 3 · The audit correction</span><strong>From 100 audit cards, how close does the corrected accuracy get?</strong>
+              <details><summary>What it printed</summary><p>One block: true catch 0.479, audit 25/50 = 0.500 (90% 0.387–0.613), false flags 2/50; accept 0.844, true accuracy 0.837, corrected 0.748. Over 300 blocks: 0.845 ± 0.085. Centred, but one month is not enough.</p></details></li>
+            <li><span class="ops-label">Task 4 · Easy plants</span><strong>What happens if every planted error is an obvious one?</strong>
+              <details><summary>What it printed</summary><p>Matched plants: true catch 0.515, audit 0.515, corrected accuracy 0.852 (truth 0.851). Easy plants: audit says 0.665, corrected accuracy 0.891. Optimistic on both.</p></details></li>
+            <li><span class="ops-label">Task 5 · Accept as a reward</span><strong>Which arm would a learner pick if rewarded on accepts? On verified outcomes?</strong>
+              <details><summary>What it printed</summary><p>Leave as is (C): accept 0.903, verified 0.274, in spec if run 0.299. Shorten soak (B): accept 0.746, verified 0.625, in spec 0.804. Accept reward picks C; outcome reward picks B.</p></details></li>
+            <li><span class="ops-label">Task 6 · Extend</span><strong>Make effort grow with fatigue: multiply EFFORT_PULL by (1 + hour/12) across a 12-hour shift. When in the shift does catch rate fall most?</strong>
+              <details><summary>Hint</summary><p>Draw an hour for each card with <code>rng.integers(0, 12, n)</code> and pass a per-card effort pull. This one isn't pre-run here; read your own output. Beck et al. list this as an effect their short task couldn't show.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Go deeper</span><h2 class="ops-title">Prompts for Cursor</h2></div>
+          </div>
+          <ul>
+            <li>"Derive the confidence interval for the audit-corrected error rate ê = (D − f̂)/(ĉ − f̂) by the delta method, and tell me how many audit cards per month I need for ±3 points."</li>
+            <li>"Design a seeded-audit scheme for heat-treat cards that reviewers can't spot: which past cases to reuse, how to perturb them, and how to stop a planted wrong card from ever running."</li>
+            <li>"How would I include reviewer identity as a random effect in a bandit's reward model so a trusting reviewer's accepts aren't credited to the card?"</li>
+            <li>"Compare Parasuraman and Manzey's complacency with automation bias and give one plant-floor example of each."</li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul>
+            <li><a href="https://hdsr.mitpress.mit.edu/pub/nrcn4h7d">Beck, Eckman, Kern, Kreuter (2026), Bias in the Loop: How Humans Evaluate AI-Generated Suggestions.</a> Harvard Data Science Review 8.2, doi <a href="https://doi.org/10.1162/99608f92.0e98898d">10.1162/99608f92.0e98898d</a>. Also <a href="https://arxiv.org/abs/2509.08514">arXiv 2509.08514</a> and an <a href="https://epub.ub.uni-muenchen.de/135759/1/9cf6f3b419bc70f2.pdf">open PDF</a>.</li>
+            <li><a href="https://doi.org/10.1006/ijhc.1999.0252">Skitka, Mosier, Burdick (1999), Does automation bias decision-making?</a> International Journal of Human-Computer Studies 51(5), 991–1006. Omission and commission errors defined and measured; reviews the pilot studies.</li>
+            <li><a href="https://doi.org/10.1177/0018720810376055">Parasuraman, Manzey (2010), Complacency and Bias in Human Use of Automation: An Attentional Integration.</a> Human Factors 52(3), 381–410.</li>
+            <li><a href="https://doi.org/10.1136/amiajnl-2011-000089">Goddard, Roudsari, Wyatt (2012), Automation bias: a systematic review of frequency, effect mediators, and mitigators.</a> JAMIA 19(1), 121–127.</li>
+            <li><a href="https://doi.org/10.1016/j.ijmedinf.2014.01.001">Goddard, Roudsari, Wyatt (2014), Automation bias: empirical results assessing influencing factors.</a> International Journal of Medical Informatics 83(5), 368–375. The GP prescribing study.</li>
+            <li>Mosier, Skitka, Heers, Burdick (1998), Automation bias: decision making and performance in high-tech cockpits. International Journal of Aviation Psychology 8(1), 47–63. Cited here as summarised in Skitka et al. (1999).</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Automation bias</strong></td><td>Letting an automated aid's output stand in for your own check of the evidence.</td></tr>
+              <tr><td><strong>Complacency</strong></td><td>Monitoring automation too little, usually under competing workload.</td></tr>
+              <tr><td><strong>Omission error</strong></td><td>Missing a problem because the aid didn't flag it.</td></tr>
+              <tr><td><strong>Commission error</strong></td><td>Following the aid when other valid evidence says it is wrong.</td></tr>
+              <tr><td><strong>Undercorrection / overcorrection</strong></td><td>Beck et al.'s terms: accepting a wrong suggestion / flagging a right one.</td></tr>
+              <tr><td><strong>Effort asymmetry</strong></td><td>One answer costs more work than the other, so unsure reviewers drift to the cheaper one.</td></tr>
+              <tr><td><strong>Catch rate</strong></td><td>Share of truly wrong cards that a reviewer declines.</td></tr>
+              <tr><td><strong>False-flag rate</strong></td><td>Share of truly right cards that a reviewer declines.</td></tr>
+              <tr><td><strong>Seeded audit card</strong></td><td>A card with a known answer, mixed into the real queue to measure reviewers.</td></tr>
+              <tr><td><strong>Audit-corrected accuracy</strong></td><td>1 − (D − f̂)/(ĉ − f̂): model accuracy recovered from the decline rate.</td></tr>
+              <tr><td><strong>Wizard of Oz study</strong></td><td>Participants think a system is automated; researchers control its outputs.</td></tr>
+              <tr><td><strong>Paradata</strong></td><td>Data about how answers were given: time, reviewer, screen version.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-18</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the automation bias and human review lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/autobias-sim.js"></script>
+<script>
+(function () {
+  const A = window.AutobiasSim, t = window.Learning.token;
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function kpi(label, value, meta) { const k = el("div", "ops-kpi"); k.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value), el("div", "ops-meta", meta)); return k; }
+  const BASE = { effort: 0, shift: 0, err: 0.15, subtle: 0.5, audit: 0.1, split: false, easyAudit: false };
+  const PRE = { tap: {}, typed: { effort: 1 }, split: { effort: 1, split: true }, trusting: { shift: 0.25 }, sceptic: { shift: -0.25 },
+    subtle: { subtle: 0.85 }, easy: { easyAudit: true }, better: { err: 0.05 } };
+  const S = { ...BASE };
+  let rep = null;
+  const I = { effort: document.getElementById("ab-effort"), shift: document.getElementById("ab-trust"), err: document.getElementById("ab-err"),
+    subtle: document.getElementById("ab-subtle"), audit: document.getElementById("ab-audit") };
+  const pct = (v) => (isNaN(v) ? "–" : (v * 100).toFixed(1) + "%");
+  const opts = () => ({ ...S, effort: S.effort / 2, seed: 8 });
+  function draw(r) {
+    const c = document.getElementById("ab-canvas"), dpr = window.devicePixelRatio || 1, w = c.clientWidth;
+    const narrow = w < 520, rowH = narrow ? 52 : 44, rows = 5, h = rowH * rows + 34;
+    c.width = w * dpr; c.height = h * dpr; c.style.height = h + "px";
+    const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const lab = narrow ? 0 : 200, pad = { l: lab + 8, r: 52, t: 8 };
+    const x = (v) => pad.l + Math.min(1, Math.max(0, v)) * (w - pad.l - pad.r);
+    ctx.font = `400 12px ${t("--font-sans")}`; ctx.strokeStyle = t("--border"); ctx.fillStyle = t("--text-muted");
+    for (const v of [0, 0.25, 0.5, 0.75, 1]) { ctx.beginPath(); ctx.moveTo(x(v) + 0.5, pad.t); ctx.lineTo(x(v) + 0.5, pad.t + rowH * rows); ctx.stroke(); ctx.fillText(Math.round(v * 100) + "%", Math.max(0, x(v) - 10), pad.t + rowH * rows + 14); }
+    const BARS = [
+      ["Acceptance (dashboard)", r.accept, t("--accent-500"), null],
+      ["True accuracy (sim only)", r.accuracy, t("--success"), null],
+      ["Catch rate (sim only)", r.catchRate, t("--critical"), null],
+      ["Audit: catch estimate", r.audit.cHat, t("--border-strong"), r.audit.n ? r.audit.ci : null],
+      ["Audit-corrected accuracy", r.audit.accuracyHat, t("--border-strong"), null],
+    ];
+    BARS.forEach(([name, v, col, ci], i) => {
+      const y0 = pad.t + i * rowH, by = narrow ? y0 + 18 : y0 + 12, bh = narrow ? 18 : 20;
+      ctx.fillStyle = t("--text-secondary"); ctx.font = `500 12px ${t("--font-sans")}`;
+      narrow ? ctx.fillText(name, pad.l, y0 + 12) : ctx.fillText(name, 0, by + 14);
+      if (isNaN(v)) { ctx.fillStyle = t("--text-muted"); ctx.fillText("no audit cards", x(0) + 4, by + 14); return; }
+      ctx.fillStyle = col; ctx.fillRect(x(0), by, x(v) - x(0), bh);
+      let end = x(v);
+      if (ci) { ctx.strokeStyle = t("--text-primary"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x(ci[0]), by + bh / 2); ctx.lineTo(x(ci[1]), by + bh / 2);
+        ctx.moveTo(x(ci[0]), by + 3); ctx.lineTo(x(ci[0]), by + bh - 3); ctx.moveTo(x(ci[1]), by + 3); ctx.lineTo(x(ci[1]), by + bh - 3); ctx.stroke(); ctx.lineWidth = 1; end = Math.max(end, x(ci[1])); }
+      ctx.fillStyle = t("--text-primary"); ctx.font = `500 12px ${t("--font-sans")}`; ctx.fillText(pct(v), Math.min(end + 6, w - 46), by + 14);
+    });
+    if (!isNaN(r.accuracy)) { ctx.setLineDash([5, 4]); ctx.strokeStyle = t("--success"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x(r.accuracy) + 0.5, pad.t); ctx.lineTo(x(r.accuracy) + 0.5, pad.t + rowH * rows); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1; }
+  }
+  function reviewers(r) {
+    const tb = el("table", "ops-table"), hd = el("tr");
+    ["Reviewer", "Trust", "Cards", "Accepted", "Wrong cards", "Caught"].forEach((h, i) => hd.append(el("th", i ? "num" : "", h)));
+    const thead = el("thead"); thead.append(hd); tb.append(thead); const body = el("tbody");
+    r.reviewers.forEach((p) => { const tr = el("tr");
+      [p.id, p.trust.toFixed(2), String(p.cards), pct(p.accept), String(p.wrong), pct(p.catchRate)].forEach((v, i) => tr.append(el("td", i ? "num" : "", v)));
+      if (p.accept >= 0.9) tr.children[3].style.color = t("--warning-text");
+      body.append(tr); });
+    tb.append(body); document.getElementById("ab-reviewers").replaceChildren(tb);
+  }
+  function run() {
+    const r = A.run(opts()); draw(r); reviewers(r);
+    document.getElementById("ab-effort-out").textContent = A.LEVELS[S.effort];
+    document.getElementById("ab-trust-out").textContent = (S.shift > 0 ? "+" : S.shift < 0 ? "−" : "") + Math.abs(S.shift).toFixed(2);
+    document.getElementById("ab-err-out").textContent = Math.round(S.err * 100) + "%";
+    document.getElementById("ab-subtle-out").textContent = Math.round(S.subtle * 100) + "%";
+    document.getElementById("ab-audit-out").textContent = Math.round(S.audit * 1000) + " cards";
+    document.querySelectorAll("[data-split]").forEach((c) => c.setAttribute("aria-pressed", String((c.dataset.split === "on") === S.split)));
+    const gap = r.accept - r.accuracy, a = r.audit;
+    let kind = "success", word = "Measured", text;
+    if (S.easyAudit) { kind = "warning"; word = "Audit too easy"; text = ` The planted errors are all obvious, so the audit says the crew catches ${pct(a.cHat)} when the real rate is ${pct(r.catchRate)}. The corrected accuracy (${pct(a.accuracyHat)}) is optimistic too.`; }
+    else if (S.effort > 0 && !S.split) { kind = "critical"; word = "Effort tilt"; text = ` Declining needs more work than accepting. Acceptance reads ${pct(r.accept)} on a model that is ${pct(r.accuracy)} right, and ${r.slipped} wrong cards went through. Try "Separate step, later".`; }
+    else if (Math.abs(gap) < 0.01) { kind = "warning"; word = "Coincidence"; text = ` Acceptance (${pct(r.accept)}) is close to true accuracy (${pct(r.accuracy)}) this month only because ${r.slipped} missed wrong cards roughly balance ${r.falseFlags} false flags. The crew catches ${pct(r.catchRate)} of wrong cards.`; }
+    else { kind = gap > 0 ? "warning" : "info"; word = gap > 0 ? "Flattering" : "Understating"; text = ` Acceptance ${pct(r.accept)} vs true accuracy ${pct(r.accuracy)}. The crew caught ${pct(r.catchRate)} of wrong cards and flagged ${r.falseFlags} right ones.${a.n ? ` The audit-corrected estimate is ${pct(a.accuracyHat)}.` : " With no audit cards there is nothing to correct with."}`; }
+    document.getElementById("ab-readout").replaceChildren(tag(kind, word), el("span", "", text));
+    document.getElementById("ab-kpis").replaceChildren(
+      kpi("Wrong cards accepted", String(r.slipped), `of ${r.wrong} wrong · obvious caught ${pct(r.obviousCatch)}, subtle ${pct(r.subtleCatch)}`),
+      kpi("Right cards declined", String(r.falseFlags), "false flags"),
+      kpi("Audit cards", a.n ? `${a.caught}/${a.wrong} caught` : "none", a.n ? `${a.flagged}/${a.right} right cards flagged` : "add some to measure the crew"),
+      kpi("Correction queue", S.split ? String(r.corrections) : "–", S.split ? "declined cards awaiting a fix" : "corrections asked at the decline"));
+  }
+  function reset() { rep = null; document.getElementById("ab-repeat-out").textContent = ""; }
+  function sync() { I.effort.value = S.effort; I.shift.value = S.shift; I.err.value = S.err; I.subtle.value = S.subtle; I.audit.value = S.audit; }
+  document.querySelectorAll("[data-ab-preset]").forEach((b) => b.addEventListener("click", () => {
+    const p = PRE[b.dataset.abPreset]; Object.assign(S, BASE, p, p.effort !== undefined ? { effort: p.effort * 2 } : {}); sync(); reset();
+    document.querySelectorAll("[data-ab-preset]").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); run();
+  }));
+  const clearPreset = () => document.querySelectorAll("[data-ab-preset]").forEach((c) => c.setAttribute("aria-pressed", "false"));
+  document.querySelectorAll("[data-split]").forEach((b) => b.addEventListener("click", () => { S.split = b.dataset.split === "on"; clearPreset(); reset(); run(); }));
+  Object.entries(I).forEach(([k, inp]) => inp.addEventListener("input", () => { S[k] = Number(inp.value); clearPreset(); reset(); run(); }));
+  document.getElementById("ab-repeat").addEventListener("click", () => {
+    rep = A.repeat(opts(), 200); const f = (m) => (isNaN(m.mean) ? "–" : pct(m.mean));
+    document.getElementById("ab-repeat-out").textContent = `200 months: acceptance ${f(rep.accept)}, true accuracy ${f(rep.accuracy)}, catch ${f(rep.catchRate)}, audit catch ${f(rep.cHat)}, audit-corrected accuracy ${f(rep.accuracyHat)}${isNaN(rep.accuracyHat.sd) ? "" : " ± " + (rep.accuracyHat.sd * 100).toFixed(1)}.`;
+  });
+  let pending = false;
+  window.addEventListener("resize", () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; run(); }); } });
+  document.fonts.ready.then(run);
+  document.querySelector('[data-ab-preset="tap"]').click();
+})();
+</script>
+
+</body>
+</html>
