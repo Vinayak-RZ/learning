@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "ai/drl-smart-forging",
+    title: "Deep RL for zero-defect smart forging: a twin, a reward and a warm hold",
+    area: "ai",
+    summary: "Ma et al. (2022) train PPO in a digital twin of a forge's induction furnace, with a separate model for stops. Simulation only, no baseline.",
+    tags: ["reinforcement learning", "digital twin", "forging"],
+    learned: "2026-10-19",
+    interactive: true,
+  },
+  {
     id: "ai/automation-bias-human-review",
     title: "Automation bias: design review so \"no\" is as easy as \"yes\"",
     area: "ai",
