@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Deep RL for zero-defect smart forging: a twin, a reward and a warm hold · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="ai/drl-smart-forging">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=ai">AI</a><span class="sep">/</span>
+      <span aria-current="page">Deep RL for smart forging</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+      <header class="ops-page-header">
+        <div class="ops-label">AI · Full lesson</div>
+        <h1 class="ops-display">Deep RL for zero-defect smart forging: a twin, a reward and a warm hold</h1>
+        <div class="ops-meta">What Ma et al. (2022) built for an induction-heating line at a forge, how the reward and the PPO update work, what their simulation showed, and what it didn't show · About 30 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-5">AI</span>
+          <span class="ops-tag">reinforcement learning</span>
+          <span class="ops-tag">digital twin</span>
+          <span class="ops-tag">PPO</span>
+          <span class="ops-tag">induction heating</span>
+          <span class="ops-tag">forging</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Before a steel bar is forged it is heated by induction coils, and when the press stops the bar has to wait in the furnace without going cold or overheating. Ma et al. train a <strong>reinforcement-learning agent in a digital twin</strong> of that furnace to set the coil powers, with <strong>one model for normal running and a separate one for the warm hold</strong>, and plan to move the trained models onto the plant's edge computer. In their simulation the bars came out inside the required 1010–1090 °C and never above 1100 °C. Nothing was tested on the real line yet, and nothing was compared with a baseline.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Think of toast that must come out evenly golden while the toaster keeps working. A slice goes in, and someone turns the dial while it moves through. That's normal running, and a fixed recipe ("dial at 6") does fine. Then the person at the table says "wait", and the slice has to stay in. Leave the dial at 6 and it burns. Switch it off and it goes cold. Rocking it gently in and out at a lower setting works better, but no single dial setting works at every moment of that wait. The paper's idea is to let a learner practise thousands of waits on a <em>simulated</em> toaster until it finds a good way to turn the dial, then hand that skill to the real one, after checking that the simulated toaster behaves like the real one.</p>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Six ideas, in the order you need them.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>The plant.</strong> At Bharat Forge Kilsta, a steel bar rolls through an <span class="term" data-def="Heating by a changing magnetic field from a coil. The field induces currents inside the steel, which heat it from within. No flame and no contact.">induction furnace</span> of five zones, each with four coils, before being cut into <span class="term" data-def="A short piece cut from bar stock, which a press then forges into a part.">billets</span> and forged. Pyrometers between coils read the surface temperature. Operators run it from recipes.</li>
+            <li><span class="ops-label">Step 2</span><strong>The problem is the stop.</strong> When something downstream halts, the line enters <span class="term" data-def="The paper's 'warm holding': the bar oscillates back and forth inside the furnace at reduced power while production is stopped, so it neither cools nor overheats.">warm holding</span>: the bar moves back and forth at reduced power. The temperature profile ends up uneven, and after the restart billets are scrapped for being too cold or overheated.</li>
+            <li><span class="ops-label">Step 3</span><strong>Build a twin.</strong> A <span class="term" data-def="A simulation of a specific physical asset that is kept consistent with it, here a discrete-event model of the bar's movement and heating through the five zones.">digital twin</span> models how the bar moves (normal or warm-holding pattern), how each slice of bar heats and loses heat, and how controllers set powers. Nobody wants a learning agent to experiment on a real 1100 °C bar.</li>
+            <li><span class="ops-label">Step 4</span><strong>Phrase it as a game.</strong> Every second the agent sees the temperatures of the bar's segments and where the bar is, then picks powers for zones 3, 4 and 5. It earns a <span class="term" data-def="A single number the environment returns after each action. The learner tries to maximise the total over an episode. It is a stand-in for what you actually want, not the thing itself.">reward</span> for an even profile close to target, loses points for overheating, and gains points for moving the bar along. That's a <span class="term" data-def="Markov decision process: states, actions, a transition rule and a reward. The next state depends only on the current state and action.">Markov decision process</span>.</li>
+            <li><span class="ops-label">Step 5</span><strong>Learn with PPO, twice.</strong> <span class="term" data-def="Proximal Policy Optimisation (Schulman et al. 2017). A policy-gradient method that improves the policy in small steps by clipping how far each update can move the probability of an action.">PPO</span> trains one policy for normal running (DRL<sub>n</sub>) and another for warm holding (DRL<sub>wh</sub>), offline, in the twin.</li>
+            <li><span class="ops-label">Step 6</span><strong>Move it to the plant, carefully.</strong> The plan: copy the offline models to online models on an <span class="term" data-def="A computer next to the machine, on the plant network, that runs models with low latency instead of in a remote cloud.">edge device</span>, adapt them (for example by transfer learning), and talk to the PLC through an OPC-UA server. Today an operator still decides, helped by a dashboard. Detecting when the twin drifts away from the plant is left for future work.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The paper</span><h2 class="ops-title">Using Deep Reinforcement Learning for Zero Defect Smart Forging (Ma et al., 2022)</h2></div>
+          </div>
+          <p class="lesson-lead">arXiv 2201.10268, accepted at the 10th Swedish Production Symposium (SPS2022). Authors from Karlstad University (computer science and materials), RISE, Viking Analytics and Bharat Forge Kilsta; funded by Vinnova's FFI programme (SmartForge). Every number below was checked against the paper.</p>
+          <p><strong>The line.</strong> Five induction zones of four coils each. Zone 1 has only two power levels; zones 2–5 are driven by frequency converters. In the paper's evaluation the bar is 4 m long and runs at a fixed roller speed (about 4 cm/s in the model), the band is 30 m, zone 1 runs at 2 MW, zone 2 at 4.2 MW, and zones 3–5 are limited to 0.4 MW each. Zones 1 and 2 are held fixed and the agent controls 3–5. The authors give three reasons: zone 1 has only two levels, zones 1–2 are much more powerful, and fixing them shrinks the search.</p>
+          <p><strong>The heat model.</strong> The bar is cut into 1-D segments, each at one temperature, with no heat flowing between neighbours. Each segment gains power from its coil and loses heat to free convection and to radiation. Below the steel's <span class="term" data-def="The temperature (about 770–800 °C for carbon steel) above which steel stops being ferromagnetic. Induction heating couples much less well above it.">Curie point</span>, about 800 °C, the coil transfers roughly 90% of its power; above it, efficiency falls, to as low as 20%. That drop is why the last zones fight to add the final hundred degrees.</p>
+          <p><strong>The targets.</strong> Bars must leave between <strong>1010 and 1090 °C</strong> (required); <strong>1060–1080 °C</strong> is desired; <strong>1100 °C</strong> is the maximum the steel may reach anywhere.</p>
+          <p><strong>Training.</strong> PPO from OpenAI's Spinning Up, with its default settings except a clip ratio of 0.02 and a learning rate of 0.0001, in an OpenAI Gym environment with normalised inputs. All reward weights were 1. R<sub>even</sub> was clipped to [−2, 1], R<sub>move</sub> ran 0 to 3, and R<sub>heat</sub> was −5, so one step earned between −7 and 4. The warm-holding movement (a hold of 540 s, with turns of 64 s and 60 s) was found separately by grid search at constant power.</p>
+          <p><strong>What they report.</strong></p>
+          <ul>
+            <li>Mean episode reward, averaged over the last 100 episodes, rose from about −380 to 80 for normal running and from about −500 to 30 for warm holding. The warm-holding curve was less stable.</li>
+            <li>Over 1000 test episodes with the stochastic policy, normal running put "most" bars in the desired 1060–1080 °C band. No percentage is given.</li>
+            <li>After warm holding, about 75% were in the desired band and about 25% were colder than desired but still within the required range.</li>
+            <li>No bar ever went above 1100 °C.</li>
+          </ul>
+          <p><strong>What they did not do.</strong> No run on the real furnace, no real plant data, no edge deployment, and no comparison against the operators' recipes, a PID loop or model-predictive control. All of these are listed as future work or simply absent.</p>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">The twin-to-plant loop (their DTRL framework)</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart TD
+    TW["Digital twin: movement, temperature, controllers"] --> AG["PPO agent practises episodes"]
+    AG --> OFF["Offline models DRL_n and DRL_wh"]
+    OFF --> TR["Transfer, e.g. transfer learning"]
+    TR --> ED["Online models on edge device"]
+    ED --> OP["OPC-UA server"]
+    OP --> PLC["PLC and coils"]
+    PLC --> SEN["Pyrometers, bar position"]
+    SEN --> ED
+    SEN --> DR{"Twin still matches plant?"}
+    DR -->|no: drift| TW
+    class DR accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Learning happens in the twin, never on the plant. Models are copied to the edge and adapted there. The drift check, highlighted, is the piece the paper leaves for future work, and the sim's "twin ≠ plant" preset shows why it matters.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Illustrative numbers</span><h2 class="ops-title" id="sim-title">Try it: a toy furnace, a recipe and two learned models</h2></div>
+          </div>
+          <p class="lesson-lead">A 4 m bar in 20 segments rolls through five 4 m zones at 4 cm/s. The physics follows the paper's equations, but <strong>the dimensions, powers and losses are made up</strong> so a toy line reaches forging temperature. They are not Kilsta's plant. The "learned" models come from a cross-entropy search over a small feedback rule, scored with the paper's reward. <strong>That stands in for PPO, which is too heavy to run in a browser.</strong> The chart shows each segment's temperature as it leaves the furnace, over 40 noisy runs (pyrometer noise, start temperature, where the hold begins).</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-fg-preset="recipe">1 · Recipe, normal run</button>
+            <button type="button" class="ops-chip" data-fg-preset="recipeHold">2 · Recipe through a stop</button>
+            <button type="button" class="ops-chip" data-fg-preset="learnN">3 · Learned normal model</button>
+            <button type="button" class="ops-chip" data-fg-preset="learnWH">4 · Learned hold model</button>
+            <button type="button" class="ops-chip" data-fg-preset="nInHold">5 · Normal model through a stop</button>
+            <button type="button" class="ops-chip" data-fg-preset="nInHoldMask">6 · … plus a hard mask</button>
+            <button type="button" class="ops-chip" data-fg-preset="whPlant">7 · Hold model, twin ≠ plant</button>
+            <button type="button" class="ops-chip" data-fg-preset="recipePlant">8 · Recipe, twin ≠ plant</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Run</div>
+            <div class="ops-actions" role="group" aria-label="Run mode">
+              <button type="button" class="ops-chip" data-fg-mode="normal">Normal</button>
+              <button type="button" class="ops-chip" data-fg-mode="hold">540 s stop (warm hold)</button>
+            </div>
+            <div class="ops-label">Controller</div>
+            <div class="ops-actions" role="group" aria-label="Controller">
+              <button type="button" class="ops-chip" data-fg-ctrl="recipe">Fixed recipe</button>
+              <button type="button" class="ops-chip" data-fg-ctrl="n">Learned normal</button>
+              <button type="button" class="ops-chip" data-fg-ctrl="wh">Learned hold</button>
+            </div>
+            <div class="ops-label">Furnace</div>
+            <div class="ops-actions" role="group" aria-label="Physics">
+              <button type="button" class="ops-chip" data-fg-phys="twin">Twin (trained on)</button>
+              <button type="button" class="ops-chip" data-fg-phys="plant">"Real" plant</button>
+              <button type="button" class="ops-chip" data-fg-mask="toggle">Hard mask at 1090 °C</button>
+            </div>
+          </div>
+          <canvas class="lesson-chart" id="fg-canvas" role="img" aria-label="Exit temperature of each bar segment, head to tail, with the range over 40 runs, the median, the required and desired bands and the 1100 degree limit"></canvas>
+          <div class="lesson-readout" id="fg-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="fg-kpis"></div>
+          <div class="ops-actions" style="margin-top: var(--space-3)">
+            <button type="button" class="ops-btn ops-btn--secondary" id="fg-train">Retrain this model in the twin</button>
+            <span class="ops-meta" id="fg-train-out">Cross-entropy search: 12 rounds × 24 candidates × 3 episodes, seed 7. Takes a few seconds.</span>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show (40 runs each, seeds 100–139; same numbers as the Python script)</div>
+            <ol>
+              <li><strong>Recipe, normal run:</strong> fixed powers of 3.4, 3.2 and 2.0 MW. Every segment leaves at 1067–1069 °C: 100% desired. On a steady line a well-tuned recipe is hard to beat.</li>
+              <li><strong>Recipe through a stop:</strong> same recipe, with zones 3–5 at 0.6 MW during the 540 s hold. Exits spread from 958 to 1055 °C. 0% desired, 48% even within required. This is the scrap the paper is about.</li>
+              <li><strong>Learned normal model:</strong> 75% desired, 100% required, but a <em>higher reward</em> than the recipe (99 vs 82). The reward is a proxy: it pays for being near each zone's target along the way, not only for the exit temperature.</li>
+              <li><strong>Learned hold model:</strong> trained on stops, it gets 100% within required and 57% desired after the hold, with nothing above 1100 °C. That's the same shape as the paper's result (about 75% / 25%). The numbers differ because this is a toy.</li>
+              <li><strong>Normal model through a stop:</strong> 83% of segments go above 1100 °C somewhere in the furnace, peaking at 1139 °C. Their exit temperatures look fine (1061–1077 °C), which is exactly why "exit temperature in band" is not enough. Overheated steel is degraded whatever it leaves at. This is why the paper keeps two models.</li>
+              <li><strong>… plus a hard mask:</strong> switch off any controlled zone holding an element above 1090 °C. Overheating disappears, and 96.5% land in the desired band, which beats the hold model in this toy. The paper proposes masking only for long bars over 10 m. A cheap guarantee can matter more than a better model.</li>
+              <li><strong>Hold model, twin ≠ plant:</strong> the "real" plant couples a little less above the Curie point (16% instead of 20%) and radiates a little more (ε 0.85 instead of 0.8). Still 100% required, but 0% desired: exits drop to 1011–1053 °C. Learned in the twin, slightly wrong in the plant.</li>
+              <li><strong>Recipe, twin ≠ plant:</strong> the recipe tuned on the twin leaves everything at about 990 °C, below the required band. The feedback rule inside the learned model is what saved preset 7. Either way you need to know when the twin has drifted.</li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The maths</span><h2 class="ops-title">Heat balance, the game, the reward and the PPO step</h2></div>
+          </div>
+          <p><strong>1 · One segment's heat balance (paper eq. 1).</strong> In words: the rise in temperature over a time step is the power absorbed from the coil, minus what leaks out by convection and radiation, divided by how much heat the segment can store.</p>
+          <p class="lesson-formula"><em>m</em>·<em>C<sub>v</sub></em>·Δ<em>T</em>/Δ<em>t</em> = <em>k</em>·<em>P</em><sub>coil</sub> − <em>P</em><sub>conv</sub> − <em>P</em><sub>rad</sub></p>
+          <p><em>m</em> is the segment's mass (kg) and <em>C<sub>v</sub></em> its specific heat (J/kg·K), so <em>m·C<sub>v</sub></em> is joules per degree. <em>T</em> is the segment temperature (°C) and Δ<em>t</em> the time step (s). <em>P</em><sub>coil</sub> is the coil power reaching this segment (W). <em>k</em> is the coupling efficiency: about 0.9 below the Curie point and down to 0.2 above it.</p>
+          <p class="lesson-formula"><em>P</em><sub>conv</sub> = π<em>DL</em> · 1.86 · (<em>T<sub>s</sub></em> − <em>T<sub>a</sub></em>)<sup>1.33</sup> &nbsp;&nbsp; <em>P</em><sub>rad</sub> = <em>A</em> · σ<em>ε</em> · ((<em>T<sub>s</sub></em>+273)<sup>4</sup> − (<em>T<sub>a</sub></em>+273)<sup>4</sup>)</p>
+          <p><em>D</em> and <em>L</em> are the segment's diameter and length (m), so π<em>DL</em> = <em>A</em> is its surface area. <em>T<sub>s</sub></em> is the surface and <em>T<sub>a</sub></em> the ambient temperature (°C). 1.86 W/m²·K<sup>1.33</sup> is an empirical free-convection coefficient. σ = 5.67×10⁻⁸ W/m²·K⁴ is the Stefan–Boltzmann constant and <em>ε</em> the emissivity (0 to 1). The +273 turns °C into kelvin, because radiation goes with absolute temperature to the fourth power. The paper prints the convection exponent as 1.3 in the equation and 1.33 in the text, and leaves the area out of the radiation term. This lesson uses 1.33 and includes <em>A</em>.</p>
+          <p><strong>2 · The game.</strong> State, action, reward:</p>
+          <p class="lesson-formula"><em>s<sub>t</sub></em> = [<em>T</em><sub><em>t</em>,1</sub> … <em>T</em><sub><em>t</em>,<em>n</em></sub>, Pos<sub>head</sub>, Pos<sub>tail</sub>, <em>t</em>] &nbsp;&nbsp; <em>a<sub>t</sub></em> = [<em>P</em><sub><em>t</em>,3</sub>, <em>P</em><sub><em>t</em>,4</sub>, <em>P</em><sub><em>t</em>,5</sub>], 0 &lt; <em>P</em> &lt; <em>P</em><sub>max</sub></p>
+          <p><em>T</em><sub><em>t</em>,<em>i</em></sub> is segment <em>i</em>'s temperature at time <em>t</em>, of <em>n</em> segments. Pos<sub>head</sub> and Pos<sub>tail</sub> locate the bar's two ends, and <em>P</em><sub><em>t</em>,<em>z</em></sub> is zone <em>z</em>'s power. The policy is Gaussian: it outputs a mean power for each zone and samples around it while training.</p>
+          <p class="lesson-formula"><em>R</em> = <em>R</em><sub>even</sub> + <em>R</em><sub>heat</sub> + <em>R</em><sub>move</sub>, &nbsp; <em>R</em><sub>even</sub> = −log<sub>10</sub>( (1/<em>n</em>) Σ<sub><em>i</em></sub> |<em>T<sub>i</sub></em> − <em>T</em><sub>target</sub>| )</p>
+          <p><em>R</em><sub>even</sub> rises as the mean absolute error from each zone's target falls. On a log scale, going from 10 K to 1 K off target is worth as much as going from 100 K to 10 K. <em>R</em><sub>heat</sub> is a fixed penalty (−5) whenever anything exceeds the limit. It is a <span class="term" data-def="A rule enforced by penalty: breaking it costs reward, but the learner can still choose to break it if the trade looks worth it.">soft constraint</span>. <em>R</em><sub>move</sub> grows with the head position (0 to 3) so the agent is paid to keep the bar moving.</p>
+          <p><strong>3 · PPO's clipped step (paper eq. 4).</strong> In words: make actions that turned out better than expected more likely and worse ones less likely, but never move any one action's probability by more than a factor of (1 ± ε) in a single update.</p>
+          <p class="lesson-formula"><em>L</em>(<em>θ</em>) = 𝔼<sub><em>t</em></sub>[ min( <em>r<sub>t</sub></em>(<em>θ</em>)·<em>Â<sub>t</sub></em>, clip(<em>r<sub>t</sub></em>(<em>θ</em>), 1−ε, 1+ε)·<em>Â<sub>t</sub></em> ) ], &nbsp; <em>r<sub>t</sub></em>(<em>θ</em>) = π<sub><em>θ</em></sub>(<em>a<sub>t</sub></em>|<em>s<sub>t</sub></em>) / π<sub><em>θ</em>old</sub>(<em>a<sub>t</sub></em>|<em>s<sub>t</sub></em>)</p>
+          <p><em>θ</em> are the policy network's weights. π<sub><em>θ</em></sub>(<em>a</em>|<em>s</em>) is the probability (density) of action <em>a</em> in state <em>s</em>, and <em>r<sub>t</sub></em> compares the new policy with the one that collected the data. <em>Â<sub>t</sub></em> is the <span class="term" data-def="How much better an action did than the policy's average in that state, estimated from returns and a learned value function.">advantage</span> estimate. ε is the clip ratio. The min picks the more pessimistic of the clipped and unclipped terms, so there's no gain from pushing a ratio past the clip. Spinning Up's default ε is 0.2; the paper uses 0.02.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example</span><h2 class="ops-title">By hand: one second of one segment, one reward, one PPO clip</h2></div>
+          </div>
+          <p class="lesson-lead">Using the toy line's <strong>illustrative</strong> sizes: segments 0.15 m across and 0.2 m long, steel at 7850 kg/m³ with <em>C<sub>v</sub></em> = 600 J/kg·K, ε = 0.8, ambient 20 °C.</p>
+          <p><strong>Storage.</strong> Mass <em>m</em> = π·0.075²·0.2·7850 = 27.74 kg, so <em>m·C<sub>v</sub></em> = 16,647 J/K. Area <em>A</em> = π·0.15·0.2 = 0.0942 m².</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Quantity</th><th scope="col" class="num">At 700 °C, zone 2</th><th scope="col" class="num">At 900 °C, zone 4</th></tr></thead>
+              <tbody>
+                <tr><td>Zone power</td><td class="num">1.6 MW</td><td class="num">3.2 MW</td></tr>
+                <tr><td>Share per segment (20 per 4 m zone)</td><td class="num">80 kW</td><td class="num">160 kW</td></tr>
+                <tr><td>Coupling <em>k</em></td><td class="num">0.9 (below Curie)</td><td class="num">0.2 (above Curie)</td></tr>
+                <tr><td>Absorbed <em>k·P</em></td><td class="num">72.0 kW</td><td class="num">32.0 kW</td></tr>
+                <tr><td>Convection 0.0942·1.86·Δ<em>T</em><sup>1.33</sup></td><td class="num">1.03 kW</td><td class="num">1.45 kW</td></tr>
+                <tr><td>Radiation 0.0942·σ·0.8·((<em>T</em>+273)<sup>4</sup>−293<sup>4</sup>)</td><td class="num">3.80 kW</td><td class="num">8.06 kW</td></tr>
+                <tr><td>Net</td><td class="num">67.2 kW</td><td class="num">22.5 kW</td></tr>
+                <tr><td>Δ<em>T</em> per second = net / 16,647</td><td class="num"><strong>+4.04 K</strong></td><td class="num"><strong>+1.35 K</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Twice the power, a third of the heating rate. Above the Curie point most of the coil's power no longer reaches the steel, and radiation losses grow with <em>T</em>⁴. The last zones need a lot of power for the last hundred degrees, so a hold, where the bar sits in them, risks overheating whatever lingers under a coil.</p>
+          <p><strong>Reward.</strong> Say the bar's segments are, on average, 12 K from their zones' targets: <em>R</em><sub>even</sub> = −log<sub>10</sub>(12) = −1.08. Get to 0.5 K and it is +0.30. Nothing is above 1100 °C, so <em>R</em><sub>heat</sub> = 0. With the head 10.5 m along a 21 m path, <em>R</em><sub>move</sub> = 3·10.5/21 = 1.5. This step earns −1.08 + 0 + 1.5 = 0.42.</p>
+          <p><strong>PPO clip.</strong> One sample with advantage <em>Â</em> = +2, where the updated policy makes that action 1.3 times as likely as before (<em>r</em> = 1.3). With ε = 0.2: min(1.3·2, 1.2·2) = 2.4. With ε = 0.02: min(2.6, 1.02·2) = 2.04. For a bad action (<em>Â</em> = −2) whose ratio fell to 0.7: with ε = 0.2 the objective is min(−1.4, 0.8·−2) = −1.6; with ε = 0.02 it is −1.96. The ratio stops counting at 0.98, so there's almost no credit for shrinking it further. A clip of 0.02 allows only 2% moves per update. That's very conservative, and 10× tighter than the usual 0.1–0.3.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">For Stamped</span><h2 class="ops-title">Why a forge's furnace paper matters here</h2></div>
+          </div>
+          <p>This is the closest published example to the plants Stamped works with: a forge's induction line, a twin, an edge box talking OPC-UA to a PLC, and an operator who still decides. What carries over, and what doesn't:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-cases">
+              <thead><tr><th scope="col">Idea in the paper</th><th scope="col">What it asks of a product like Stamped</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Separate models per operating mode</strong></td><td>Normal running and warm hold are different control problems (preset 5). Recommendations need to know which mode the line is in and must never reuse a normal-mode policy during a stop.</td></tr>
+                <tr><td><strong>Twin before plant</strong></td><td>Practise in a simulator calibrated on the plant's own data (see <a href="../manufacturing/physics-plus-data-models.html">physics plus data</a> and <a href="../manufacturing/rl-environment-vs-world-model.html">trusted simulator first</a>), and track how far the twin is from the plant (presets 7–8).</td></tr>
+                <tr><td><strong>Soft vs hard constraints</strong></td><td>A reward penalty does not guarantee 1100 °C is never crossed; a mask or <a href="../manufacturing/safety-filter-and-causal-proof.html">safety filter</a> does (preset 6). Safety limits belong outside the learner.</td></tr>
+                <tr><td><strong>Reward is not the spec</strong></td><td>Score models on outcomes the plant cares about: exit band, overheated pieces, scrap. Never on the training reward (preset 3).</td></tr>
+                <tr><td><strong>Baselines</strong></td><td>Before claiming a learned controller helps, compare it with the current recipe and a tuned <a href="../electrical/pid-controller.html">PID</a> on the same logged stops, as <a href="../manufacturing/offline-rl-and-policy-evaluation.html">offline evaluation</a> does. The paper doesn't.</td></tr>
+                <tr><td><strong>Operator in the loop</strong></td><td>The paper's present-day setup (dashboard plus operator) is a recommend-then-decide product, which needs the review design from the <a href="automation-bias-human-review.html">automation-bias lesson</a>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Limits</span><h2 class="ops-title">Where the picture breaks</h2></div>
+          </div>
+          <ul>
+            <li><strong>Simulation only.</strong> Every result is from the twin that trained the agent. The paper also gives no evidence that the twin matches the plant: no validation against measured temperatures appears.</li>
+            <li><strong>No baseline.</strong> 75% desired after a hold sounds good, but against what? The recipe, an operator, or a feedback loop with a hold setpoint? Preset 6 shows a simple mask can do as well as a learned model in a toy.</li>
+            <li><strong>"Most" is not a number.</strong> The normal-mode result has no percentage.</li>
+            <li><strong>Reward vs spec.</strong> The reward is computed against intermediate zone targets. A policy can score well on it and miss the exit spec (preset 3), or score badly and meet it.</li>
+            <li><strong>Overheating is soft-penalised.</strong> R<sub>heat</sub> is −5 per step; no overheating was seen in 1000 evaluation runs, but a penalty is not a guarantee. The paper proposes hard masking only for bars over 10 m.</li>
+            <li><strong>Small inconsistencies.</strong> (1) The clip ratio of 0.02 is ten times smaller than Spinning Up's 0.2 default; it may be intended or a typo. (2) The hold is stated as 540 s, but the listed turns (64+60+60+64+64+60+60+64) add up to 496 s. (3) The convection exponent is 1.3 in eq. 2 and 1.33 in the text. (4) Eq. 3 has no area term. (5) The paper says PPO "incorporates a replay buffer"; PPO is on-policy and uses a rollout buffer that is thrown away after each update. (6) The R<sub>even</sub> sum runs from i = 0 to n with a 1/n factor. (7) The statement that PPO is "simpler to implement and tune" cites the Gym paper rather than the PPO paper.</li>
+            <li><strong>One seed, one curve.</strong> Deep RL results vary a lot across random seeds (Henderson et al. 2018). The paper shows one training curve per model, with no spread.</li>
+            <li><strong>This lesson's sim is not the paper's.</strong> Its sizes and powers are made up, and its learner is a cross-entropy search over 6–9 numbers, not PPO on a neural network. Use it for direction, not numbers.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A vendor shows you an RL furnace controller whose training reward rose from −380 to +80. Is it better than your operators?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A rising reward shows the agent got better at the reward, in the simulator. Preset 3 has a higher reward than the recipe and a worse exit spec. It says nothing about your operators.">Yes, the reward went strongly positive</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Ask for the exit-temperature distribution and overheated-piece rate, next to the current recipe and a tuned PID on the same stops, and evidence the twin matches the plant. None of that is in the reward curve.">Can't tell; ask for exit band and overheating against today's recipe, on a validated twin</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">To save effort, why not train one model on both normal running and holds?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Possible in principle, with the mode in the state, but the paper chose two models because the dynamics and movement are so different. Preset 5 shows what happens when a normal-mode policy meets a stop: 83% of pieces overheat.">Fine, one model generalises</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="In a hold the bar sits under the hot zones and zones 1–2 are off; powers that were right while moving now overheat whatever lingers. Separate models (or the mode in the state, trained on both) are needed, plus a guard that knows which mode is live.">The dynamics differ; a normal-mode policy overheats during a stop</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">The R<sub>heat</sub> penalty is −5. No overheating appeared in 1000 test runs. Can you promise the plant it never will?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Zero in 1000 simulated runs is evidence about the twin, under the twin's noise. A soft penalty can be traded away when other terms pay more, and the real plant is not the twin.">Yes, 1000 runs is plenty</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Put a hard limit outside the learner: a mask that cuts zone power near 1100 °C, as the paper proposes for long bars, or a PLC interlock. Preset 6 shows it costs little.">No; add a hard mask or interlock that the policy can't override</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">After deploying to the edge, desired-band hits fall from 57% to 0% but everything stays in the required band. What's the first suspect?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Retraining in the same twin would reproduce the same policy. If the twin no longer matches the plant, more training on it won't help.">The model needs more training episodes</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="That's preset 7: slightly weaker coupling above Curie and more radiation shift everything down. Compare predicted and measured pyrometer readings to detect the drift, recalibrate the twin, then adapt the model, which is the loop the paper leaves for future work.">The twin has drifted from the plant; check predicted vs measured temperatures</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice</span><h2 class="ops-title">Build it yourself in Python</h2></div>
+          </div>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/forge-exercise.py" download="forge-exercise.py">Download forge-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 forge-exercise.py</code> · numpy only · about 25 seconds · same twin and seeds as the sim</span>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Predict, then run</span><strong>Which segment heats faster: at 700 °C under 1.6 MW, or at 900 °C under 3.2 MW?</strong>
+              <details><summary>What it printed</summary><p>700 °C: absorbed 72.0 kW, losses 4.83 kW, +4.035 K/s. 900 °C: absorbed 32.0 kW, losses 9.51 kW, +1.351 K/s. <em>m·C<sub>v</sub></em> = 16,647 J/K. Twice the power, a third of the rate.</p></details></li>
+            <li><span class="ops-label">Task 2 · Feel the log</span><strong>Print R<sub>even</sub> for mean errors of 0.05, 0.5, 5, 12, 50 and 300 K. Where does the clip bite?</strong>
+              <details><summary>What it printed</summary><p>+1.00, +0.30, −0.70, −1.08, −1.70, −2.00. The clip to [−2, 1] flattens anything better than 0.1 K or worse than 100 K, so the learner gets no signal for improving inside those ranges.</p></details></li>
+            <li><span class="ops-label">Task 3 · The clip ratio</span><strong>For Â = ±2 and ratios 0.7, 1.0, 1.3, compare ε = 0.2 with the paper's 0.02.</strong>
+              <details><summary>What it printed</summary><p>Â = +2: 1.40 / 1.40, 2.00 / 2.00, 2.40 / 2.04. Â = −2: −1.60 / −1.96, −2.00 / −2.00, −2.60 / −2.60. With 0.02 the objective stops rewarding any change beyond ±2%.</p></details></li>
+            <li><span class="ops-label">Task 4 · Recipe vs learned</span><strong>Run the six controller and mode combinations. Which ones would you let near the plant?</strong>
+              <details><summary>What it printed</summary><p>Recipe normal: desired 100%, required 100%, overheated 0%, exit 1067–1069 °C, reward 82. Recipe after hold: 0% / 48% / 0%, 958–1055 °C. Learned normal: 75% / 100% / 0%, reward 99. Learned hold after hold: 57% / 100% / 0%, peak 1100 °C, reward 552. Normal model through a hold: 17% / 17% / 83% overheated, peak 1139 °C. With a 1090 °C mask: 97% / 100% / 0%, peak 1091 °C.</p></details></li>
+            <li><span class="ops-label">Task 5 · Twin vs plant</span><strong>Swap in the PLANT physics. What breaks first?</strong>
+              <details><summary>What it printed</summary><p>Recipe: 0% required, exit 990–992 °C. Learned hold model: 100% required but 0% desired, exit 1011–1053 °C. The feedback term rescues the spec but not the target band.</p></details></li>
+            <li><span class="ops-label">Task 6 · Extend</span><strong>Add a baseline: a PI loop on zone 5 with a hold setpoint, tuned by hand. Does it beat the learned hold model on overheated pieces and desired-band share? Then change the score to "desired-band share, −10 per overheated piece" and retrain with the cross-entropy search in <code>forge-sim.js</code>'s <code>train()</code>. Does the learned model change?</strong></li>
+          </ol>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Go deeper</span><h2 class="ops-title">Prompts for Cursor</h2></div>
+          </div>
+          <ul>
+            <li>"Port the forge twin to a Gymnasium environment and train Stable-Baselines3 PPO with clip 0.2 and 0.02 across five seeds. Plot the spread and the exit-temperature band for each."</li>
+            <li>"Design a drift detector for an induction-furnace twin: which residuals between predicted and measured pyrometer readings to track, and what threshold should trigger recalibration?"</li>
+            <li>"Compare action masking, a safety filter on top of the policy, and constrained RL (Lagrangian PPO) for keeping steel under 1100 °C. What does each guarantee?"</li>
+            <li>"Write a model-predictive controller for zones 3–5 using the same heat balance and compare it with the learned hold model on 40 noisy stops."</li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul>
+            <li><a href="https://arxiv.org/abs/2201.10268">Ma, Kassler, Ahmed, Krakhmalev, Thore, Toyser, Lindbäck (2022), Using Deep Reinforcement Learning for Zero Defect Smart Forging.</a> arXiv 2201.10268, accepted at SPS2022. Readable HTML on <a href="https://ar5iv.labs.arxiv.org/html/2201.10268">ar5iv</a>.</li>
+            <li><a href="https://arxiv.org/abs/1707.06347">Schulman, Wolski, Dhariwal, Radford, Klimov (2017), Proximal Policy Optimization Algorithms.</a> The clipped objective (eq. 4 in Ma et al.).</li>
+            <li><a href="https://spinningup.openai.com/en/latest/algorithms/ppo.html">OpenAI Spinning Up: Proximal Policy Optimization.</a> The implementation the paper used; default clip ratio 0.2.</li>
+            <li><a href="https://arxiv.org/abs/1606.01540">Brockman et al. (2016), OpenAI Gym.</a> The environment interface.</li>
+            <li><a href="https://arxiv.org/abs/1709.06560">Henderson, Islam, Bachman, Pineau, Precup, Meger (2018), Deep Reinforcement Learning that Matters.</a> Why one seed's curve is not enough.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Induction heating</strong></td><td>Heating steel from inside with currents induced by a coil's changing magnetic field.</td></tr>
+              <tr><td><strong>Curie point</strong></td><td>About 800 °C here; above it steel is no longer magnetic and couples far less well.</td></tr>
+              <tr><td><strong>Warm holding</strong></td><td>Oscillating the bar in the furnace at reduced power while production is stopped.</td></tr>
+              <tr><td><strong>Digital twin</strong></td><td>A simulation of a specific asset, kept consistent with it.</td></tr>
+              <tr><td><strong>MDP</strong></td><td>States, actions, transitions and reward: the formal game an RL agent plays.</td></tr>
+              <tr><td><strong>Policy</strong></td><td>The rule mapping a state to an action, here a Gaussian over zone powers.</td></tr>
+              <tr><td><strong>PPO</strong></td><td>Policy-gradient method that clips each update to small changes in action probabilities.</td></tr>
+              <tr><td><strong>Clip ratio ε</strong></td><td>How far (1 ± ε) one update may move an action's probability ratio.</td></tr>
+              <tr><td><strong>Advantage</strong></td><td>How much better an action did than average in that state.</td></tr>
+              <tr><td><strong>Soft / hard constraint</strong></td><td>Enforced by penalty / enforced by making the action impossible (masking).</td></tr>
+              <tr><td><strong>Edge device</strong></td><td>A computer at the machine that runs the model next to the PLC.</td></tr>
+              <tr><td><strong>OPC-UA</strong></td><td>Industrial standard for reading and writing machine data, here between edge and PLC.</td></tr>
+              <tr><td><strong>Model drift</strong></td><td>The plant changes so the twin (and the policy trained on it) no longer fits.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-19</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the deep RL for smart forging lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/forge-sim.js"></script>
+<script>
+(function () {
+  const F = window.ForgeSim, t = window.Learning.token;
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function kpi(label, value, meta) { const k = el("div", "ops-kpi"); k.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value), el("div", "ops-meta", meta)); return k; }
+  const MODELS = { n: [3.847, 2.822, 1.775, 1.132, 1.799, 1.935], wh: [2.869, 2.088, 1.691, 1.25, 0.481, 2.804, 837.015, 910.442, 904.266] };
+  const REC = { fixed: [3.4, 3.2, 2.0] }, REC_HOLD = { fixed: [0.6, 0.6, 0.6] };
+  const PRE = { recipe: ["normal", "recipe", "twin", false], recipeHold: ["hold", "recipe", "twin", false], learnN: ["normal", "n", "twin", false],
+    learnWH: ["hold", "wh", "twin", false], nInHold: ["hold", "n", "twin", false], nInHoldMask: ["hold", "n", "twin", true],
+    whPlant: ["hold", "wh", "plant", false], recipePlant: ["normal", "recipe", "plant", false] };
+  const S = { mode: "normal", ctrl: "recipe", phys: "twin", mask: false };
+  const NAMES = { recipe: "fixed recipe", n: "learned normal model", wh: "learned hold model" };
+  function opts() {
+    let ctrl, hold;
+    if (S.ctrl === "recipe") { ctrl = REC; hold = REC_HOLD; }
+    else if (S.ctrl === "n") { ctrl = { params: MODELS.n }; hold = { params: [...MODELS.n, 960, 1040, 1085] }; }
+    else { ctrl = { params: MODELS.wh.slice(0, 6) }; hold = { params: MODELS.wh }; }
+    return { mode: S.mode, ctrl, holdCtrl: hold, physics: S.phys === "plant" ? F.PLANT : F.TWIN, mask: S.mask ? 1090 : undefined };
+  }
+  function draw(r) {
+    const c = document.getElementById("fg-canvas"), dpr = window.devicePixelRatio || 1, w = c.clientWidth;
+    const narrow = w < 520, h = narrow ? 260 : 320;
+    c.width = w * dpr; c.height = h * dpr; c.style.height = h + "px";
+    const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const pad = { l: 46, r: narrow ? 8 : 120, t: 10, b: 34 }, lo = 940, hi = 1150;
+    const x = (i) => pad.l + (i / (F.N - 1)) * (w - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (h - pad.t - pad.b);
+    ctx.font = `400 12px ${t("--font-sans")}`;
+    const band = (a, b, col) => { ctx.fillStyle = col; ctx.fillRect(pad.l, y(b), w - pad.l - pad.r, y(a) - y(b)); };
+    ctx.globalAlpha = 0.14; band(F.REQ[0], F.REQ[1], t("--success")); ctx.globalAlpha = 0.22; band(F.DES[0], F.DES[1], t("--success")); ctx.globalAlpha = 1;
+    ctx.strokeStyle = t("--border"); ctx.fillStyle = t("--text-muted");
+    for (let v = 950; v <= 1150; v += 50) { ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke(); ctx.fillText(String(v), 4, y(v) + 4); }
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = t("--critical"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(pad.l, y(F.TMAX) + 0.5); ctx.lineTo(w - pad.r, y(F.TMAX) + 0.5); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+    if (!narrow) { ctx.fillStyle = t("--critical"); ctx.fillText("1100 °C limit", w - pad.r + 6, y(F.TMAX) + 4);
+      ctx.fillStyle = t("--success"); ctx.fillText("desired", w - pad.r + 6, y(1070) + 4); ctx.fillText("required", w - pad.r + 6, y(1030) + 4); }
+    // peak inside furnace
+    ctx.fillStyle = t("--critical");
+    r.seg.forEach((s, i) => { if (s.peak > F.TMAX) { ctx.beginPath(); ctx.arc(x(i), y(s.peak), 3, 0, 2 * Math.PI); ctx.fill(); } });
+    // range band
+    ctx.globalAlpha = 0.3; ctx.fillStyle = t("--accent-500"); ctx.beginPath();
+    r.seg.forEach((s, i) => (i ? ctx.lineTo(x(i), y(s.max)) : ctx.moveTo(x(i), y(s.max))));
+    for (let i = F.N - 1; i >= 0; i--) ctx.lineTo(x(i), y(r.seg[i].min));
+    ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = t("--accent-500"); ctx.lineWidth = 2; ctx.beginPath();
+    r.seg.forEach((s, i) => (i ? ctx.lineTo(x(i), y(s.med)) : ctx.moveTo(x(i), y(s.med)))); ctx.stroke(); ctx.lineWidth = 1;
+    ctx.fillStyle = t("--text-muted");
+    ctx.fillText("head", pad.l, h - 18); const tl = "tail"; ctx.fillText(tl, w - pad.r - ctx.measureText(tl).width, h - 18);
+    const lab = narrow ? "exit °C per segment · dots: peak above 1100" : "segment exit temperature (band = 40 runs, line = median) · red dots: peak inside furnace above 1100 °C";
+    ctx.fillText(lab, Math.max(pad.l, (w - pad.r + pad.l) / 2 - ctx.measureText(lab).width / 2), h - 4);
+  }
+  function run() {
+    const r = F.evaluate(opts(), 40);
+    draw(r);
+    document.querySelectorAll("[data-fg-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.fgMode === S.mode)));
+    document.querySelectorAll("[data-fg-ctrl]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.fgCtrl === S.ctrl)));
+    document.querySelectorAll("[data-fg-phys]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.fgPhys === S.phys)));
+    document.querySelector("[data-fg-mask]").setAttribute("aria-pressed", String(S.mask));
+    document.getElementById("fg-train").disabled = S.ctrl === "recipe";
+    const lo = Math.min(...r.seg.map((s) => s.min)), hi = Math.max(...r.seg.map((s) => s.max)), pc = (v) => Math.round(v * 100) + "%";
+    let kind, word, text;
+    if (r.hotPieces > 0.005) { kind = "critical"; word = "Overheating"; text = ` ${pc(r.hotPieces)} of segments went above 1100 °C inside the furnace (peak ${r.maxT.toFixed(0)} °C). Those pieces count as scrap even if they leave in band.${S.mode === "hold" && S.ctrl === "n" ? " Try the hard mask, or the hold model." : ""}`; }
+    else if (r.inReq < 0.995) { kind = "critical"; word = "Out of spec"; text = ` Only ${pc(r.inReq)} of segments leave inside 1010–1090 °C; exits span ${lo.toFixed(0)}–${hi.toFixed(0)} °C.`; }
+    else if (r.inDes < 0.9) { kind = "warning"; word = "In spec, off target"; text = ` Everything is within required, but only ${pc(r.inDes)} lands in the desired 1060–1080 °C band (exits ${lo.toFixed(0)}–${hi.toFixed(0)} °C).`; }
+    else { kind = "success"; word = "On target"; text = ` ${pc(r.inDes)} of segments in the desired band, none overheated (peak ${r.maxT.toFixed(0)} °C).`; }
+    text += ` Controller: ${NAMES[S.ctrl]}, ${S.mode === "hold" ? "540 s stop" : "normal run"}, ${S.phys === "plant" ? "plant physics" : "twin physics"}${S.mask ? ", mask on" : ""}.`;
+    document.getElementById("fg-readout").replaceChildren(tag(kind, word), el("span", "", text));
+    document.getElementById("fg-kpis").replaceChildren(
+      kpi("Desired 1060–1080 °C", pc(r.inDes), "share of segments, not overheated"),
+      kpi("Required 1010–1090 °C", pc(r.inReq), `exits ${lo.toFixed(0)}–${hi.toFixed(0)} °C`),
+      kpi("Overheated pieces", pc(r.hotPieces), `peak ${r.maxT.toFixed(0)} °C anywhere`),
+      kpi("Mean episode reward", r.reward.toFixed(0), "what the learner maximises"));
+  }
+  const clearPreset = () => document.querySelectorAll("[data-fg-preset]").forEach((c) => c.setAttribute("aria-pressed", "false"));
+  document.querySelectorAll("[data-fg-preset]").forEach((b) => b.addEventListener("click", () => {
+    const p = PRE[b.dataset.fgPreset]; S.mode = p[0]; S.ctrl = p[1]; S.phys = p[2]; S.mask = p[3];
+    document.querySelectorAll("[data-fg-preset]").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); run();
+  }));
+  document.querySelectorAll("[data-fg-mode]").forEach((b) => b.addEventListener("click", () => { S.mode = b.dataset.fgMode; clearPreset(); run(); }));
+  document.querySelectorAll("[data-fg-ctrl]").forEach((b) => b.addEventListener("click", () => { S.ctrl = b.dataset.fgCtrl; clearPreset(); run(); }));
+  document.querySelectorAll("[data-fg-phys]").forEach((b) => b.addEventListener("click", () => { S.phys = b.dataset.fgPhys; clearPreset(); run(); }));
+  document.querySelector("[data-fg-mask]").addEventListener("click", () => { S.mask = !S.mask; clearPreset(); run(); });
+  document.getElementById("fg-train").addEventListener("click", () => {
+    const btn = document.getElementById("fg-train"), out = document.getElementById("fg-train-out"), which = S.ctrl;
+    if (which === "recipe") return;
+    btn.disabled = true; out.textContent = "Training in the twin…";
+    setTimeout(() => {
+      const t0 = performance.now(), res = F.train({ mode: which === "wh" ? "hold" : "normal" });
+      MODELS[which] = res.params.map((v) => Math.round(v * 1000) / 1000);
+      out.textContent = `Retrained the ${NAMES[which]} in ${((performance.now() - t0) / 1000).toFixed(1)} s. Best candidate's reward by round: ${res.history.map((v) => v.toFixed(0)).join(", ")}. Seed 7, so it reproduces the shipped model.`;
+      btn.disabled = false; run();
+    }, 30);
+  });
+  let pending = false;
+  window.addEventListener("resize", () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; run(); }); } });
+  document.fonts.ready.then(run);
+  document.querySelector('[data-fg-preset="recipe"]').click();
+})();
+</script>
+
+</body>
+</html>

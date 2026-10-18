@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Soft sensors: estimating the temperature you can't measure · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/soft-sensors-hidden-temperature">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Soft sensors for hidden temperatures</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Soft sensors: estimating the temperature you can't measure</h1>
+        <div class="ops-meta">How to know when the middle of a coil, a billet or a basket is really at temperature, using only the thermocouples you have, and how to choose between heat-transfer physics, machine learning and a hybrid of both · About 30 min · Interactive · Worked examples · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">soft sensors</span>
+          <span class="ops-tag">heat treatment</span>
+          <span class="ops-tag">annealing</span>
+          <span class="ops-tag">hybrid models</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">A soft sensor turns the readings you <strong>can</strong> take (surface and furnace thermocouples) into an estimate of the one you can't (the coldest point inside the load), using heat-transfer physics, a model learned from past cycles, or both; it is only as trustworthy as its behaviour on cycles <strong>unlike</strong> the ones it was built on.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Roasting a big turkey. The oven dial says 180°C and the skin is hot and brown, but what decides whether dinner is safe is the thickest part of the thigh, which lags far behind. You can push a meat probe in once, but not into every bird. So cooks use two kinds of knowledge. One is physics in disguise: "20 minutes per pound, plus 20". The other is experience: "this oven, this size of bird, it's done when the juices run clear". A soft sensor is the same thing done carefully: a rule or a learned model that turns what you can see from outside into a number for the inside, checked now and then with the probe.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">The worked case is the one in the paper that started this lesson: steel coils annealed in a bell furnace. The same steps apply to a forging billet in a reheat furnace or a basket of gears in a hardening furnace.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>The number that matters is hidden.</strong> Cold-rolled steel is annealed to make it soft and formable again: it must get hot enough, for long enough, that new strain-free grains form. That is <span class="term" data-def="Heating a deformed metal until new, strain-free grains form, which restores ductility. For low-carbon steel it begins somewhere around 550°C.">recrystallisation</span>. What decides it is the temperature history of the <span class="term" data-def="The point inside a load that heats most slowly, so it reaches temperature last. The recipe has to be written for this point, not for the surface.">cold spot</span>, the last point in the load to warm up. You can't put a thermocouple there in every production coil.</li>
+            <li><span class="ops-label">Step 2</span><strong>The inside always lags.</strong> Heat has to soak in from the surfaces. How fast is set by the <span class="term" data-def="Thermal conductivity divided by (density × specific heat), written α. It says how fast a temperature change spreads through a material, in m²/s.">thermal diffusivity</span>, α. A thickness <em>L</em> takes roughly L²/α to respond: double the thickness, four times the wait. While the surface ramps up, the middle trails by a fairly steady gap; when the surface stops at the hold temperature, the middle keeps creeping up for hours.</li>
+            <li><span class="ops-label">Step 3</span><strong>Route one: physics.</strong> Write down the heat equation for the load's shape, feed it the measured surface temperatures as its boundary, and solve it step by step on a grid. That's a <span class="term" data-def="A way of solving a differential equation on a computer by replacing smooth derivatives with differences between neighbouring grid points, then stepping forward in time.">finite difference</span> model. It needs material properties and geometry, but no training data.</li>
+            <li><span class="ops-label">Step 4</span><strong>Route two: learn it from data.</strong> On a few instrumented cycles, record both the surface and a thermocouple pushed into the load. Train a regression model that maps one to the other. This is a <span class="term" data-def="An estimator that computes a hard-to-measure variable from easy-to-measure ones with a model, in software. Also called a virtual sensor or inferential sensor.">soft sensor</span> in the narrow, data-driven sense. It needs no physics, but it only knows the cycles it saw.</li>
+            <li><span class="ops-label">Step 5</span><strong>A snapshot isn't enough; history is.</strong> During the hold, the surface reads 690°C for hours while the inside climbs from 540 to 690. One surface reading can't tell those moments apart. A good estimator needs memory: the physics model carries it in its grid, and a data model needs <span class="term" data-def="Inputs built from the recent past, for example the surface temperature 2 h and 5 h ago, so a static regression can see how the signal has been moving.">lagged features</span> such as the surface 2 h and 5 h ago.</li>
+            <li><span class="ops-label">Step 6</span><strong>Judge it on whole new cycles.</strong> Neighbouring samples from one cycle are nearly copies of each other. Score the model by holding out entire cycles (<span class="term" data-def="Train on all cycles but one, test on the one left out, repeat for each. It shows how the model does on a cycle it has never seen, which is how it will be used.">leave-one-cycle-out</span>), and especially on cycles that differ: a faster ramp, a hotter hold, a heavier coil. That's where data models and physics models part ways.</li>
+            <li><span class="ops-label">Step 7</span><strong>Combine them, and keep checking.</strong> A <span class="term" data-def="A model that keeps a physics core and uses data to correct it: by fitting its parameters, by learning its leftover error, or both.">hybrid</span> keeps the physics as the spine and lets data fix what the physics gets wrong. Then you check it: an occasional reference thermocouple run, the error watched over time, and the estimate only allowed to drive a decision (such as starting the soak clock) while those checks pass.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">The soft-sensor loop</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    A["Surface TCs"] --> B["Soft sensor"]
+    P["Coil size, recipe"] --> B
+    B --> C["Cold-spot estimate"]
+    C --> D{"In soak band?"}
+    D -->|"yes"| E["Start soak clock"]
+    D -->|"no"| W["Keep heating"]
+    R["Reference TC run"] -.->|"check, recalibrate"| B
+    class B accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The soft sensor is the highlighted box. It never sees the cold spot directly; it sees surface thermocouples (TCs) and what it knows about the coil. Its output matters because of the decision it drives: when the soak clock starts. The dotted line is the part teams forget: a periodic run with a thermocouple buried in a real coil, to check the estimate and recalibrate it.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The physical picture</span><h2 class="ops-title">Why the middle of a coil is late</h2></div>
+          </div>
+          <p>A bell furnace anneals a stack of coils on a base. A protective gas (a nitrogen-hydrogen mix called <span class="term" data-def="A protective atmosphere of mostly nitrogen with a few per cent hydrogen, used to stop the steel oxidising during annealing.">HNX</span>, or pure hydrogen) is circulated by a fan; an inner cover keeps it in, and a heating hood goes over the top. Plates between coils let gas flow across their ends. One coil is 10 to 20 tonnes of steel strip, 0.4 to 3 mm thick, wound into a hollow cylinder roughly a metre high and wide.</p>
+          <figure class="lesson-diagram">
+            <svg viewBox="0 0 520 250" role="img" aria-labelledby="coil-svg-title" style="max-width: 520px">
+              <title id="coil-svg-title">Cross-section through one wall of a wound coil, showing heat entering from the bore, the outer surface and the end plates, and the cold spot in the middle</title>
+              <rect x="150" y="40" width="220" height="170" style="fill: var(--surface-subtle); stroke: var(--border-strong)" stroke-width="1"/>
+              <g style="stroke: var(--border-strong)" stroke-width="1">
+                <line x1="168" y1="40" x2="168" y2="210"/><line x1="186" y1="40" x2="186" y2="210"/><line x1="204" y1="40" x2="204" y2="210"/>
+                <line x1="222" y1="40" x2="222" y2="210"/><line x1="240" y1="40" x2="240" y2="210"/><line x1="258" y1="40" x2="258" y2="210"/>
+                <line x1="276" y1="40" x2="276" y2="210"/><line x1="294" y1="40" x2="294" y2="210"/><line x1="312" y1="40" x2="312" y2="210"/>
+                <line x1="330" y1="40" x2="330" y2="210"/><line x1="348" y1="40" x2="348" y2="210"/>
+              </g>
+              <rect x="130" y="26" width="260" height="10" rx="2" style="fill: var(--chart-muted)"/>
+              <rect x="130" y="214" width="260" height="10" rx="2" style="fill: var(--chart-muted)"/>
+              <g style="stroke: var(--cat-2); fill: var(--cat-2)" stroke-width="2">
+                <line x1="104" y1="125" x2="140" y2="125"/><path d="M140 120 L148 125 L140 130 Z" stroke="none"/>
+                <line x1="416" y1="125" x2="380" y2="125"/><path d="M380 120 L372 125 L380 130 Z" stroke="none"/>
+                <line x1="260" y1="4" x2="260" y2="18"/><path d="M255 18 L260 24 L265 18 Z" stroke="none"/>
+                <line x1="260" y1="246" x2="260" y2="232"/><path d="M255 232 L260 226 L265 232 Z" stroke="none"/>
+              </g>
+              <circle cx="266" cy="128" r="7" style="fill: var(--accent-500)"/>
+              <g style="fill: var(--text-secondary)" font-size="12" font-family="var(--font-sans)">
+                <text x="20" y="112">bore gas</text>
+                <text x="426" y="112">outer gas</text>
+                <text x="400" y="35">end plate</text>
+                <text x="400" y="223">end plate</text>
+                <text x="280" y="150">cold spot</text>
+                <text x="154" y="56">each line = one wrap</text>
+              </g>
+            </svg>
+          </figure>
+          <p class="lesson-caption">One wall of a coil, sliced vertically. Heat arriving through the bore or the outer surface (sideways arrows) has to cross every gap between wraps; heat arriving through the end plates (vertical arrows) runs along the strip itself. The middle of the wall, the cold spot, gets warm last.</p>
+          <p><strong>A coil conducts unevenly.</strong> Along the strip, heat moves through solid steel. Across the wraps it must jump hundreds of thin gas gaps. So the coil's <span class="term" data-def="The conductivity a layered or porous material behaves as if it had, averaged over its steel and gas layers. For a coil it depends on direction.">effective conductivity</span> across the wraps is lower than along them. A mathematics-in-industry study group working for New Zealand Steel estimated 14 to 25 W/m·K across the wraps against about 30 W/m·K for the steel itself at around 700°C, and found heat travelling along the strip (between the end plates) dominated. Strip thickness, winding tension and the gas in the gaps all change it. Hydrogen conducts heat several times better than nitrogen, which is a big part of why 100% hydrogen bell furnaces cycle faster than HNX ones.</p>
+          <p><strong>How long the wait is.</strong> The same study used the time scale <em>t</em> ≈ ℓ²ρc<sub>p</sub>/k and got 10 to 50 hours for heat to reach the middle of real coils. A 2025 study in <em>Scientific Reports</em> buried thermocouples in production coils and measured the cold spot's peak, 667.2°C, at 18.5 hours into the cycle; their heat-transfer model predicted 666.8°C at 18.3 hours.</p>
+          <p><strong>Why it matters.</strong> If the cold spot never gets hot enough for long enough, that part of the coil isn't fully recrystallised and forms badly downstream. If you play safe and soak much longer than needed, you burn gas and furnace hours. Plants have handled this with rules of thumb. The New Zealand Steel group was asked to check exactly such rules: the plant's formulas for heating time had been fitted during commissioning, modified over the years, and the original data and formulas were lost. Heat treaters know the same story as "one hour per inch of section".</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Made-up coil data</span><h2 class="ops-title" id="sim-title">Try it: estimate a coil's cold spot</h2></div>
+          </div>
+          <p class="lesson-lead">The coil wall below is heated from both faces. Its "true" cold spot comes from a heat-conduction model whose conductivity rises with temperature (as radiation across the gaps between wraps does in a real coil). Every estimator sees only a noisy surface thermocouple. The data models were trained on three cycles: ramps of 45, 60 and 75°C/h to holds of 670, 690 and 710°C. The soak clock starts when the estimate enters the soak band, 20°C below the hold. Try the presets in order.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-ss-preset="surface">1 · Trust the surface</button>
+            <button type="button" class="ops-chip" data-ss-preset="textbook">2 · Physics, textbook k</button>
+            <button type="button" class="ops-chip" data-ss-preset="calibrated">3 · Physics, calibrated k</button>
+            <button type="button" class="ops-chip" data-ss-preset="now">4 · Data model, surface now</button>
+            <button type="button" class="ops-chip" data-ss-preset="history">5 · Data model with history</button>
+            <button type="button" class="ops-chip" data-ss-preset="hot">6 · Hotter hold than training</button>
+            <button type="button" class="ops-chip" data-ss-preset="heavy">7 · Heavier coil</button>
+            <button type="button" class="ops-chip" data-ss-preset="hybrid">8 · Hybrid on the hardest cycle</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Estimator</div>
+            <div class="ops-actions" role="group" aria-label="Estimator">
+              <button type="button" class="ops-chip" data-model="surface">Surface reading</button>
+              <button type="button" class="ops-chip" data-model="physics">Physics (FDM)</button>
+              <button type="button" class="ops-chip" data-model="knn">k-NN, now</button>
+              <button type="button" class="ops-chip" data-model="knnHist">k-NN, history</button>
+              <button type="button" class="ops-chip" data-model="hybrid">Hybrid</button>
+            </div>
+            <div class="ops-label">Test cycle</div>
+            <div class="ops-actions" role="group" aria-label="Test cycle">
+              <button type="button" class="ops-chip" data-cycle="familiar">Familiar</button>
+              <button type="button" class="ops-chip" data-cycle="fast">Faster ramp</button>
+              <button type="button" class="ops-chip" data-cycle="hot">Hotter hold</button>
+              <button type="button" class="ops-chip" data-cycle="heavy">Heavier coil</button>
+              <button type="button" class="ops-chip" data-cycle="all">All three</button>
+            </div>
+          </div>
+          <canvas class="lesson-chart" id="ss-canvas" role="img" aria-label="Temperature against time for one annealing cycle: the measured surface, the hidden true cold spot, the selected estimator's estimate, the soak band and when each says the soak clock starts"></canvas>
+          <p class="ops-meta" id="ss-legend" style="display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-2)">
+            <span><span class="ops-dot" style="background: var(--chart-muted)"></span> Surface thermocouple</span>
+            <span><span class="ops-dot" style="background: var(--cat-2)"></span> True cold spot (hidden)</span>
+            <span><span class="ops-dot" style="background: var(--accent-500)"></span> <span id="ss-legend-est">Estimate</span></span>
+            <span><span class="ops-dot" style="background: var(--warning)"></span> Soak band</span>
+          </p>
+          <div class="lesson-readout" id="ss-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="ss-kpis"></div>
+          <div class="lesson-slider">
+            <label for="ss-ramp">Ramp (°C/h)</label>
+            <input id="ss-ramp" type="range" min="30" max="120" step="5" value="60">
+            <output for="ss-ramp" id="ss-ramp-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="ss-hold">Hold (°C)</label>
+            <input id="ss-hold" type="range" min="640" max="780" step="10" value="690">
+            <output for="ss-hold" id="ss-hold-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="ss-thick">Coil wall × </label>
+            <input id="ss-thick" type="range" min="0.8" max="1.5" step="0.05" value="1">
+            <output for="ss-thick" id="ss-thick-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="ss-k">Physics k (W/m·K)</label>
+            <input id="ss-k" type="range" min="5" max="60" step="0.1" value="45">
+            <output for="ss-k" id="ss-k-out"></output>
+          </div>
+          <div class="lesson-table-wrap" style="margin-top: var(--space-4)">
+            <table class="ops-table" id="ss-board">
+              <thead><tr><th scope="col">Every estimator on this cycle</th><th scope="col" class="num">RMSE °C</th><th scope="col" class="num">Max error °C</th><th scope="col" class="num">r</th><th scope="col">Soak clock</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Trust the surface:</strong> at the end of the ramp the surface says 690°C while the cold spot is near 545°C. Treat the surface as the cold spot and the soak clock starts 3.75 h early, so the middle of the coil gets almost four hours less soak than the recipe asks. The correlation is still 0.90.</li>
+              <li><strong>Physics, textbook k:</strong> the right equation with the conductivity of solid steel (45 W/m·K). It thinks heat gets in about twice as fast as it does, and starts the clock 2.0 h early. RMSE 49.6°C, yet r = 0.98.</li>
+              <li><strong>Physics, calibrated k:</strong> the same model with one number, k, fitted to the three training cycles (23.1 W/m·K). RMSE drops to 12.0°C and the clock starts 0.75 h late: safe, slightly wasteful. One fitted constant can't follow a conductivity that changes with temperature, which is the leftover error.</li>
+              <li><strong>Data model, surface now:</strong> k-nearest neighbours fed only the current surface reading. RMSE 94.2°C, no better than trusting the surface: during the hold, one reading of 690°C belongs to every moment of the hold, from a cold spot of 540°C to one of 690°C.</li>
+              <li><strong>Data model with history:</strong> add the surface reading 2 h and 5 h ago and the same algorithm gets RMSE 1.9°C, the best number on this page, and starts the clock on time. This test cycle runs the same programme as training cycle 2, only with fresh noise. On familiar cycles, data wins.</li>
+              <li><strong>Hotter hold:</strong> hold at 760°C. The data model has never seen a cold spot above 710°C, and k-NN can only average temperatures it has seen, so its estimate flattens at about 710°C and never enters the soak band. The physics model has no such ceiling.</li>
+              <li><strong>Heavier coil:</strong> a wall 30% thicker. The data model sees ordinary-looking surface readings, has no idea the coil is heavier, and starts the clock 4.0 h early: the dangerous direction. Physics takes the thickness as an input and is 1.25 h late.</li>
+              <li><strong>Hybrid on the hardest cycle:</strong> faster ramp, hotter hold and heavier coil together. Calibrated physics plus a four-number correction learned from the training cycles: RMSE 13.0°C, clock 1.0 h late. The history data model never starts the clock at all. Now drag the <em>Physics k</em> slider away from 23.1: the correction can rescue a slightly wrong k, but the further the physics is off, the worse the hybrid gets.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The map</span><h2 class="ops-title">Four families of estimator</h2></div>
+          </div>
+          <p class="lesson-lead">Every hidden-temperature estimator in the literature sits somewhere on a line from "all physics" to "all data". The paper's own review table sorts them roughly like this.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Family</th><th scope="col">What it is</th><th scope="col">Needs</th><th scope="col">Good at</th><th scope="col">Breaks when</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Spatial physics (FDM, FEM)</strong></td><td>The heat equation solved on a grid over the load's real shape</td><td>Geometry, material properties, boundary temperatures</td><td>New recipes, new sizes, explaining why</td><td>Properties or boundaries are wrong (coil gaps, gas flow); slow on fine 3-D grids</td></tr>
+                <tr><td><strong>Lumped models</strong></td><td>The load as one or a few well-mixed lumps of heat</td><td>A heat-transfer coefficient and a mass</td><td>Fast, real-time, simple to explain</td><td>The inside lags the surface a lot, which is exactly the coil case</td></tr>
+                <tr><td><strong>Data-driven (k-NN, RF, MARS, SVR, NN)</strong></td><td>A regression from measured inputs to the hidden temperature, fitted on instrumented cycles</td><td>Many cycles with a reference thermocouple inside</td><td>Matching familiar cycles very closely, capturing quirks physics misses</td><td>Anything outside the training cycles: new hold, new size, new gas</td></tr>
+                <tr><td><strong>Hybrid</strong></td><td>Physics as the spine, data correcting it</td><td>A working physics model plus some instrumented cycles</td><td>Accuracy of data with the reach of physics</td><td>The physics core is badly wrong, or the correction is allowed to grow unchecked</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>A <span class="term" data-def="A model that treats an object as having one uniform temperature, so only one equation in time is needed. Valid when the Biot number is small.">lumped model</span> is fine when the inside keeps up with the surface. The test is the <span class="term" data-def="Bi = hL/k: how hard it is for heat to get in through the surface (h) compared with how easily it spreads inside (k/L). Below about 0.1 the inside keeps up and a lumped model is fine.">Biot number</span>, Bi = hL/k. Below about 0.1, conduction inside is so easy compared with heat arriving at the surface that the load is nearly uniform. A thin strip on a continuous line can be close to that. A 17-tonne coil whose cross-wrap conductivity is a fraction of steel's is far from it, which is why coil models need a grid.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Inside the data models</span><h2 class="ops-title">Five learners, five ways to extrapolate</h2></div>
+          </div>
+          <p class="lesson-lead">The paper compared five classic learners. What matters for a soft sensor is less how well each fits than what each does when a new cycle goes past the edge of its training data.</p>
+          <ul>
+            <li><strong><span class="term" data-def="k-nearest neighbours: predict by finding the k most similar training rows and averaging their answers, often weighting closer ones more.">k-NN</span></strong> stores every training row. To predict, it finds the <em>k</em> rows whose inputs are closest (the paper used <em>k</em> = 5, closer rows weighted more) and averages their temperatures. <em>Beyond the data:</em> it can only return an average of temperatures it has seen, so it flattens at the training maximum. That's preset 6.</li>
+            <li><strong><span class="term" data-def="An average of many decision trees, each grown on a bootstrap resample of the data and random subsets of inputs (Breiman 2001).">Random forest</span></strong> grows many decision trees, each on a random resample of the data, and averages them (the paper used 5,000). Each tree's leaves hold averages of training targets. <em>Beyond the data:</em> flat, like k-NN.</li>
+            <li><strong><span class="term" data-def="Multivariate adaptive regression splines (Friedman 1991): a sum of hinge functions max(0, x − t) and their products, with knots t chosen from the data, then pruned.">MARS</span></strong> builds the answer from hinge functions, max(0, x − t), which are zero on one side of a knot <em>t</em> and a straight line on the other. It adds hinges greedily, then prunes them by <span class="term" data-def="Generalised cross-validation: a shortcut estimate of out-of-sample error that penalises the number of terms, used to decide how far to prune.">generalised cross-validation</span>. The result is a short formula you can paste into a PLC (the paper prints them). <em>Beyond the data:</em> it continues the last straight line, which may or may not be right.</li>
+            <li><strong><span class="term" data-def="Support vector regression: fits a function that stays within ±ε of the training targets where possible while staying as flat as possible; kernels let it fit curves.">SVR</span></strong> fits a function that keeps training errors inside a ±ε tube while staying as flat as possible, with a <span class="term" data-def="A function that measures similarity between two inputs and lets a linear method fit a curved relationship. Common choices: linear, Gaussian (RBF), polynomial.">kernel</span> to bend it. <em>Beyond the data:</em> a Gaussian kernel decays back to a constant far from the data; a polynomial kernel can shoot off. In the paper's first industrial test the polynomial SVR's worst error was over 45,000°C, which is not a temperature, it's a warning.</li>
+            <li><strong>A feed-forward <span class="term" data-def="Layers of weighted sums passed through non-linear functions, fitted by gradient descent to minimise the training error.">neural network</span></strong> stacks weighted sums and squashing functions. The paper's were small (for the plant data, 5 inputs and a first hidden layer of 11 neurons) and trained by plain gradient descent. <em>Beyond the data:</em> unpredictable; one of the paper's networks scored r = 0.69 on one plant thermocouple, with a worst error of 386°C.</li>
+          </ul>
+          <p>None of these knows anything about time unless you give it lagged inputs, and none knows the coil got heavier unless coil size is an input it saw vary during training. Those two facts decide more than the choice of algorithm.</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart TD
+    A{"Physics you trust?"} -->|"no"| B["Data model + guardrails"]
+    A -->|"yes"| C{"Instrumented cycles?"}
+    C -->|"a few"| D["Calibrated physics"]
+    C -->|"many"| E["Hybrid: physics + residual"]
+    B --> F["Watch the envelope"]
+    class E accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">A rough way to choose. For heat in steel, the physics is well known, so the real question is how many cycles you have with a thermocouple inside the load. "Watch the envelope" means refusing to trust a data-only model on cycles outside the range it was trained on.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The starting paper</span><h2 class="ops-title">What Kačur et al. (2025) did and found</h2></div>
+          </div>
+          <p><strong>The set-up.</strong> Ján Kačur and colleagues at the Technical University of Košice compared physics and machine learning for estimating inner coil temperatures from surface ones (<em>Metals</em> 15(9), 932, 2025). Two data sources. First, a small electric laboratory bell furnace (0.25 m high, 0.16 m across) holding a model coil with K-type thermocouples on the surface and between the windings: four annealing cycles logged every second, 15 surface temperatures as inputs. Second, two experiments in an industrial bell-annealing plant under HNX: stacks of 17 to 18 t coils, 1.6 to 1.8 m across, with thermocouples placed by hand before the cycle and logged every minute; 4 or 5 surface inputs. In every case they trained on three cycles and tested on one they had held back.</p>
+          <p><strong>The models.</strong> A 2-D finite-difference model of the coil's cross-section (radius and height), driven by the measured surface temperatures, with constant properties calibrated against measurements: k = 31.3 W/m·K, ρ = 7,800 kg/m³, c<sub>p</sub> = 502.4 J/kg·K. Against it, SVR (linear, Gaussian and polynomial kernels), a small neural network, MARS (piecewise linear and cubic), k-NN and random forest. Their headline score is a <span class="term" data-def="The paper's composite score: PI = RRMSE / (1 + r), with RRMSE the RMSE as a percentage of the mean measured temperature and r the correlation. Lower is better.">performance index</span>, PI = RRMSE / (1 + r).</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Held-out cycle (thermocouple)</th><th scope="col" class="num">FDM</th><th scope="col" class="num">SVR poly</th><th scope="col" class="num">NN</th><th scope="col" class="num">MARS cubic</th><th scope="col" class="num">k-NN</th><th scope="col" class="num">RF</th></tr></thead>
+              <tbody>
+                <tr><td>Lab #2 (T2)</td><td class="num">2.35</td><td class="num">4.37</td><td class="num">1.03</td><td class="num">0.83</td><td class="num">1.06</td><td class="num">0.62</td></tr>
+                <tr><td>Lab #2 (T3)</td><td class="num">1.33</td><td class="num">6.12</td><td class="num">0.77</td><td class="num">0.46</td><td class="num">0.25</td><td class="num">0.37</td></tr>
+                <tr><td>Lab #2 (T4)</td><td class="num">0.78</td><td class="num">10.46</td><td class="num">0.81</td><td class="num">0.33</td><td class="num">0.41</td><td class="num">0.24</td></tr>
+                <tr><td>Lab #4 (T2)</td><td class="num">1.91</td><td class="num">19.35</td><td class="num">4.36</td><td class="num">1.20</td><td class="num">2.24</td><td class="num">3.98</td></tr>
+                <tr><td>Lab #4 (T3)</td><td class="num">3.01</td><td class="num">39.87</td><td class="num">2.99</td><td class="num">1.62</td><td class="num">3.03</td><td class="num">3.84</td></tr>
+                <tr><td>Lab #4 (T4)</td><td class="num">1.95</td><td class="num">26.50</td><td class="num">7.92</td><td class="num">1.25</td><td class="num">2.85</td><td class="num">3.90</td></tr>
+                <tr><td>Plant #1 (T11)</td><td class="num">2.32</td><td class="num">1572.75</td><td class="num">5.68</td><td class="num">0.95</td><td class="num">1.30</td><td class="num">1.09</td></tr>
+                <tr><td>Plant #2 (T2)</td><td class="num">2.28</td><td class="num">21.35</td><td class="num">5.18</td><td class="num">1.57</td><td class="num">0.98</td><td class="num">0.90</td></tr>
+                <tr><td>Plant #2 (T8)</td><td class="num">1.03</td><td class="num">7.53</td><td class="num">22.00</td><td class="num">1.72</td><td class="num">0.93</td><td class="num">0.91</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="ops-meta">Performance index on held-out cycles, lower is better, copied from the paper's Table 6 (selected columns, rounded to 2 decimals).</p>
+          <p><strong>What they concluded.</strong> MARS, k-NN and random forest generalised best; polynomial SVR and the neural network overfitted; the physics model was competitive everywhere without any training; and the future is hybrid models that combine the two. The comparison across both lab and plant data, with held-out whole cycles, is the paper's real contribution, and the printed MARS formulas are a practical bonus.</p>
+          <p><strong>How to read it critically.</strong> Five things are worth knowing before you quote it:</p>
+          <ul>
+            <li><strong>Look at the lab #4 rows.</strong> When the held-out cycle differed more from the training cycles, random forest (3.8 to 4.0) and k-NN (2.2 to 3.0) fell behind the physics model (1.9 to 3.0), and only MARS stayed ahead. The text says MARS and RF kept PI "below two" there; the table says otherwise for RF. The conclusion's "PI &lt; 1.0 on unseen data" holds for some rows, not all.</li>
+            <li><strong>r ≈ 0.99 tells you very little.</strong> Every slow heat-up-hold-cool curve correlates strongly with any other. In the paper, the physics model scores r = 0.997 on the first plant cycle with a worst error of 46°C. The simulator above shows r = 0.98 for an estimator that is 50°C off. Report errors in °C and errors in the decision.</li>
+            <li><strong>Worst-case errors are large.</strong> On the plant cycles, even the best models' maximum errors are 44 to 98°C, against a soak band of a few tens of degrees. The paper doesn't say when in the cycle those happen (probably the fast heating and cooling transients, judging by its plots).</li>
+            <li><strong>Very few cycles.</strong> Four lab cycles and a handful of plant cycles, all from one furnace. "Generalises" here means "to the fourth cycle of a similar kind".</li>
+            <li><strong>Some numbers don't reconcile.</strong> The summary table comparing with other studies gives test RMSEs of 5.8°C (FDM), 4.7°C (MARS) and 5.1°C (RF), which I couldn't match to any row of the paper's own test tables (FDM's test RMSE there ranges from 7.6 to 27.6°C). Two lab rows for MARS are identical to four decimals, which looks like a copy slip. And the adopted k = 31.3 W/m·K sits outside the 50 to 80 W/m·K range quoted in its own property table, which is physically reasonable for a wound coil (the gaps lower it) but isn't explained.</li>
+          </ul>
+          <p>None of this makes the paper useless. It makes it a fair snapshot: data models can match or beat physics on cycles like their training data, and the physics model is the one that doesn't fall apart.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Combining them</span><h2 class="ops-title">Five ways to build a hybrid</h2></div>
+          </div>
+          <p class="lesson-lead">A 2022 survey of physics-guided machine learning (Willard et al.) sorts the options. For a furnace soft sensor, five matter, roughly in order of effort.</p>
+          <ol>
+            <li><strong>Calibrate the physics.</strong> Keep the equation, fit its uncertain numbers (here k, or a surface heat-transfer coefficient) to instrumented cycles by minimising the error. The paper does this for its FDM model. Cheap, explainable, and often most of the gain: preset 3.</li>
+            <li><strong>Learn the residual.</strong> Fit a small model to what the physics gets wrong, and add it on. This is the oldest hybrid in process engineering (Thompson and Kramer, 1994). The simulator's hybrid learns four numbers from the physics estimate and how far the surface is ahead of it. Because the correction is small, its failures are small too.</li>
+            <li><strong>Feed the physics output to the learner.</strong> Give a data model the physics estimate as one more input, alongside the raw measurements. The learner starts from a good guess instead of from nothing.</li>
+            <li><strong>Make the learner obey the equation.</strong> A <span class="term" data-def="Physics-informed neural network (Raissi et al. 2019): a network whose training loss includes how badly its output breaks the governing differential equation, as well as how badly it misses the data.">physics-informed neural network</span> is penalised during training for breaking the heat equation as well as for missing the data. Powerful when the physics is partly unknown, but harder to train and check than options 1 to 3.</li>
+            <li><strong>Correct the state with the occasional measurement.</strong> When a real measurement of the inside does arrive (a trailing thermocouple, a test coil), a <span class="term" data-def="An estimator that runs a model forward and nudges its internal state toward each new measurement, in proportion to how much it trusts the measurement versus the model (Kalman 1960).">Kalman filter</span> or simpler <span class="term" data-def="A model that runs alongside the process and is continually corrected by the difference between what it predicted and what was measured.">observer</span> nudges the model's whole temperature field toward it, weighting model against measurement by how much each is trusted.</li>
+          </ol>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    S["Surface TC"] --> P["Physics model"]
+    S --> R["Residual model"]
+    P --> R
+    P --> Y(("+"))
+    R --> Y
+    Y --> E["Estimate"]
+    class R accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Residual hybrid, the simulator's "Hybrid". The physics model does the heavy lifting; the highlighted residual model only learns the gap between physics and the reference thermocouple on training cycles, and its correction is added on.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Before you trust it</span><h2 class="ops-title">Validation that matches how it will be used</h2></div>
+          </div>
+          <ul>
+            <li><strong>Hold out whole cycles, never random samples.</strong> Samples 15 seconds apart are near-duplicates. Split them randomly and the test set is full of the training set's neighbours. In the practice script, the same k-NN scores 5.1°C on a random split and 10.7°C when each cycle is held out in turn. This is the general rule for grouped and time-ordered data (Roberts et al., 2017).</li>
+            <li><strong>Test on the cycles you're afraid of.</strong> The faster ramp, the hottest recipe, the heaviest coil, the base with a weak fan. A soft sensor's worst cycle matters more than its average one.</li>
+            <li><strong>Score the decision, not only the curve.</strong> RMSE and maximum error in °C, yes, but also "how many hours early or late would the soak clock have started?". Early is a quality risk; late is wasted gas. Weight them differently.</li>
+            <li><strong>Know the envelope.</strong> Keep the range of every input and target seen in training. When a live cycle goes outside it, a data-only model's estimate should be flagged or blocked, not quietly used.</li>
+            <li><strong>Keep checking after go-live.</strong> Coils, gas, fans and burners change. A periodic reference run with a buried thermocouple (as in the 2025 <em>Scientific Reports</em> study) checks the model; an uncertainty band with a coverage check, from the <a href="../ai/conformal-prediction-under-drift.html">conformal prediction lesson</a>, tells you when to stop trusting it.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Do the arithmetic once</h2></div>
+          </div>
+          <p class="lesson-lead">The simulator's numbers, small enough for paper. Each one is a formula you'll meet again in the maths section.</p>
+          <p><strong>1. How late is the middle?</strong> Coil wall half-thickness L = 0.30 m, effective conductivity k = 23.5 W/m·K, steel density 7,850 kg/m³ and specific heat 600 J/kg·K.</p>
+          <ul>
+            <li>Diffusivity α = k / (ρc<sub>p</sub>) = 23.5 / (7,850 × 600) = 23.5 / 4,710,000 = <strong>4.99 × 10⁻⁶ m²/s</strong>.</li>
+            <li>Time scale L²/α = 0.09 / 4.99 × 10⁻⁶ = 18,040 s = <strong>5.0 h</strong>.</li>
+            <li>Ramp the surface at 60°C/h and, once things settle, the middle trails by about ramp × L²/(2α) = 60 × 5.0 / 2 = <strong>150°C</strong>. The simulator's cold spot is 146°C behind at the end of the ramp.</li>
+            <li>With the textbook k = 45, the time scale is 2.6 h and the lag only 78°C. That's why preset 2 starts the clock too early.</li>
+          </ul>
+          <p><strong>2. One finite-difference step.</strong> Split the half-wall into three slices, Δx = 0.1 m: centre, node 1, node 2, surface. Temperatures now: 280, 300, 400, 600°C. Take a time step Δt = 0.25 h = 900 s.</p>
+          <ul>
+            <li>The <span class="term" data-def="Fo = αΔt/Δx²: how far heat diffuses in one time step compared with the grid spacing. The explicit scheme is stable only if Fo ≤ 1/2 in 1-D.">Fourier number</span> Fo = αΔt/Δx² = 4.99 × 10⁻⁶ × 900 / 0.01 = <strong>0.449</strong>, under the 0.5 limit.</li>
+            <li>Each node moves by Fo × (left + right − 2 × itself). Node 2: 400 + 0.449 × (600 + 300 − 800) = <strong>444.9°C</strong>. Node 1: 300 + 0.449 × (400 + 280 − 600) = <strong>335.9°C</strong>.</li>
+            <li>The centre has a mirror image of node 1 on its other side (symmetry), so: 280 + 0.449 × 2 × (300 − 280) = <strong>298.0°C</strong>.</li>
+            <li>Why the 0.5 limit: a node at 400 between two at 300 becomes 400 − 200 × Fo. With Fo = 0.449 that's 310, still above its neighbours. Double the time step (Fo = 0.898) and it's 220, colder than both neighbours: the scheme overshoots, and repeated overshoots grow into nonsense.</li>
+          </ul>
+          <p><strong>3. A k-NN estimate.</strong> The three nearest training rows are at distances 0.2, 0.4 and 0.5 with cold-spot temperatures 610, 590 and 640°C. Weights are 1/distance: 5, 2.5 and 2, total 9.5. Estimate = (5 × 610 + 2.5 × 590 + 2 × 640) / 9.5 = 5,805 / 9.5 = <strong>611.1°C</strong>. Whatever the weights, the answer must lie between 590 and 640: k-NN can never say a temperature hotter than its hottest neighbour.</p>
+          <p><strong>4. A MARS formula from the paper.</strong> The paper's piecewise-linear model for lab thermocouple T2 is 154.91 − 0.28607·BF1 + 0.38562·BF2 + 0.27938·BF3 − 0.37726·BF4 + 1.1239·BF5 − 1.2014·BF6 − 0.14587·BF7 + 0.032673·BF8, with hinges at 363.3 (input x1), 339.42 (x14), 146.1 (x5) and 132.63 (x12). Feed it made-up surface readings x1 = 400, x14 = 380, x5 = 200, x12 = 180. Every input is above its knot, so only the odd hinges are non-zero: BF1 = 36.7, BF3 = 40.58, BF5 = 53.9, BF7 = 47.37. Estimate = 154.91 − 10.50 + 11.34 + 60.58 − 6.91 = <strong>209.4°C</strong>. Four multiplications and a few max() calls: that is why MARS models are easy to put on a PLC.</p>
+          <p><strong>5. The paper's performance index.</strong> MARS (cubic) on the first plant cycle: RRMSE = 1.8965%, r = 0.9990. PI = 1.8965 / 1.9990 = <strong>0.949</strong>, matching the paper. FDM on the same cycle: 4.6286 / 1.9966 = <strong>2.318</strong>. Because r is close to 1 for everything, PI is in practice RRMSE ÷ 2.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Bell annealing.</strong> Furnace makers and steel plants run heat-transfer models of the coil stack to set heating and soak times per stack: coil weight, width, strip thickness and gas all go in. Instrumented test coils with buried thermocouples are how those models get checked. Where the model is missing, the plant is left with commissioning-era formulas nobody can trace, as at New Zealand Steel.</p>
+          <p><strong>Heat treatment of parts.</strong> A load thermocouple in a dummy part, or in a test block of the same section, is the shop-floor soft sensor's reference. The "one hour per inch" rule is the oldest soft sensor of all. A 2026 <em>Thermal Processing</em> article modelled convection heating of cylinders and found about 0.6 h per inch for straight heating and 0.8 h per inch with a preheat step: the rule is safe, and often costs furnace time.</p>
+          <p><strong>Forging and reheating.</strong> A billet's core temperature before it goes under the press is the same problem with a different shape, and the same choice of physics, data or hybrid applies.</p>
+          <p><strong>For a plant-AI product like Stamped.</strong> The useful output is a decision card such as "cold spot estimated in the soak band since 14:20; soak complete at 20:20", carrying its uncertainty and its evidence: which model, its error on the last reference run, and whether today's cycle is inside the envelope it was checked on. Physics first, because a new customer has few instrumented cycles. Data corrections once reference runs pile up. Advice is blocked when the cycle is out of envelope or the coverage check fails. The soft sensor's estimate can also feed the temperature loop itself, as in the paper's lab furnace, where the controller could run on the estimated inner temperature (see the <a href="../electrical/pid-controller.html">PID lesson</a>). And its error against reference runs is a number to chart with <a href="statistical-process-control.html">SPC</a>. The shorter <a href="physics-plus-data-models.html">physics-plus-data note</a> is the one-page version of this idea.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the turkey picture breaks
+          </div>
+          <ul class="lesson-breaks">
+            <li><strong>A coil is not a solid lump.</strong> A turkey conducts about the same in every direction; a coil conducts much worse across its wraps than along them, and how much worse changes with tension, strip thickness, gas and temperature. The cold spot isn't simply "the middle".</li>
+            <li><strong>Temperature isn't the whole recipe.</strong> Recrystallisation depends on time at temperature and on the steel (its composition and how hard it was rolled). A perfect temperature estimate still needs a metallurgical model or lab test to say the steel is done.</li>
+            <li><strong>The simulator's truth is itself a model.</strong> Its 1-D wall, made-up conductivity and perfect surface thermocouple are a teaching device. Real reference thermocouples drift, move during loading, and sit near, not at, the true cold spot.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A vendor shows a random forest soft sensor with r = 0.998 and RMSE 3°C on "a 25% test split" of six months of data. What do you ask first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Slow heat-up-hold-cool curves correlate almost perfectly with each other, so r near 1 is expected from bad and good models alike. It says nothing about the soak decision.">Nothing, r = 0.998 is excellent</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="A random 25% of samples puts each test sample next to training samples from the same cycle, so it measures memory, not generalisation (5.1 vs 10.7°C in the practice script). Ask for whole held-out cycles, the worst cycle, maximum error, and how the test cycles' recipes and coil sizes compare with training.">Was the split by whole cycles, and how does it do on the hottest and heaviest ones?</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="More trees reduce variance a little but can't fix leakage between train and test or a forest's flat line beyond its training range.">Whether more trees would make it better</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">The plant wants to run a new grade at a 40°C hotter hold. The current soft sensor is k-NN trained on two years of the old recipes. What happens to the soak clock?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="k-NN can only average temperatures it has seen. Its estimate tops out near the old hold temperature, so it may never enter the new soak band.">Works fine; two years is a lot of data</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="That's preset 6. The estimate flattens at the training maximum and never reaches the new band, so the clock never starts (or someone overrides it by hand). Use physics or a hybrid for the new recipe and instrument a few of its cycles.">It may never start: the estimate can't go above temperatures it trained on</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Early starts are the danger with a heavier coil or a faster ramp, where the surface looks normal but the inside is further behind. A hotter hold hits k-NN's ceiling instead.">It will start the clock early</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your physics model is consistently 1 h late starting the soak. Someone suggests using solid-steel conductivity "because it's the real material". Good fix?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A wound coil conducts worse across its wraps than solid steel, so this makes the model think heat gets in faster than it does: the clock starts early, which is the unsafe direction (preset 2).">Yes, use the real steel value</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Late by a consistent hour suggests a parameter error. Fit the effective conductivity (and maybe a temperature dependence) to reference-thermocouple cycles, or add a residual correction, then check on held-out cycles that it isn't early anywhere.">No: calibrate the effective conductivity on reference runs, or add a residual</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Throwing away the physics loses its reach to new recipes and sizes, and a data model trained on few instrumented cycles will be worse where it matters most.">Replace it with a neural network</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Which mistake is worse for a soak-clock soft sensor: starting the clock an hour early or an hour late?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Early means part of the coil gets less soak than the recipe asks, a quality escape that may only show up as a forming failure at the customer. Late costs gas and furnace hours. So tune and validate the estimator to keep early errors rare, accept some lateness, and track both.">Early: it's a quality risk; late only costs time and gas</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Late costs money every cycle, which matters, but early can ship steel that hasn't fully recrystallised. The two errors have very different prices.">Late: wasted energy adds up</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Symmetric scores like RMSE treat them the same, which is exactly why you also need a decision-level score that doesn't.">Equally bad, an hour is an hour</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Build the soft sensors yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code>. It simulates the coil, calibrates the physics, trains k-NN with and without history, builds the hybrid, tests all of them on unfamiliar cycles, and compares a random split with leave-one-cycle-out. It uses the same random numbers as the simulator, so the numbers match.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/coil-softsensor-exercise.py" download="coil-softsensor-exercise.py">Download coil-softsensor-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 coil-softsensor-exercise.py</code> · a few seconds</span>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Predict, then run</span><strong>Before running Part 1, guess the cold-spot temperature when the surface first reaches 690°C on a 60°C/h ramp.</strong>
+              <details><summary>What it printed</summary><p>End of ramp (11.00 h): surface 690°C, cold spot 544°C. The time scale L²/α is 5.0 h and the steady ramp lag about 150°C. Using the surface as the cold spot would start the soak clock at 10.75 h instead of 14.50 h.</p></details></li>
+            <li><span class="ops-label">Task 2 · Calibrate</span><strong>Read Part 2. How much does fitting one number improve the physics?</strong>
+              <details><summary>What it printed</summary><p>Textbook k = 45 W/m·K gives a training MAE of 37.9°C; the calibrated k = 23.07 W/m·K gives 8.4°C. The hybrid's four residual coefficients are [0, 0.1, −29.6, 6.2]: almost all of the correction rides on how far the surface is ahead of the physics estimate.</p></details></li>
+            <li><span class="ops-label">Task 3 · The familiar cycle</span><strong>In Part 3, rank the estimators by RMSE, then by soak clock. Do the rankings agree?</strong>
+              <details><summary>What it printed</summary><p>k-NN with history 1.9°C (on time), hybrid 4.5 (on time), calibrated physics 12.0 (late by 0.75 h), physics with k = 45 49.6 (early by 2.00 h), k-NN on the surface now 94.2 (early by 3.50 h), surface 98.8 (early by 3.75 h). Mostly yes here, but note that r is 0.90 or more for every one of them.</p></details></li>
+            <li><span class="ops-label">Task 4 · Off the map</span><strong>In Part 4, which estimators survive all three unfamiliar cycles?</strong>
+              <details><summary>What it printed</summary><p>Hotter hold: k-NN (history) 28.2°C and never starts; hybrid 5.0, on time. Heavier coil: k-NN (history) 56.9°C and early by 4.00 h; hybrid 7.4, on time. All three at once: k-NN (history) 67.8°C, never starts; calibrated physics 16.6, late by 1.75 h; hybrid 13.0, late by 1.00 h. The highest cold-spot temperature in training was 710°C.</p></details></li>
+            <li><span class="ops-label">Task 5 · The split</span><strong>Read Part 5. Why does a random split flatter the model?</strong>
+              <details><summary>What it printed</summary><p>Random 75/25 split of samples: RMSE 5.1°C. Leave one cycle out: 12.3, 8.1 and 11.6°C, mean 10.7°C. In a random split, every test sample has training neighbours a quarter of an hour away in the same cycle. The cycle that's hardest to predict is the one at the edge of the range (ramp 45, hold 670).</p></details></li>
+            <li><span class="ops-label">Task 6 · Build</span><strong>Add an envelope guard.</strong> Record the minimum and maximum of each k-NN (history) input over the training cycles. On a test cycle, mark every sample where any input is outside that box, and fall back to the hybrid there. Run it on the "all three" cycle.
+              <details><summary>What to look for</summary><p>The guard should trip during the hold of the 760°C cycle, since surface readings above 710°C plus noise were never seen, and the fallback should remove the "never starts" failure. It won't catch the heavier coil, whose surface readings look ordinary: an envelope on inputs can't see a change the inputs don't carry. That's the argument for putting coil size into the model. (No printed answer; this one is yours to build.)</p></details></li>
+          </ol>
+        </section>
+
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths, symbol by symbol</summary>
+          <div class="lesson-prose">
+            <p><strong>Symbols.</strong> <em>T</em>(x, t) is temperature at position <em>x</em> and time <em>t</em>. <em>k</em> is thermal conductivity (W/m·K), ρ density (kg/m³), c<sub>p</sub> specific heat (J/kg·K), α = k/(ρc<sub>p</sub>) diffusivity (m²/s). <em>L</em> is the half-thickness of the wall, <em>x</em> = 0 its middle. T<sub>s</sub>(t) is the surface temperature, <em>h</em> a surface heat-transfer coefficient (W/m²·K).</p>
+            <p><strong>The heat equation.</strong> Energy stored = energy conducted in. In one dimension with constant <em>k</em>:</p>
+            <p class="lesson-formula">∂T/∂t = α ∂²T/∂x²,  with T(L, t) = T<sub>s</sub>(t) and ∂T/∂x = 0 at x = 0</p>
+            <p>The first boundary condition (a <span class="term" data-def="A boundary condition that fixes the temperature itself at the boundary, here to the measured surface temperature.">Dirichlet condition</span>) says the surface follows the thermocouple; the second says the middle is a mirror line. With temperature-dependent conductivity, ρc<sub>p</sub> ∂T/∂t = ∂/∂x (k(T) ∂T/∂x). The paper uses the axisymmetric form in radius <em>r</em> and height <em>z</em>: ∂T/∂t = α (∂²T/∂r² + (1/r) ∂T/∂r + ∂²T/∂z²).</p>
+            <p><strong>Explicit finite differences.</strong> Nodes <em>i</em> = 0…M at spacing Δx, time steps of Δt, Fo = αΔt/Δx²:</p>
+            <p class="lesson-formula">T<sub>i</sub><sup>n+1</sup> = T<sub>i</sub><sup>n</sup> + Fo (T<sub>i+1</sub><sup>n</sup> − 2T<sub>i</sub><sup>n</sup> + T<sub>i−1</sub><sup>n</sup>)</p>
+            <p>At the centre, the mirror condition gives T<sub>−1</sub> = T<sub>1</sub>, so T<sub>0</sub><sup>n+1</sup> = T<sub>0</sub><sup>n</sup> + 2Fo (T<sub>1</sub><sup>n</sup> − T<sub>0</sub><sup>n</sup>). Stability needs Fo ≤ 1/2 in 1-D; the paper's 2-D version needs Fo<sub>r</sub> + Fo<sub>z</sub> ≤ 1/2. The simulator uses k evaluated at each face between nodes and takes as many sub-steps as that limit requires.</p>
+            <p><strong>Time scale and ramp lag.</strong> Non-dimensionalise with x̂ = x/L and t̂ = t α/L²: the equation loses its constants, so every response scales with L²/α. If the surface ramps at a steady rate β, after the start-up transient the profile is T(x, t) = T<sub>s</sub>(t) − β (L² − x²) / (2α), so the middle lags by βL²/(2α). After the surface stops, the remaining gap decays roughly like exp(−π² α t / (4L²)) for this slab, so the last tens of degrees take longest.</p>
+            <p><strong>Biot number.</strong> Bi = hL/k. If Bi ≪ 1 (below about 0.1), the inside is nearly uniform and a lumped model ρc<sub>p</sub>V dT/dt = hA (T<sub>gas</sub> − T) works, with time constant ρc<sub>p</sub>V/(hA).</p>
+            <p><strong>Calibration.</strong> Choose the uncertain parameter θ (here k) to minimise the mean absolute error over K time steps and J reference thermocouples: θ̂ = argmin (1/(KJ)) Σ<sub>k</sub> Σ<sub>j</sub> |T<sub>sim,jk</sub>(θ) − T<sub>meas,jk</sub>|. This is the paper's Equation 4. The simulator uses a golden-section search over k from 5 to 60.</p>
+            <p><strong>k-NN.</strong> For input <em>x</em>, let N<sub>k</sub>(x) be the indices of the <em>k</em> training rows nearest in standardised Euclidean distance d<sub>i</sub>. Then ŷ = Σ w<sub>i</sub> y<sub>i</sub> / Σ w<sub>i</sub> over N<sub>k</sub>(x), with w<sub>i</sub> = 1/d<sub>i</sub> (inverse-distance weighting) or w<sub>i</sub> = 1 (uniform). Since the weights are positive and sum to one after normalising, min y<sub>i</sub> ≤ ŷ ≤ max y<sub>i</sub>: no extrapolation.</p>
+            <p><strong>Random forest.</strong> ŷ = (1/B) Σ<sub>b</sub> f<sub>b</sub>(x), with each tree f<sub>b</sub> fitted to a bootstrap resample. Each leaf predicts an average of training targets, so the forest is also bounded by the training range.</p>
+            <p><strong>MARS.</strong> ŷ = β<sub>0</sub> + Σ<sub>m</sub> β<sub>m</sub> B<sub>m</sub>(x), where each basis function B<sub>m</sub> is a hinge max(0, x<sub>v</sub> − t) or max(0, t − x<sub>v</sub>), or a product of hinges on different inputs (an interaction). Forward pass: add the pair of hinges that most reduces the training error. Backward pass: delete terms one at a time, keeping the model with the lowest GCV = (training MSE) / (1 − C(M)/n)², where C(M) grows with the number of terms and <em>n</em> is the number of samples.</p>
+            <p><strong>SVR.</strong> f(x) = Σ (α<sub>i</sub> − α<sub>i</sub>*) K(x<sub>i</sub>, x) + b, found by minimising ½‖w‖² + C Σ (ξ<sub>i</sub> + ξ<sub>i</sub>*) subject to errors beyond ±ε being paid for by the slack variables ξ. Kernels: linear K = x<sub>i</sub>·x, Gaussian K = exp(−‖x<sub>i</sub> − x‖²/(2σ²)), polynomial K = (1 + x<sub>i</sub>·x)<sup>d</sup>. The polynomial grows without bound as inputs leave the training range.</p>
+            <p><strong>Residual hybrid.</strong> With P(t) the physics estimate and m(t) the measured surface, the simulator fits ŷ = P + w<sub>0</sub> + w<sub>1</sub>a + w<sub>2</sub>b + w<sub>3</sub>ab, where a = P/100 and b = (m − P)/100, by ordinary least squares on the training cycles' residuals y − P. The correction is linear in a few physically meaningful features, so it extrapolates gently.</p>
+            <p><strong>Observer correction.</strong> Write the grid temperatures as a state vector <strong>T</strong>. Each step, predict <strong>T</strong><sup>−</sup> with the physics, then when a measurement <em>y</em> of some point arrives, update <strong>T</strong><sup>+</sup> = <strong>T</strong><sup>−</sup> + <strong>K</strong>(y − C<strong>T</strong><sup>−</sup>), where C picks out the measured node and the gain <strong>K</strong> spreads the correction over the grid. A Kalman filter chooses <strong>K</strong> from the model's and the sensor's uncertainty.</p>
+            <p><strong>Metrics.</strong> With measured y<sub>j</sub>, estimates Y<sub>j</sub> and n samples: RMSE = √((1/n) Σ (Y<sub>j</sub> − y<sub>j</sub>)²); RRMSE = 100 × RMSE / ȳ (%); MAPE = (100/n) Σ |Y<sub>j</sub> − y<sub>j</sub>| / y<sub>j</sub>; r is Pearson's correlation between y and Y; the paper's PI = RRMSE/(1 + r). Note that r ignores a constant offset and a scale error completely: Y = y + 50 has r = 1.</p>
+          </div>
+        </details>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Kalman filters for furnaces: correcting a physics model with the occasional real measurement</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the soft sensors lesson: Kalman filtering and observers to correct a furnace heat-transfer model with occasional measurements">Copy prompt</button></li>
+            <li><span>From temperature to metallurgy: recrystallisation kinetics and time-temperature equivalence</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the soft sensors lesson: recrystallisation kinetics and time-temperature equivalence (how a temperature history becomes a metallurgical state)">Copy prompt</button></li>
+            <li><span>Physics-informed neural networks for heat conduction, built and checked step by step</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the soft sensors lesson: physics-informed neural networks for transient heat conduction">Copy prompt</button></li>
+            <li><span>Effective conductivity of a wound coil: gaps, contact pressure, radiation and gas</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the soft sensors lesson: effective radial thermal conductivity of a wound steel coil">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul>
+            <li><a href="https://doi.org/10.3390/met15090932">Kačur, Flegner, Durdán and Laciak, "A Simulation-Based Comparative Analysis of Physics and Data-Driven Models for Temperature Prediction in Steel Coil Annealing", <em>Metals</em> 15(9), 932, 2025</a>. The starting paper; open access. Tables 2 to 6 hold the held-out results.</li>
+            <li><a href="https://doi.org/10.12913/22998624/112542">Kačur, Durdán, Laciak and Flegner, "Soft-Sensing in Batch Annealing Based on Finite Differential Method and Support Vector Regression", <em>Advances in Science and Technology Research Journal</em> 13, 70–86, 2019</a>. The same group's earlier FDM and SVR work.</li>
+            <li><a href="https://homepages.ecs.vuw.ac.nz/~markm/preprints/MISG2008_HotCoils.pdf">McGuinness, Sweatman, Baowan and Barry, "Annealing Steel Coils", Mathematics-in-Industry Study Group 2008 (preprint)</a>. New Zealand Steel's lost heating formulas, cross-wrap conductivity, cold-point location and heating-time scales.</li>
+            <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12006298/">Yang et al., "Study of heat transfer model and buried thermocouple test of bell-type annealing furnace based on thermal equilibrium", <em>Scientific Reports</em> 15, 13362, 2025</a>. A heat-transfer model checked against thermocouples buried in production coils.</li>
+            <li><a href="https://eprints.bournemouth.ac.uk/8498/">Kadlec, Gabrys and Strandt, "Data-driven Soft Sensors in the process industry", <em>Computers &amp; Chemical Engineering</em> 33(4), 795–814, 2009</a>. The standard review of data-driven soft sensors, including data quality and maintenance.</li>
+            <li><a href="https://doi.org/10.1109/JSEN.2020.3033153">Jiang, Yin, Dong and Kaynak, "A Review on Soft Sensors for Monitoring, Control, and Optimization of Industrial Processes", <em>IEEE Sensors Journal</em> 21(11), 2021</a>. A more recent review of the field.</li>
+            <li><a href="https://arxiv.org/abs/2003.04919">Willard, Jia, Xu, Steinbach and Kumar, "Integrating Scientific Knowledge with Machine Learning for Engineering and Environmental Systems", <em>ACM Computing Surveys</em> 55(4), 2022</a>. The taxonomy of hybrids: residual models, physics as an input, physics-guided losses.</li>
+            <li><a href="https://doi.org/10.1002/aic.690400806">Thompson and Kramer, "Modeling chemical processes using prior knowledge and neural networks", <em>AIChE Journal</em> 40(8), 1994</a>. An early hybrid of a process model with a neural network.</li>
+            <li><a href="https://doi.org/10.1016/j.jcp.2018.10.045">Raissi, Perdikaris and Karniadakis, "Physics-informed neural networks", <em>Journal of Computational Physics</em> 378, 686–707, 2019</a>. The PINN paper.</li>
+            <li><a href="https://doi.org/10.1115/1.3662552">Kalman, "A New Approach to Linear Filtering and Prediction Problems", <em>Journal of Basic Engineering</em> 82, 35–45, 1960</a>. Where state estimation starts.</li>
+            <li><a href="https://doi.org/10.1214/aos/1176347963">Friedman, "Multivariate Adaptive Regression Splines", <em>Annals of Statistics</em> 19(1), 1991</a> and <a href="https://doi.org/10.1023/A:1010933404324">Breiman, "Random Forests", <em>Machine Learning</em> 45, 2001</a>. The original MARS and random-forest papers.</li>
+            <li><a href="https://hastie.su.domains/ElemStatLearn/">Hastie, Tibshirani and Friedman, <em>The Elements of Statistical Learning</em>, 2nd ed.</a> Free PDF from the authors; chapters on k-NN, MARS, random forests and SVMs.</li>
+            <li><a href="https://doi.org/10.1111/ecog.02881">Roberts et al., "Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure", <em>Ecography</em> 40, 913–929, 2017</a>. Why grouped data needs grouped splits.</li>
+            <li><a href="https://thermalprocessing.com/testing-the-rule-of-thumb-on-furnace-heating-times/">"Testing the rule of thumb on furnace heating times", <em>Thermal Processing</em>, September 2026</a>. Simulated heating times against "one hour per inch".</li>
+            <li>Incropera, DeWitt, Bergman and Lavine, <em>Fundamentals of Heat and Mass Transfer</em> (Wiley). The standard textbook for transient conduction, the Biot number and finite differences.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Soft sensor</strong></td><td>Software that estimates a hard-to-measure variable from easy-to-measure ones with a model.</td></tr>
+              <tr><td><strong>Cold spot</strong></td><td>The point in a load that heats slowest; the recipe is written for it.</td></tr>
+              <tr><td><strong>Recrystallisation</strong></td><td>New strain-free grains forming in deformed metal when it's hot enough for long enough.</td></tr>
+              <tr><td><strong>Thermal diffusivity α</strong></td><td>k/(ρc<sub>p</sub>): how fast temperature changes spread; response time scales with L²/α.</td></tr>
+              <tr><td><strong>Effective conductivity</strong></td><td>The conductivity a layered material behaves as if it had; lower across a coil's wraps than along them.</td></tr>
+              <tr><td><strong>HNX</strong></td><td>A nitrogen-hydrogen protective atmosphere used in bell annealing.</td></tr>
+              <tr><td><strong>Finite difference method</strong></td><td>Solving the heat equation on a grid by stepping neighbour differences forward in time.</td></tr>
+              <tr><td><strong>Fourier number</strong></td><td>αΔt/Δx²; the explicit scheme needs it at or below 1/2 in 1-D.</td></tr>
+              <tr><td><strong>Dirichlet condition</strong></td><td>A boundary whose temperature is fixed, here to the measured surface.</td></tr>
+              <tr><td><strong>Lumped model / Biot number</strong></td><td>One uniform temperature for the whole load; fine when Bi = hL/k is below about 0.1.</td></tr>
+              <tr><td><strong>Lagged features</strong></td><td>Past values of an input given to a model so it can see history.</td></tr>
+              <tr><td><strong>k-NN</strong></td><td>Average of the k most similar training rows; can't go beyond the training range.</td></tr>
+              <tr><td><strong>Random forest</strong></td><td>Average of many trees on resampled data; also bounded by the training range.</td></tr>
+              <tr><td><strong>MARS</strong></td><td>A sum of hinge functions chosen and pruned from data; a short, portable formula.</td></tr>
+              <tr><td><strong>SVR / kernel</strong></td><td>Regression keeping errors in a ±ε tube; kernels let it bend.</td></tr>
+              <tr><td><strong>Neural network</strong></td><td>Layers of weighted sums and non-linear functions fitted by gradient descent.</td></tr>
+              <tr><td><strong>GCV</strong></td><td>Generalised cross-validation; a penalised error used to prune MARS.</td></tr>
+              <tr><td><strong>Performance index (PI)</strong></td><td>The paper's score, RRMSE/(1 + r); lower is better.</td></tr>
+              <tr><td><strong>Leave-one-cycle-out</strong></td><td>Testing on each whole cycle in turn after training on the rest.</td></tr>
+              <tr><td><strong>Hybrid model</strong></td><td>Physics core corrected by data: calibrated parameters, a residual, or both.</td></tr>
+              <tr><td><strong>PINN</strong></td><td>A neural network penalised for breaking the governing equation.</td></tr>
+              <tr><td><strong>Kalman filter / observer</strong></td><td>A running model nudged toward each new measurement by a gain.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-19</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the soft sensors for hidden temperatures lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/coil-softsensor-sim.js"></script>
+<script>
+(function () {
+  const S = window.CoilSoftSensorSim, t = window.Learning.token;
+  const CYCLES = {
+    familiar: { ramp: 60, hold: 690, thick: 1 },
+    fast:     { ramp: 110, hold: 690, thick: 1 },
+    hot:      { ramp: 60, hold: 760, thick: 1 },
+    heavy:    { ramp: 60, hold: 690, thick: 1.3 },
+    all:      { ramp: 110, hold: 760, thick: 1.3 },
+  };
+  const PRESETS = {
+    surface:    { model: "surface", cycle: "familiar", k: 45 },
+    textbook:   { model: "physics", cycle: "familiar", k: 45 },
+    calibrated: { model: "physics", cycle: "familiar", k: 23.1 },
+    now:        { model: "knn",     cycle: "familiar", k: 23.1 },
+    history:    { model: "knnHist", cycle: "familiar", k: 23.1 },
+    hot:        { model: "knnHist", cycle: "hot",      k: 23.1 },
+    heavy:      { model: "knnHist", cycle: "heavy",    k: 23.1 },
+    hybrid:     { model: "hybrid",  cycle: "all",      k: 23.1 },
+  };
+  const NAMES = { surface: "Surface reading", physics: "Physics (FDM)", knn: "k-NN, surface now", knnHist: "k-NN with history", hybrid: "Hybrid" };
+  const state = { model: "surface", ramp: 60, hold: 690, thick: 1, k: 45 };
+  const canvas = document.getElementById("ss-canvas"), ctx = canvas.getContext("2d");
+  const sliders = { ramp: document.getElementById("ss-ramp"), hold: document.getElementById("ss-hold"), thick: document.getElementById("ss-thick"), k: document.getElementById("ss-k") };
+  const fmt = { ramp: (v) => v.toFixed(0), hold: (v) => v.toFixed(0), thick: (v) => v.toFixed(2), k: (v) => v.toFixed(1) };
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function kpi(label, value, meta) {
+    const k = el("div", "ops-kpi"); k.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value), el("div", "ops-meta", meta)); return k;
+  }
+  function verdict(m) {
+    if (m.soakEst === null) return { kind: "warning", word: "Never starts", diff: null };
+    const d = m.soakEst - m.soakTrue;
+    if (d < -0.5) return { kind: "critical", word: d.toFixed(2).replace("-", "") + " h early", diff: d };
+    if (d > 0.5) return { kind: "warning", word: d.toFixed(2) + " h late", diff: d };
+    return { kind: "success", word: "On time", diff: d };
+  }
+
+  function draw(r) {
+    const c = r.cycle, est = r.est[state.model], dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = Math.round(Math.max(220, Math.min(340, w * 0.5)));
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const pad = { l: 44, r: 8, t: 10, b: 24 }, tMax = c.t[c.t.length - 1];
+    const lo = 0, hi = Math.ceil((Math.max(...c.meas, ...est, ...c.truth) + 30) / 100) * 100;
+    const x = (v) => pad.l + (v / tMax) * (w - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (h - pad.t - pad.b);
+    ctx.font = `400 12px ${t("--font-sans")}`; ctx.lineWidth = 1; ctx.strokeStyle = t("--border"); ctx.fillStyle = t("--text-muted");
+    for (let v = 0; v <= hi; v += 200) { ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke(); ctx.fillText(String(v), 2, y(v) + 4); }
+    const step = w < 500 ? 10 : 5;
+    for (let v = 0; v <= tMax; v += step) ctx.fillText(v + " h", Math.min(x(v), w - 30) - 4, h - 6);
+    const band = c.hold - r.band;
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = t("--warning"); ctx.beginPath(); ctx.moveTo(pad.l, y(band) + 0.5); ctx.lineTo(w - pad.r, y(band) + 0.5); ctx.stroke();
+    if (state.model === "knn" || state.model === "knnHist") {
+      ctx.strokeStyle = t("--text-muted"); ctx.beginPath(); ctx.moveTo(pad.l, y(r.trainMax) + 0.5); ctx.lineTo(w - pad.r, y(r.trainMax) + 0.5); ctx.stroke();
+    }
+    const m = r.metrics[state.model];
+    const vline = (tv, col) => { if (tv === null) return; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(x(tv) + 0.5, pad.t); ctx.lineTo(x(tv) + 0.5, h - pad.b); ctx.stroke(); };
+    ctx.setLineDash([2, 3]); vline(m.soakTrue, t("--cat-2")); vline(m.soakEst, t("--accent-500")); ctx.setLineDash([]);
+    const line = (arr, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.beginPath(); arr.forEach((v, i) => (i ? ctx.lineTo(x(c.t[i]), y(v)) : ctx.moveTo(x(c.t[i]), y(v)))); ctx.stroke(); };
+    line(c.meas, t("--chart-muted"), 1.5);
+    line(c.truth, t("--cat-2"), 2);
+    if (state.model !== "surface") line(est, t("--accent-500"), 2);
+    ctx.font = `600 12px ${t("--font-sans")}`;
+    const lab = (txt, v, col, dy) => { ctx.fillStyle = col; ctx.fillText(txt, w - pad.r - ctx.measureText(txt).width, y(v) + dy); };
+    const showMax = (state.model === "knn" || state.model === "knnHist");
+    const close = showMax && Math.abs(y(r.trainMax) - y(band)) < 14;
+    lab("soak band", band, t("--warning-text"), close && r.trainMax > band ? 14 : -6);
+    if (showMax) lab("training max", r.trainMax, t("--text-secondary"), close && r.trainMax <= band ? 14 : -6);
+  }
+
+  function hrs(v) { return v === null ? "never" : v.toFixed(2) + " h"; }
+  function run() {
+    const r = S.simulate({ ramp: state.ramp, hold: state.hold, thick: state.thick, kAssumed: state.k, seed: 101 });
+    draw(r);
+    Object.entries(sliders).forEach(([k]) => (document.getElementById("ss-" + k + "-out").textContent = fmt[k](state[k])));
+    const m = r.metrics[state.model], v = verdict(m), name = NAMES[state.model];
+    document.getElementById("ss-legend-est").textContent = state.model === "surface" ? "Estimate (= surface)" : "Estimate: " + name;
+    let text;
+    if (v.diff === null) text = ` ${name} never enters the soak band (${r.cycle.hold - r.band}°C or more), so the soak clock never starts. The cold spot really gets there at ${hrs(m.soakTrue)}.`;
+    else if (v.kind === "critical") text = ` ${name} starts the soak clock at ${hrs(m.soakEst)}, but the cold spot only enters the band at ${hrs(m.soakTrue)}: the middle of the coil gets ${(-v.diff).toFixed(2)} h less soak than the recipe asks.`;
+    else if (v.kind === "warning") text = ` ${name} starts the soak clock at ${hrs(m.soakEst)}; the cold spot was in the band from ${hrs(m.soakTrue)}. Safe, but ${v.diff.toFixed(2)} h of furnace time wasted.`;
+    else text = ` ${name} starts the soak clock at ${hrs(m.soakEst)}; the cold spot enters the band at ${hrs(m.soakTrue)}.`;
+    document.getElementById("ss-readout").replaceChildren(tag(v.kind, v.word), el("span", "", text));
+    document.getElementById("ss-kpis").replaceChildren(
+      kpi("RMSE", m.rmse.toFixed(1) + " °C", "whole cycle"),
+      kpi("Max error", m.maxDev.toFixed(0) + " °C", "worst moment"),
+      kpi("Correlation r", m.r.toFixed(3), "looks great for all"),
+      kpi("Paper's PI", m.pi.toFixed(2), "RRMSE / (1 + r)"));
+    const body = document.querySelector("#ss-board tbody");
+    body.replaceChildren(...S.MODELS.map((k) => {
+      const mm = r.metrics[k], vv = verdict(mm), tr = el("tr");
+      const n = el("td"); const strong = el(k === state.model ? "strong" : "span", "", NAMES[k] + (k === "physics" || k === "hybrid" ? ` (k ${state.k.toFixed(1)})` : "")); n.append(strong);
+      const s = el("td"); s.append(tag(vv.kind, vv.word));
+      tr.append(n, el("td", "num", mm.rmse.toFixed(1)), el("td", "num", mm.maxDev.toFixed(0)), el("td", "num", mm.r.toFixed(3)), s);
+      return tr;
+    }));
+    document.querySelectorAll("[data-model]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.model === state.model)));
+    document.querySelectorAll("[data-cycle]").forEach((c) => { const cy = CYCLES[c.dataset.cycle]; c.setAttribute("aria-pressed", String(cy.ramp === state.ramp && cy.hold === state.hold && cy.thick === state.thick)); });
+  }
+  function clearPresets() { document.querySelectorAll("[data-ss-preset]").forEach((c) => c.setAttribute("aria-pressed", "false")); }
+  function sync() { Object.entries(sliders).forEach(([k, s]) => (s.value = state[k])); }
+  let pending = false; const schedule = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; run(); }); } };
+
+  document.querySelectorAll("[data-ss-preset]").forEach((c) => c.addEventListener("click", () => {
+    const p = PRESETS[c.dataset.ssPreset]; Object.assign(state, CYCLES[p.cycle], { model: p.model, k: p.k }); sync();
+    document.querySelectorAll("[data-ss-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === c))); run();
+  }));
+  document.querySelectorAll("[data-model]").forEach((c) => c.addEventListener("click", () => { state.model = c.dataset.model; clearPresets(); run(); }));
+  document.querySelectorAll("[data-cycle]").forEach((c) => c.addEventListener("click", () => { Object.assign(state, CYCLES[c.dataset.cycle]); sync(); clearPresets(); run(); }));
+  Object.entries(sliders).forEach(([k, s]) => s.addEventListener("input", () => { state[k] = Number(s.value); clearPresets(); schedule(); }));
+  window.addEventListener("resize", schedule);
+  document.fonts.ready.then(run);
+  document.querySelector('[data-ss-preset="surface"]').click();
+})();
+</script>
+
+</body>
+</html>
