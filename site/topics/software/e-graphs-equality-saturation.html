@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>E-graphs and equality saturation: keep every rewrite, choose later · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+  <style>
+    /* Page-local styles for the e-graph viewer. Colours come from theme tokens only. */
+    .eg-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
+    .eg-class { min-width: 0; border: 1px dashed var(--border-strong); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); background: var(--surface); }
+    .eg-class.is-root { border-style: solid; border-color: var(--accent-500); }
+    .eg-class.is-merged { background: var(--warning-tint); }
+    .eg-class__head { display: flex; justify-content: space-between; gap: var(--space-2); font: 600 12px/16px var(--font-sans); color: var(--text-secondary); }
+    .eg-nodes { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+    .eg-node { font: 400 12px/18px var(--font-mono); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 6px; background: var(--surface-subtle); color: var(--text-primary); white-space: nowrap; }
+    .eg-node.is-fresh { border-color: var(--accent-500); background: var(--accent-50); color: var(--accent-700); }
+    .eg-stale { color: var(--warning-text); text-decoration: underline dotted; }
+    .eg-best { font: 400 12px/16px var(--font-mono); color: var(--text-muted); overflow-wrap: anywhere; }
+    .eg-chain { margin: var(--space-4) 0 0; padding-left: 1.4em; }
+    .eg-chain li { font: 400 13px/22px var(--font-mono); overflow-wrap: anywhere; }
+    .eg-chain .ops-meta { font-family: var(--font-sans); }
+    .eg-log { margin: 0; padding-left: 1.4em; max-height: 13rem; overflow-y: auto; }
+    .eg-log li { font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+    .eg-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .eg-code { font: 400 12px/18px var(--font-mono); background: var(--surface-subtle); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); overflow-x: auto; white-space: pre; margin: var(--space-3) 0; max-width: 100%; }
+  </style>
+</head>
+<body data-topic-id="software/e-graphs-equality-saturation">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=software">Software</a><span class="sep">/</span>
+      <span aria-current="page">E-graphs and equality saturation</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Software · Lesson</div>
+        <h1 class="ops-display">E-graphs and equality saturation: keep every rewrite, choose later</h1>
+        <div class="ops-meta">How compilers and optimisers can stop arguing about which rewrite to apply first: store every equivalent version of a program at once, then pick the cheapest. From union-find to egglog, with a special section on parallelism, both making e-graphs parallel and using them to find parallel programs · About 40 min, plus an optional deep dive · Interactive · Worked examples · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-3">Software</span>
+          <span class="ops-tag">compilers</span>
+          <span class="ops-tag">term rewriting</span>
+          <span class="ops-tag">program optimisation</span>
+          <span class="ops-tag">parallelism</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">An <strong>e-graph</strong> stores many equivalent versions of a program at once, by putting expressions known to be equal into the same class and letting them share their common parts. <strong>Equality saturation</strong> fills it by applying rewrite rules that only <em>add</em> facts, never delete them. A <strong>cost function</strong> then extracts the cheapest version, so the order you applied the rules in stops mattering.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Editing a sentence in pen versus keeping a binder of options. With a pen, every edit overwrites what was there. If you shorten "in order to" to "to" first, you might lose a later chance to restructure the whole clause. With a binder, each slot of the sentence gets a card listing every phrasing you have found to mean the same thing. Phrasings point at slots, not at particular words, so learning that one slot has a new synonym quietly upgrades every sentence that uses that slot. When you stop finding synonyms, you read off the shortest combination. The binder is the e-graph, the cards are e-classes, and reading off the shortest combination is extraction.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">One running example all the way through: the expression <code>(a × 2) ÷ 2</code>, which is the example on egraphs.org and in the egg paper. Any decent optimiser should turn it into plain <code>a</code>. Watch why that's harder than it looks.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Optimisers rewrite programs, and order matters.</strong> A compiler holds rules like "multiplying by 2 is a left shift by 1" and "(x × y) ÷ z equals x × (y ÷ z)". Applied in place, each rule destroys the expression it matched. Shift first and you get <code>(a &lt;&lt; 1) ÷ 2</code>, which no rule can simplify any more. Reassociate first and you reach <code>a</code>. Choosing the order is the <span class="term" data-def="The problem that the result of a sequence of program transformations depends on the order you apply them in, because each one can destroy opportunities for the others. There is usually no single best order.">phase-ordering problem</span>, and compilers have fought it for decades.</li>
+            <li><span class="ops-label">Step 2</span><strong>Programs are trees; rules are patterns.</strong> Write <code>(a × 2) ÷ 2</code> as a <span class="term" data-def="A tree whose internal nodes are operators (×, ÷) and whose leaves are variables or constants. (a × 2) ÷ 2 is ÷ at the root with children (a × 2) and 2.">term</span>: ÷ at the top, children <code>a × 2</code> and <code>2</code>. A <span class="term" data-def="A pair of patterns, left → right, with pattern variables such as ?x. Wherever the left pattern matches, the instantiated right side is equal to it. Sound rules say true things for every value of the variables.">rewrite rule</span> such as <code>?x × 2 → ?x &lt;&lt; 1</code> has a left pattern with a variable <code>?x</code> that can stand for any subterm.</li>
+            <li><span class="ops-label">Step 3</span><strong>An e-graph holds all versions at once.</strong> Instead of replacing <code>a × 2</code> with <code>a &lt;&lt; 1</code>, put both in one <span class="term" data-def="Equivalence class: a set of e-nodes that all represent equal values. Children of e-nodes point at e-classes, not at specific e-nodes.">e-class</span>, a bucket meaning "these are all the same value". Each operator application is an <span class="term" data-def="An operator together with a list of child e-classes, for example × (class 0, class 1). An e-node stands for every term you get by picking any member of each child class.">e-node</span> whose children are e-classes, not single expressions. So the ÷ above <code>a × 2</code> automatically sits above <code>a &lt;&lt; 1</code> too, without being copied. That is <span class="term" data-def="Reusing one stored copy of a subexpression wherever it occurs. A hashcons table makes sure the same e-node is never stored twice.">sharing</span>.</li>
+            <li><span class="ops-label">Step 4</span><strong>Union-find keeps track of what's equal.</strong> Merging two e-classes is one call to a <span class="term" data-def="A data structure for a growing collection of disjoint sets: find(x) returns the representative of x's set, union(x, y) merges two sets. With path compression and union by rank, each operation costs almost constant time.">union-find</span>. Then one more law must hold: if <code>a = b</code>, then <code>f(a) = f(b)</code>. That's <span class="term" data-def="Keeping an equivalence relation closed under 'equal arguments give equal results': whenever the children of two e-nodes with the same operator are pairwise equal, the two e-nodes must be in the same e-class.">congruence closure</span>, and restoring it after merges is called <span class="term" data-def="egg's name for restoring the e-graph's invariants (congruence and a canonical hashcons) in one batch after many merges, rather than after each merge. Deferring it lets duplicate work be skipped.">rebuilding</span>.</li>
+            <li><span class="ops-label">Step 5</span><strong>Saturate: match, apply, rebuild, repeat.</strong> Find every place every rule matches (<span class="term" data-def="Pattern matching modulo equality: finding every way a pattern can match any of the (possibly exponentially many) terms an e-graph represents, by searching e-classes rather than single trees.">e-matching</span>). Add each right-hand side and merge it with what it matched. Rebuild. When a whole round adds nothing new, the e-graph is <span class="term" data-def="Saturated: applying every rule everywhere adds no new e-nodes and no new equalities. The e-graph then holds every term reachable with the rules, within the representation.">saturated</span>. That's <span class="term" data-def="Rewriting by growing an e-graph with every rule until nothing changes (or a budget runs out), then extracting the best term. Named by Tate, Stepp, Tatlock and Lerner (POPL 2009).">equality saturation</span>.</li>
+            <li><span class="ops-label">Step 6</span><strong>Extract the cheapest version.</strong> A <span class="term" data-def="A function giving each e-node a cost, usually its operator's cost plus its children's. Extraction picks one e-node per needed e-class to minimise the total.">cost function</span> scores each operator, say × costs 4 cycles, ÷ 8 and a shift 1. A bottom-up pass finds the cheapest term in each class. When shared subterms should be paid for only once, the exact problem is NP-hard, and people use integer programming or heuristics.</li>
+            <li><span class="ops-label">Step 7</span><strong>It can blow up.</strong> Commutativity plus associativity turn a sum of n things into an e-graph with 3<sup>n</sup>-ish e-nodes. Some rule sets never saturate at all. Real systems add iteration, node and time limits, rule <span class="term" data-def="A policy for which rules run when, for example egg's BackoffScheduler, which temporarily bans rules that match too often.">schedulers</span>, staged rule sets, or give up on full saturation, as Cranelift does.</li>
+            <li><span class="ops-label">Step 8</span><strong>Matching is read-only, so it parallelises; writing doesn't.</strong> All the matching in a round can run on many threads at once, because it only reads the e-graph. Applying unions and rebuilding mutate shared state and are much harder to split. Separately, e-graphs are themselves used to <em>find</em> more parallel programs: merged tensor operations, vector instructions, multi-threaded loop schedules.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Part 1 · The problem</span><h2 class="ops-title">Phase ordering: when the order of rewrites decides the answer</h2></div>
+          </div>
+          <p class="lesson-lead">A classic optimiser is a pipeline of passes, each rewriting the program in place: constant folding, strength reduction, common-subexpression elimination, inlining and so on. Each pass is locally sensible. Together they interfere.</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    E["(a×2)÷2"] -->|"shift first"| S["(a≪1)÷2"]
+    S --> X["Stuck"]
+    E -->|"reassociate first"| R["a×(2÷2)"]
+    R --> O["a×1"]
+    O --> A["a"]
+    class A accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The same four rules, applied in place in two different orders (≪ is a left shift, <code>&lt;&lt;</code>). Strength reduction (× 2 becomes a shift) is a good idea on most hardware, but done first it hides the × that reassociation needs, and the result is stuck at a worse program. These are exactly the paths the "Rewrite in place" presets in the simulator take.</p>
+          <p>The usual fixes are all compromises. Compiler writers hand-tune the pass order, run passes several times, or make one pass undo another, which can loop: <code>x × y → y × x</code> applied in place flips back and forth forever. Picking the best order is itself a search problem with a huge space. Research on learning pass orders exists precisely because nobody can do it well by hand.</p>
+          <p>Equality saturation's answer is to refuse to choose. If a rewrite never deletes anything, applying rules in a different order can't lose a program; it only changes when each version shows up. Tate, Stepp, Tatlock and Lerner made this the basis of an optimiser for Java bytecode (Peggy, POPL 2009) and coined the name. Their move was to make optimisations add equalities to a shared representation, then pick the result with a global <em>profitability heuristic</em> at the end, instead of committing to each step as it happens.</p>
+          <p>The idea is older than the name. E-graphs were developed in the late 1970s for automated theorem provers, alongside Nelson and Oppen's and Downey, Sethi and Tarjan's congruence-closure algorithms. SMT solvers such as Z3 still use them to reason about equal terms; de Moura and Bjørner's 2007 paper on efficient e-matching was written for Z3. Denali (Joshi, Nelson and Randall, PLDI 2002) already used an e-graph to generate near-optimal machine code. What changed around 2020 was the egg library, which made e-graphs fast and reusable enough for everyday compiler and synthesis work.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Part 2 · The vocabulary</span><h2 class="ops-title">Terms, patterns and rewrite rules</h2></div>
+          </div>
+          <p>A <strong>term</strong> is a tree. In the Lisp-like notation e-graph tools use, <code>(a × 2) ÷ 2</code> is <code>(/ (* a 2) 2)</code>: the operator first, then its children. A <strong>pattern</strong> is a term with holes: <code>(* ?x 2)</code> matches any multiplication by 2, binding <code>?x</code> to whatever is being multiplied. A <strong>rewrite rule</strong> is two patterns, <code>lhs → rhs</code>. Wherever the left side matches, fill the right side's variables with the same bindings.</p>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Name used in this lesson</th><th scope="col">Rule</th><th scope="col">Is it true?</th></tr></thead>
+            <tbody>
+              <tr><td><code>mul-shift</code></td><td><code>?x × 2 → ?x &lt;&lt; 1</code></td><td>For machine integers, yes, including on overflow (both wrap the same way).</td></tr>
+              <tr><td><code>reassoc</code></td><td><code>(?x × ?y) ÷ ?z → ?x × (?y ÷ ?z)</code></td><td>For real numbers, yes. For integer division, no: (3 × 2) ÷ 4 = 1 but 3 × (2 ÷ 4) = 0. The egg paper's example treats these as maths, not machine integers.</td></tr>
+              <tr><td><code>div-self</code></td><td><code>?x ÷ ?x → 1</code></td><td>Only if x ≠ 0. A real optimiser needs a side condition (egg calls them conditional rewrites) or a fact derived by an analysis.</td></tr>
+              <tr><td><code>mul-one</code></td><td><code>?x × 1 → ?x</code></td><td>Yes.</td></tr>
+              <tr><td><code>comm-mul</code></td><td><code>?x × ?y → ?y × ?x</code></td><td>Yes for integers and reals. Applied in place, it loops forever.</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <p>Two habits from the table matter more than any data structure. First, a rule is a claim of equality, so an unsound rule doesn't just make one bad rewrite. In an e-graph it merges two classes for good, and everything built on top of them is merged too. Second, an e-graph doesn't care about direction. <code>x × 2 → x &lt;&lt; 1</code> and <code>x &lt;&lt; 1 → x × 2</code> together are harmless, because both put the same two e-nodes in the same class. In a destructive rewriter, that pair is an infinite loop.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Part 3 · The data structure</span><h2 class="ops-title">The e-graph: e-classes, e-nodes and sharing</h2></div>
+          </div>
+          <p class="lesson-lead">An e-graph is three things: a set of e-classes, each holding some e-nodes; a union-find over e-class ids; and a hash table, the <span class="term" data-def="A hash table from e-node (operator plus canonical child ids) to the e-class that contains it. Adding an e-node that already exists returns the existing class instead of a duplicate.">hashcons</span>, from each e-node to its class.</p>
+          <p>Build <code>(a × 2) ÷ 2</code> bottom up. <code>a</code> becomes class 0, <code>2</code> class 1, <code>× (0, 1)</code> class 2, and <code>÷ (2, 1)</code> class 3. The second <code>2</code> isn't added again: the hashcons finds <code>2</code> already in class 1. Four e-nodes, four classes, and the term tree's five nodes are already down to four.</p>
+          <p>Now apply <code>mul-shift</code> and <code>reassoc</code> once each. The shift adds <code>1</code> (class 4) and <code>&lt;&lt; (0, 4)</code>, then merges that into class 2. Reassociation adds <code>÷ (1, 1)</code> (class 6) and <code>× (0, 6)</code>, then merges that into class 3. Here is the e-graph after this one round:</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart TB
+    subgraph R["root class"]
+        r1["÷"]
+        r2["×"]
+    end
+    subgraph M["a×2 class"]
+        m1["×"]
+        m2["≪"]
+    end
+    subgraph H["2÷2 class"]
+        h1["÷"]
+    end
+    A["a"]
+    T["2"]
+    O["1"]
+    r1 --> M
+    r1 --> T
+    r2 --> A
+    r2 --> H
+    m1 --> A
+    m1 --> T
+    m2 --> A
+    m2 --> O
+    h1 --> T
+    class r1,m2 accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Boxes are e-classes; single leaves (a, 2, 1) are one-e-node classes drawn without a box. Arrows go from an e-node to a child <em>class</em>, never to a particular e-node. So the root's ÷ (highlighted) points at the whole "a×2 class" and stands for both <code>(a × 2) ÷ 2</code> and <code>(a ≪ 1) ÷ 2</code>. Eight e-nodes in six classes represent four complete terms here. In bigger e-graphs the ratio becomes exponential.</p>
+          <p>That last point is the reason e-graphs work. A term has one choice per node; an e-graph has a choice at every class. If each of ten nested classes holds two alternatives, the root represents 2<sup>10</sup> = 1,024 terms while storing 20 e-nodes. The simulator's associativity-and-commutativity example stores 6,058 e-nodes that stand for 17,297,280 different ways to write a sum of eight terms.</p>
+          <p>Once a class contains a cycle, the count is infinite. When <code>a × 1 = a</code> merges <code>× (a, 1)</code> into a's own class, that class now contains an e-node whose child is itself. It represents <code>a</code>, <code>a × 1</code>, <code>(a × 1) × 1</code> and so on forever, in finite memory. Extraction must cope with that. A cost function that charges something for every e-node never prefers going round a cycle.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Part 4 · Keeping it consistent</span><h2 class="ops-title">Union-find and congruence closure</h2></div>
+          </div>
+          <p class="lesson-lead">Two jobs: remember which classes have been merged, and make sure merging propagates upward through every expression that uses them.</p>
+          <p><strong>Union-find.</strong> Each class id has a parent pointer; a root is its own parent and acts as the class's representative, its <span class="term" data-def="The id that currently stands for a whole merged class: the root of its union-find tree. Two ids are equal exactly when find gives the same canonical id.">canonical id</span>. <code>find(x)</code> follows parents to the root; <code>union(x, y)</code> points one root at the other. <span class="term" data-def="During find, re-point every id on the path straight at the root, so later finds are one hop. Combined with union by rank it gives Tarjan's near-constant amortised bound.">Path compression</span> re-points the ids it walked past straight at the root. Tarjan proved in 1975 that with path compression and union by rank, m operations on n elements take O(m α(n)) time, where α, the inverse Ackermann function, is at most 4 for any input that fits in our universe.</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart BT
+    n2["id 2"] --> n1["id 1, root"]
+    n3["id 3"] --> n1
+    n4["id 4"] --> n3
+    n4 -.->|"after find(4)"| n1
+    n0["id 0"]
+    n5["id 5"]
+    class n1 accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The practice script's first section: union(1, 2), union(3, 4), union(2, 4) on six ids gives parents [0, 1, 1, 1, 3, 5]. find(4) walks 4 → 3 → 1 and answers 1; path compression then re-points 4 straight at 1 (dotted), giving [0, 1, 1, 1, 1, 5]. Ids 0 and 5 were never merged.</p>
+          <p><strong>Congruence.</strong> Equality is a <em>congruence</em>: equal inputs give equal outputs. If <code>a = b</code>, then <code>f(a) = f(b)</code>, <code>g(f(a)) = g(f(b))</code>, and so on up. The <em>congruence closure</em> of a set of equations is the smallest equivalence relation that contains them and has this property. Nelson and Oppen (1980) and Downey, Sethi and Tarjan (1980, with an O(n log n) algorithm) gave the classic algorithms, which restore congruence immediately after every merge.</p>
+          <p><strong>Rebuilding.</strong> The e-graph's invariant is that the hashcons only contains <em>canonical</em> e-nodes (every child id is a root) and that no two distinct classes contain the same canonical e-node. Merging classes breaks both. Suppose <code>f(a)</code> and <code>f(b)</code> are in different classes and you merge a with b. Their e-nodes are now <code>f(c)</code> and <code>f(c)</code> for the merged class c: identical, yet in two classes. To repair this, every class keeps a list of its <em>parents</em>, the e-nodes that use it as a child. Repairing a merged class means re-canonicalising those parents, updating the hashcons, and merging any parents that have become identical. Those merges can trigger more repairs higher up.</p>
+          <p>Willsey and colleagues' key observation in egg (POPL 2021) was that equality saturation doesn't need the invariants restored after every single merge, only before the next round of matching. So egg merges eagerly, puts the merged class on a <em>worklist</em>, and repairs the whole worklist once, removing duplicates first. Many merges touching the same parents cost one repair instead of many. The paper gives an example where n merges cost O(n²) hashcons updates done eagerly and O(n) done in a batch. On its benchmarks, deferred rebuilding made congruence closure 88× faster and whole equality-saturation runs 21× faster (geometric means over 32 tests).</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · A real e-graph engine in your browser</span><h2 class="ops-title" id="sim-title">Try it: saturate (a × 2) ÷ 2 one phase at a time</h2></div>
+          </div>
+          <p class="lesson-lead">This is a small but genuine e-graph: union-find, a hashcons, egg-style deferred rebuilding, backtracking e-matching and bottom-up extraction, the same algorithm as the Python practice script. <strong>Next phase</strong> moves through match → apply → rebuild. New e-nodes are highlighted, and child ids that have gone stale (merged away, waiting for rebuild) are underlined. Try the presets in order.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-eg-preset="shiftFirst">1 · Rewrite in place: shift first</button>
+            <button type="button" class="ops-chip" data-eg-preset="reassocFirst">2 · Rewrite in place: reassociate first</button>
+            <button type="button" class="ops-chip" data-eg-preset="commLoop">3 · In place, with commutativity</button>
+            <button type="button" class="ops-chip" data-eg-preset="build">4 · Build the e-graph</button>
+            <button type="button" class="ops-chip" data-eg-preset="oneRound">5 · One round, then extract</button>
+            <button type="button" class="ops-chip" data-eg-preset="saturate">6 · Saturate</button>
+            <button type="button" class="ops-chip" data-eg-preset="congruence">7 · Congruence, before rebuild</button>
+            <button type="button" class="ops-chip" data-eg-preset="noSat">8 · Add commutativity</button>
+            <button type="button" class="ops-chip" data-eg-preset="noReassoc">9 · Drop the reassociation rule</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Expression</div>
+            <div class="ops-actions" role="group" aria-label="Expression">
+              <button type="button" class="ops-chip" data-eg-expr="main">(a × 2) ÷ 2</button>
+              <button type="button" class="ops-chip" data-eg-expr="cong">(a × 2) ÷ 2 + (a &lt;&lt; 1) ÷ 2</button>
+            </div>
+            <div class="ops-label">Rules (toggle)</div>
+            <div class="ops-actions" role="group" aria-label="Rules">
+              <button type="button" class="ops-chip" data-eg-rule="mul-shift">x × 2 → x &lt;&lt; 1</button>
+              <button type="button" class="ops-chip" data-eg-rule="reassoc">(x × y) ÷ z → x × (y ÷ z)</button>
+              <button type="button" class="ops-chip" data-eg-rule="div-self">x ÷ x → 1</button>
+              <button type="button" class="ops-chip" data-eg-rule="mul-one">x × 1 → x</button>
+              <button type="button" class="ops-chip" data-eg-rule="comm-mul">x × y → y × x</button>
+            </div>
+            <div class="ops-label">Cost model for extraction</div>
+            <div class="ops-actions" role="group" aria-label="Cost model">
+              <button type="button" class="ops-chip" data-eg-cost="size">Term size (every node 1)</button>
+              <button type="button" class="ops-chip" data-eg-cost="hardware">Cycles (× 4, ÷ 8, &lt;&lt; 1, leaves 0)</button>
+            </div>
+            <div class="ops-label">Mode</div>
+            <div class="ops-actions" role="group" aria-label="Mode">
+              <button type="button" class="ops-chip" data-eg-mode="egraph">E-graph (equality saturation)</button>
+              <button type="button" class="ops-chip" data-eg-mode="shift">In place: shift first</button>
+              <button type="button" class="ops-chip" data-eg-mode="reassoc">In place: reassociate first</button>
+              <button type="button" class="ops-chip" data-eg-mode="comm">In place: commute first</button>
+            </div>
+          </div>
+          <div class="eg-buttons" style="margin-top: var(--space-4)">
+            <button type="button" class="ops-btn ops-btn--primary" id="eg-next">Next phase</button>
+            <button type="button" class="ops-btn ops-btn--secondary" id="eg-run">Run to the end</button>
+            <button type="button" class="ops-btn ops-btn--secondary" id="eg-reset">Start over</button>
+          </div>
+          <div class="lesson-readout" id="eg-readout" aria-live="polite" style="margin-top: var(--space-4)"></div>
+          <div class="ops-kpis lesson-kpis" id="eg-kpis"></div>
+          <div id="eg-view" class="eg-view" aria-label="E-classes of the current e-graph"></div>
+          <div class="ops-inset" style="margin-top: var(--space-4)">
+            <div class="ops-label">Engine log</div>
+            <ol class="eg-log" id="eg-log"></ol>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Rewrite in place, shift first:</strong> <code>(a × 2) ÷ 2</code> becomes <code>(a &lt;&lt; 1) ÷ 2</code> and no rule applies any more. Cost 9 cycles, stuck.</li>
+              <li><strong>Reassociate first:</strong> same rules, different order: <code>a × (2 ÷ 2)</code>, then <code>a × 1</code>, then <code>a</code>. Cost 0. The order decided the answer.</li>
+              <li><strong>In place, with commutativity:</strong> <code>x × y → y × x</code> turns <code>a × 2</code> into <code>2 × a</code> and straight back. The rewriter is in a loop and never gets anywhere.</li>
+              <li><strong>Build the e-graph:</strong> four classes, four e-nodes. The two 2s share class c1. Nothing has been rewritten yet.</li>
+              <li><strong>One round, then extract:</strong> 2 matches (<code>mul-shift</code> at c2, <code>reassoc</code> at c3) add 4 e-nodes and make 2 unions: 6 classes, 8 e-nodes. The root now holds three terms. Under the cycles model, extraction picks <code>(a &lt;&lt; 1) ÷ 2</code> at cost 9; under term size, all three tie at 5. Stopping early still gives the best program found so far.</li>
+              <li><strong>Saturate:</strong> four rounds. Round 2's <code>div-self</code> builds <code>1</code>, which the hashcons finds already exists, so it merges <code>2 ÷ 2</code> into class c4. Round 3's <code>mul-one</code> merges the root with <code>a</code>. Round 4 changes nothing: saturated with 4 classes and 8 e-nodes. Both cost models extract <code>a</code>. Nothing was deleted: <code>(a &lt;&lt; 1) ÷ 2</code> is still in the root class.</li>
+              <li><strong>Congruence, before rebuild:</strong> the expression adds <code>(a &lt;&lt; 1) ÷ 2</code>. After round 1's apply, <code>a × 2</code> and <code>a &lt;&lt; 1</code> are one class, so the two ÷ e-nodes are really the same, but they still sit in different classes, with a stale child id underlined. Press <strong>Next phase</strong>: rebuild finds 1 congruent merge in 2 worklist rounds, leaving 7 classes and 9 e-nodes. Run to the end and it extracts <code>a + a</code>.</li>
+              <li><strong>Add commutativity:</strong> it never saturates. With commutativity, reassociation can also turn <code>(2 × a) ÷ 2</code> into <code>2 × (a ÷ 2)</code>, so the e-graph learns a = 2 × (a ÷ 2) = 2 × (2 × ((a ÷ 2) ÷ 2)) and so on, all true and all useless. After the 10-round limit: 19 classes, 103 e-nodes and still growing. Extraction still finds <code>a</code>, because the limit stopped the growth, not the search for <code>a</code>.</li>
+              <li><strong>Drop the reassociation rule:</strong> saturates in 2 rounds, and the best it can do is <code>(a &lt;&lt; 1) ÷ 2</code>, cost 9. Equality saturation removes the order problem, not the need for the right rules.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Part 5 · The algorithm</span><h2 class="ops-title">The equality saturation loop: match, apply, rebuild</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    I["Input program"] --> B["Build e-graph"]
+    B --> M["Match all rules"]
+    M --> A["Apply: add, union"]
+    A --> R["Rebuild"]
+    R --> C{"Anything new?"}
+    C -->|"yes, budget left"| M
+    C -->|"no, or limit"| X["Extract"]
+    X --> O["Best program"]
+    class M accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">egg's loop, which most systems copy. The highlighted phase, matching, is where most of the time goes and the only one that just reads the e-graph. That separation is what makes the parallelism section possible.</p>
+          <div class="eg-code" role="region" aria-label="Equality saturation pseudocode" tabindex="0">egraph = build(input)
+repeat until saturated or out of budget:
+    matches = [(rule, class, binding)                 # read-only phase
+               for rule in rules
+               for class in egraph.classes
+               for binding in ematch(rule.lhs, class)]
+    for (rule, class, binding) in matches:            # write phase
+        new = egraph.add(instantiate(rule.rhs, binding))
+        egraph.union(class, new)
+    egraph.rebuild()                                  # restore congruence, once
+return extract(egraph, root, cost)</div>
+          <p><strong>Phase separation.</strong> egg collects <em>all</em> matches before applying any. That makes a round's result independent of rule order within the round, and it is safe because the e-graph never forgets anything: a match found before some merge is still a true equality after it. The egg paper notes that searching for matches is "the bulk of running time" and "can be parallelized thanks to the phase separation. Either the rules or e-classes could be searched in parallel."</p>
+          <p><strong>E-matching is the hard part.</strong> Matching a pattern against an e-class means trying every e-node in the class with the right operator, then recursively matching each child pattern against each child <em>class</em>, combining bindings as you go. A repeated variable (<code>?x ÷ ?x</code>) has to bind to the same class both times. The classic implementation compiles patterns to a backtracking virtual machine (de Moura and Bjørner, 2007, built for Z3). In general, e-matching is NP-complete in the size of the pattern; the relational e-matching paper traces this back to Kozen (1977).</p>
+          <p><strong>Relational e-matching</strong> (Zhang, Wang, Willsey and Tatlock, POPL 2022) recasts it as a database query. Store each operator as a table of (class id, child ids) rows; a pattern becomes a conjunctive query joining those tables. Worst-case-optimal join algorithms then avoid backtracking's blind spots. For <code>f(α, g(α))</code>, backtracking can take O(N²) where a join takes O(N). The authors measured e-matching at 60–90% of total equality-saturation time and reported speedups of up to six orders of magnitude on complex patterns. Matching several patterns at once (<span class="term" data-def="A rule whose left side is a conjunction of several patterns that must all match, with shared variables, for example two matrix multiplications that share an input.">multi-patterns</span>) also comes almost free, because it's just a bigger join.</p>
+          <p><strong>When to stop.</strong> Saturation, where a round adds nothing, proves you have found every term the rules can reach. Most real runs stop earlier, at an iteration limit, a node limit or a wall-clock limit, and extract whatever is best by then. Stopping early never gives a wrong answer, only a possibly less optimised one. That's the "One round" preset.</p>
+          <p><strong>Analyses ride along.</strong> egg lets each e-class carry facts, an <span class="term" data-def="A value attached to each e-class, computed from its e-nodes (make) and combined when classes merge (merge), for example 'this class is the constant 4' or 'this value is never zero'. It can also add e-nodes, which is how constant folding works.">e-class analysis</span>: "this class equals the constant 4", or "this value is never zero". A <code>make</code> function computes the fact for a new e-node and a <code>merge</code> function combines facts when classes merge. This is how constant folding and guarded rules like <code>x ÷ x → 1 if x ≠ 0</code> are written.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Part 6 · Getting a program back out</span><h2 class="ops-title">Extraction with a cost function</h2></div>
+          </div>
+          <p class="lesson-lead">A saturated e-graph is a menu, not a meal. Extraction chooses one e-node in each class you need, starting from the root, so the chosen e-nodes form a program, and minimises a cost.</p>
+          <p><strong>Greedy bottom-up.</strong> If the cost of a term is its operator's cost plus its children's costs (a "tree" or local cost), each class's best cost is a simple fixed point: best(class) = min over its e-nodes of op cost + Σ best(child). Iterate until nothing improves. Cycles are harmless, since going round one only adds cost. The egg paper notes this is enough for simple cost functions, and that's what both the simulator and the practice script do. Under the cycles model the leaves cost 0, <code>a × 2</code> and <code>a &lt;&lt; 1</code> cost 4 and 1, so their class is worth 1 and the root after one round is min(8 + 1 + 0, 4 + 0 + 8) = 9: <code>(a &lt;&lt; 1) ÷ 2</code>.</p>
+          <p><strong>Sharing breaks greedy.</strong> In real programs a subexpression used twice is computed once, so the honest cost of a program is a <em>DAG</em> cost: each chosen e-node is paid for once, however many parents use it. Greedy is blind to that. The practice script builds the smallest example: a root <code>pair(P, Q)</code>, where P can be <code>x(S)</code> or <code>p</code>, Q can be <code>y(S)</code> or <code>q</code>, and S is expensive (10) but shareable. Greedy says P is cheaper as <code>p</code> (7 vs 11), likewise Q, total 15. The optimum picks <code>x(S)</code> and <code>y(S)</code> and pays for S once: 13.</p>
+          <p><strong>Exact extraction is hard.</strong> The usual exact method is an <span class="term" data-def="Integer linear programming: optimise a linear objective over variables restricted to integers (here 0/1: is this e-node chosen?), subject to linear constraints. Solved by branch-and-bound solvers such as SCIP, CBC or Gurobi.">integer linear program</span>: one 0/1 variable per e-node, constraints that the root class picks something and every chosen e-node's child classes pick something, and constraints that forbid choosing a cycle. TENSAT showed why it's worth paying for. On NasNet-A, greedy extraction gave a graph slower than the original (22.5 vs 17.8 ms), while ILP found 16.6 ms. Goharshady, Lam and Parreaux (OOPSLA 2024) proved DAG-cost extraction NP-hard and, via a reduction from set cover, not approximable within any constant factor unless P = NP. Their positive result: e-graphs from real programs tend to be <em>sparse</em>, with small <span class="term" data-def="A number measuring how tree-like a graph is (a tree has treewidth 1). Many NP-hard graph problems become fast when it's small.">treewidth</span>, and with tree decompositions extraction is fixed-parameter tractable, in time O(n · 5<sup>k</sup> · k) for treewidth k.</p>
+          <p><strong>Beyond additive costs.</strong> Real costs aren't always sums: hardware latency depends on overlap, memory on layout. SmoothE (Cai and colleagues, ASPLOS 2025) relaxes extraction into a differentiable problem solved by gradient descent on a GPU, so it handles non-linear costs. It reports 8–37× faster extraction than ILP solvers at comparable quality on most of its benchmarks.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="blow-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Same engine, a harder workload</span><h2 class="ops-title" id="blow-title">How big does it get? Associativity and commutativity</h2></div>
+          </div>
+          <p class="lesson-lead">Start from <code>((a1 + a2) + a3) + …</code> and saturate with commutativity (x + y → y + x), associativity in both directions, or both. The chart shows e-nodes after each round on a log scale, for all three rule sets at the chosen n. The selected one is drawn thick.</p>
+          <div class="ops-actions" role="group" aria-label="Blow-up presets">
+            <button type="button" class="ops-chip" data-bu-preset="comm">1 · Commutativity only</button>
+            <button type="button" class="ops-chip" data-bu-preset="assoc">2 · Associativity only</button>
+            <button type="button" class="ops-chip" data-bu-preset="both">3 · Both, n = 6</button>
+            <button type="button" class="ops-chip" data-bu-preset="both8">4 · Both, n = 8</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Rules</div>
+            <div class="ops-actions" role="group" aria-label="Rule set">
+              <button type="button" class="ops-chip" data-bu-rules="comm">Commutativity</button>
+              <button type="button" class="ops-chip" data-bu-rules="assoc">Associativity</button>
+              <button type="button" class="ops-chip" data-bu-rules="both">Both</button>
+            </div>
+          </div>
+          <canvas class="lesson-chart" id="bu-canvas" role="img" aria-label="E-nodes in the e-graph after each saturation round, log scale, for commutativity only, associativity only and both"></canvas>
+          <p class="ops-meta" style="display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-2)">
+            <span><span class="ops-dot" style="background: var(--cat-2)"></span> Commutativity only</span>
+            <span><span class="ops-dot" style="background: var(--cat-5)"></span> Associativity only</span>
+            <span><span class="ops-dot" style="background: var(--accent-500)"></span> Both</span>
+          </p>
+          <div class="lesson-readout" id="bu-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="bu-kpis"></div>
+          <div class="lesson-slider">
+            <label for="bu-n">Terms in the sum, n</label>
+            <input id="bu-n" type="range" min="3" max="8" step="1" value="6">
+            <output for="bu-n" id="bu-n-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Commutativity only (n = 6):</strong> 11 classes, 16 e-nodes, saturated in 2 rounds. Each + node just gains its mirror image: 2n − 1 classes and 3n − 2 e-nodes.</li>
+              <li><strong>Associativity only:</strong> 21 classes, 41 e-nodes. Every contiguous run of terms becomes a class, n(n + 1)/2 = 21 of them. The e-node count overshoots (44 after round 4) and then drops to 41 as rebuilding finds duplicates.</li>
+              <li><strong>Both, n = 6:</strong> every non-empty subset of the six terms becomes a class: 2<sup>6</sup> − 1 = 63 classes and 608 e-nodes, exactly 3<sup>6</sup> − 2<sup>7</sup> + 1 + 6. The root represents 30,240 different terms.</li>
+              <li><strong>Both, n = 8:</strong> 255 classes and 6,058 e-nodes after 7 rounds, representing 17,297,280 terms (8! × 429). Matching does 262,710 e-node visits over the run. Add one more term and the e-graph roughly triples. This is why real systems treat associativity and commutativity specially, or bound the run.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Part 7 · The catch</span><h2 class="ops-title">Blow-up, scheduling and other limits</h2></div>
+          </div>
+          <p class="lesson-lead">Equality saturation trades the phase-ordering problem for a resource problem. The e-graph can grow faster than anything can search it.</p>
+          <p><strong>Why it explodes.</strong> With associativity and commutativity, a sum of n distinct terms ends up with one class per non-empty subset of the terms (2<sup>n</sup> − 1) and one e-node per way of splitting each subset into two ordered non-empty parts. That totals 3<sup>n</sup> − 2<sup>n+1</sup> + 1 e-nodes for the + operators. The simulator and the script both hit that number exactly. Matching cost grows faster still, because every round re-matches every rule against the whole e-graph.</p>
+          <p><strong>Why it may never stop.</strong> Some rule sets generate infinitely many genuinely new classes, like <code>a = 2 × (a ÷ 2) = …</code> in preset 8, or any rule that builds a bigger term from a smaller one (x → x + 0). A cycle inside one class is fine. Endless new classes are not.</p>
+          <p><strong>What people do about it:</strong></p>
+          <ul>
+            <li><strong>Budgets.</strong> egg's runner stops at an iteration, node or time limit. You extract the best program found so far.</li>
+            <li><strong>Schedulers.</strong> egg's default <code>BackoffScheduler</code> bans a rule whose search returns more matches than its limit (1,000 by default) for a few rounds (5 by default), then doubles both its limit and its next ban. Its documentation says this stops "explosive rules like associativity" from taking an unfair share.</li>
+            <li><strong>Phases and rule sets.</strong> Run cheap simplifying rules to saturation, then expanding rules for a few rounds, then simplify again. Isaria (ASPLOS 2024) uses phased saturation of this kind; egglog has named rule sets and schedules.</li>
+            <li><strong>Guidance.</strong> Kœhler and colleagues' guided equality saturation (POPL 2024) lets a person give <em>sketches</em>, partial programs with holes, as stepping stones. Plain saturation was used to search for seven matrix-multiplication optimisations in the Rise language. It found only the first two, and the second took over an hour and 35 GB; the rest ran out of 60 GB of memory. With at most three sketches, all seven were found in under 10 s using under 0.5 GB.</li>
+            <li><strong>Special treatment of AC.</strong> Represent sums and products as flattened multisets, or canonicalise them, instead of letting rewrite rules enumerate every bracketing and order.</li>
+            <li><strong>Don't saturate at all.</strong> Cranelift's ægraphs (below) apply rules eagerly, once, in a single pass, so time is predictable.</li>
+          </ul>
+          <p><strong>Soundness is your problem.</strong> An e-graph faithfully applies whatever you tell it. A wrong rule, or a right rule missing its side condition (<code>x ÷ x → 1</code> when x might be 0, or floating-point rules that ignore NaN and rounding), merges classes that aren't equal, and extraction may happily pick the wrong program. Ruler (OOPSLA 2021) attacks this by synthesising rule sets and checking candidates, rather than relying on hand-written rules.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Part 8 · The database view</span><h2 class="ops-title">egglog: e-graphs meet Datalog</h2></div>
+          </div>
+          <p class="lesson-lead"><span class="term" data-def="A logic programming language of rules of the form 'if these facts hold, derive that fact', evaluated bottom-up to a fixed point. Used for program analysis, for example points-to analysis.">Datalog</span> derives new facts from rules until nothing new appears. Equality saturation derives new equalities from rules until nothing new appears. egglog (Zhang, Wang, Flatt, Cao, Zucker, Rosenthal, Tatlock and Willsey, PLDI 2023) merges the two into one system.</p>
+          <p><strong>The e-graph as a database.</strong> Each operator is a table that maps child class ids to a result class id: the <code>Mul</code> table holds rows (c0, c1) → c2. Because each operator applied to the same canonical children must give one class, every table is a function, a <em>functional dependency</em>. Rebuilding is just repairing violations of those dependencies after ids are merged: when two rows end up with the same canonical inputs, their outputs are unified. Matching a rule's left side is a join, which brings in relational e-matching for free.</p>
+          <p><strong>What Datalog brings.</strong> <span class="term" data-def="A Datalog evaluation trick: in each round, only look for matches that use at least one fact that is new since the last round, instead of re-deriving everything from scratch.">Semi-naive evaluation</span> only looks for matches involving something new since the last round, instead of re-matching the whole database. Functions can carry ordinary values, such as an integer cost or an interval, with a <code>:merge</code> expression saying how to combine two values when their rows are unified. That covers what egg needed analyses for. Rules can derive arbitrary facts, not just equalities, so a program analysis and an optimiser can feed each other in one fixed point.</p>
+          <p>Here is the running example in egglog. A rewrite is sugar for a rule: <code>(rewrite p1 p2)</code> means "for every match of p1, union it with p2". Run with egglog 14.0.0 (through its Python bindings), it stops after four rounds, the last of which changes nothing, and extracts <code>(Var "a")</code>. The check passes.</p>
+          <div class="eg-code" role="region" aria-label="egglog program" tabindex="0">(datatype Math
+  (Num i64)
+  (Var String)
+  (Mul Math Math)
+  (Div Math Math)
+  (Shl Math Math))
+
+(rewrite (Mul x (Num 2)) (Shl x (Num 1)))
+(rewrite (Div (Mul x y) z) (Mul x (Div y z)))
+(rewrite (Div x x) (Num 1))        ; only sound when x is not 0
+(rewrite (Mul x (Num 1)) x)
+
+(let $e (Div (Mul (Var "a") (Num 2)) (Num 2)))
+(run 10)
+(extract $e)                       ; prints (Var "a")
+(check (= $e (Var "a")))</div>
+          <p><strong>Numbers from the paper.</strong> egglog's core was about 4,200 lines of Rust. On egg's mathematics benchmark for 100 rounds, egglog without semi-naive evaluation was 3.34× faster than egg, and with it 9.27× faster. On a points-to analysis it ran 4.96× faster than Soufflé, a fast Datalog engine (the comparison involved a patched encoding). Plugged into Herbie on its 289-benchmark suite, it took 73.91 minutes against egg's 81.91, with results more accurate in 104 cases and less accurate in 135, because it explores differently.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Part 9 · Who uses this</span><h2 class="ops-title">Applications, from floating point to production compilers</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">System</th><th scope="col">What the e-graph does</th><th scope="col">Headline result (as reported)</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Herbie</strong> (PLDI 2015)</td><td>Rewrites floating-point expressions to reduce rounding error; e-graphs for simplification.</td><td>Moving to egg made simplification over 3,000× faster than Herbie's original simplifier; it fell from 98.1% of run time to under 5%.</td></tr>
+              <tr><td><strong>TENSAT</strong> (MLSys 2021)</td><td>Rewrites deep-learning computation graphs; ILP extraction.</td><td>Up to 16% faster graphs than TASO, found 48× faster on average.</td></tr>
+              <tr><td><strong>Szalinski</strong> (PLDI 2020)</td><td>Shrinks the flat CAD programs (CSG) that mesh decompilers produce into editable ones with map and fold.</td><td>Shrinks large models in seconds; adds "inverse transformations" to the e-graph speculatively.</td></tr>
+              <tr><td><strong>Ruler</strong> (OOPSLA 2021)</td><td>Uses equality saturation to <em>infer</em> rewrite rules, pruning ones already implied by others.</td><td>5.8× smaller rule sets, 25× faster than a similar CVC4-based tool, without losing proving power.</td></tr>
+              <tr><td><strong>Cranelift ægraphs</strong> (Wasmtime)</td><td>A production code generator's mid-end optimiser.</td><td>Described as "used in production as part of Wasmtime".</td></tr>
+              <tr><td><strong>Diospyros</strong> (ASPLOS 2021)</td><td>Vectorises DSP kernels: symbolic evaluation, then equality saturation over vector instructions.</td><td>3.1× faster than vendor DSP libraries on average.</td></tr>
+              <tr><td><strong>Isaria</strong> (ASPLOS 2024)</td><td>Generates the vectorising compiler itself from an instruction-set description, with synthesised rules.</td><td>Up to 6.9× faster than DSP libraries.</td></tr>
+              <tr><td><strong>Glenside</strong> (MAPS 2021)</td><td>A pure tensor IR whose rewrites map program fragments to hardware accelerator calls.</td><td>Automatically discovers layout transforms such as im2col.</td></tr>
+              <tr><td><strong>Denali</strong> (PLDI 2002)</td><td>An early superoptimiser: saturate an e-graph with arithmetic and architectural rewrites, then a SAT solver picks the machine code.</td><td>Near-optimal assembly, for straight-line code only.</td></tr>
+              <tr><td><strong>Luminal</strong> (2026, company talk)</td><td>An ML compiler built on egglog that extracts candidate kernels and profiles them on hardware.</td><td>Self-described as a "Series-A startup using eqsat based compiler for ML".</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <p><strong>Cranelift's ægraphs, in more detail,</strong> because they show what changes when an e-graph has to run inside a fast production compiler rather than a research tool. Chris Fallin's EGRAPHS 2023 talk and the accepted Bytecode Alliance RFC describe a design that drops saturation altogether. Rules are applied <em>eagerly</em> as each value is created, and each rule's results are visited once. E-classes are <em>persistent and immutable</em>: instead of mutating a class, a merge creates a "union node" whose two children are the alternatives, so a class is a small tree of union nodes and the graph stays acyclic. Then a single pass picks the best alternative in each class and <em>elaborates</em> the result back into the compiler's ordinary instruction list, placing each value where it's needed (the RFC argues this round trip subsumes global value numbering, loop-invariant code motion and rematerialisation). The slides' summary is blunt: "Cycles preclude single pass". The cost is that ægraphs can miss rewrites that full saturation would find; the gain is predictable compile time. The RFC reported compile time slightly better or worse depending on the benchmark and configuration.</p>
+          <p><strong>Where you'll meet the ideas.</strong> In compilers (instruction selection, peephole optimisation, superoptimisation), in ML compilers (tensor graph rewriting, kernel fusion), in hardware design (datapath and accelerator mapping), in CAD (Szalinski), in theorem provers and SMT solvers (the original use), and in program synthesis and verification. The community gathers at egraphs.org, the EGRAPHS workshop at PLDI, a Zulip chat, monthly community talks, and Zucker's "Awesome E-graphs" reading list.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Special focus · Parallelism</span><h2 class="ops-title">Parallelism and e-graphs, in both directions</h2></div>
+          </div>
+          <p class="lesson-lead">"Parallel e-graphs" can mean two quite different things, and the literature mixes them. <strong>(A)</strong> Making the e-graph engine itself run on many cores, GPUs or machines, so saturation finishes sooner. <strong>(B)</strong> Using an e-graph, on one core or many, to <em>discover</em> programs that run in parallel: merged tensor operations, vector instructions, multi-threaded loops. Each part below ends with an honest research-versus-production table.</p>
+
+          <h3>A · Making the e-graph engine parallel</h3>
+          <p><strong>Where the time goes.</strong> Matching dominates. The relational e-matching paper measured it at 60–90% of total run time, and egg's authors call search "the bulk of running time". Matching only reads the e-graph, and egg's phase separation means no write happens until every match of the round has been found. So matching is <em>embarrassingly parallel</em>: hand different rules, or different e-classes, to different threads. The egg paper says exactly this, though egg itself runs single-threaded.</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    S["Frozen e-graph"] --> T1["Thread 1 match"]
+    S --> T2["Thread 2 match"]
+    S --> T3["Thread 3 match"]
+    T1 --> Q["Match list"]
+    T2 --> Q
+    T3 --> Q
+    Q --> A["Apply"]
+    A --> R["Rebuild"]
+    R --> S
+    class A accent
+    class R accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The shape every parallel equality-saturation engine so far has: a parallel read-only phase fanning out over a frozen e-graph, then a write phase (highlighted) that mutates shared state. How much of the write phase can also be spread out decides the overall speedup.</p>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Phase</th><th scope="col">Touches</th><th scope="col">Parallel?</th><th scope="col">What has been measured</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Match</strong></td><td>Reads classes, e-nodes, union-find</td><td>Yes, by rule, by class, or both</td><td>Near-linear speedup on large e-graphs (Zyguła and Kaczmarski, ICCS 2026; Foresight, CC 2026)</td></tr>
+              <tr><td><strong>Apply</strong></td><td>Writes hashcons, adds classes, unions</td><td>Hard: every thread writes the same tables</td><td>ICCS 2026: no gain over sequential. Foresight: building the commands scales, but hashcons updates stay sequential</td></tr>
+              <tr><td><strong>Rebuild</strong></td><td>Writes; merges cascade upward</td><td>Mostly serial</td><td>Foresight: at 8 threads, class unification is 30% of total time and caps the speedup</td></tr>
+              <tr><td><strong>Extract</strong></td><td>Reads; fixed point over classes</td><td>Yes, for large e-graphs</td><td>ICCS 2026: worthwhile mainly on large instances. SmoothE: extraction on a GPU</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <p><strong>A trap: <code>find</code> writes.</strong> Path compression rewrites parent pointers <em>during a read</em>. Two threads matching at once can both be compressing the same path. Options: skip compression during the parallel phase, make the union-find thread-safe with atomic parent updates (Foresight's choice), or design a lock-free one. Zyguła and Kaczmarski contribute a general-purpose parallel union-find with lock-free path compression, built on relaxed atomic operations arranged so that threads always see valid pointers within the structure.</p>
+          <p><strong>Batching is the enabler.</strong> Deferred rebuilding, egg's original speed trick, is also what makes parallelism possible. Because invariants only need to hold at round boundaries, threads can produce <em>commands</em> ("add this e-node, union these two classes") without touching the e-graph, and a later step applies them in bulk. Foresight (Van der Cruysse, Zayed, Peng and Dubach, CC 2026) is built around this. Parallel e-matching runs over a thread-safe e-graph, and rewriting is done with deferred commands applied in batches. On its benchmarks with 8 threads, rule matching and command generation scale nearly linearly, but whole-saturation speedup levels off: 1.7× on one benchmark (stencil2d) and 2.6× on another (80mm), because hashcons updates and class unification stay serial. Its headline "almost 16×" is something else: a re-implementation of an existing idiom-recognition system against the original, with algorithmic changes as well as threads.</p>
+          <p><strong>A careful negative result.</strong> Zyguła and Kaczmarski (ICCS 2026) parallelised egg 0.9.5 with Rayon on up to 32 cores, using randomly generated expressions of up to 10<sup>6</sup> nodes (with associativity, commutativity and distributivity left out to keep growth bounded). Matching parallelised well. On the largest, least-shared inputs, total time came close to the best Amdahl's law allows. Extraction gained substantially on large instances. Rule application did not beat the sequential baseline, because its time is spent in the effectively single-threaded update of the e-graph. Their conclusion: substantially faster rule application needs "a different e-graph architecture rather than a local optimization of the current one".</p>
+          <p><strong>Smaller experiments point the same way.</strong> Edmund Goodman's Cambridge mini-project (January 2025) used Rayon's <code>par_iter</code> to search egg's rules in parallel. In his profile, searching was 36.6% of samples. He found that the default <code>BackoffScheduler</code> isn't thread-safe (<code>Sync</code>) because of its shared mutable state, and the gains were bounded by Amdahl's law. egglog has a <code>-j</code> option for multiple threads; its own README calls this "relatively new" and says "most users just run egglog single-threaded".</p>
+          <p><strong>GPUs and clusters.</strong> On GPUs, the one verified result is <em>extraction</em>: SmoothE runs a relaxed, differentiable extraction in PyTorch, 8–37× faster than ILP solvers at comparable quality on most of its benchmarks. I could not find a peer-reviewed GPU equality-saturation engine (GPU e-matching plus GPU rebuild), nor any distributed or sharded e-graph system. One obscure Rust crate claims GPU saturation, but I couldn't verify it, so it isn't listed. The obstacle is structural. A merge can make e-nodes congruent anywhere in the graph, so a shard can't rebuild without hearing from the others, and the union-find is one global structure. Treat parallel and distributed e-graphs as open research.</p>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">(A) Technique</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+              <tr><td>Phase-separated, read-only matching</td><td><strong>Production design</strong> (egg, egglog). Running it in parallel is prototyped (Goodman 2025) and an <strong>experimental option</strong> in egglog (<code>-j</code>).</td></tr>
+              <tr><td>Deferred commands, thread-safe e-graph (Foresight)</td><td><strong>Research</strong> (CC 2026), a Scala library.</td></tr>
+              <tr><td>Lock-free union-find, parallel extraction (ICCS 2026)</td><td><strong>Research.</strong></td></tr>
+              <tr><td>GPU extraction (SmoothE)</td><td><strong>Research</strong> (ASPLOS 2025).</td></tr>
+              <tr><td>GPU saturation; distributed or sharded e-graphs</td><td><strong>No verified system found.</strong> Open problem.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="par-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · (A) A cost model built on the engine's real operation counts</span><h2 class="ops-title" id="par-title">Where does parallel saturation stall?</h2></div>
+          </div>
+          <p class="lesson-lead">The engine above counts its work while it saturates the sum <code>a1 + … + an</code> with commutativity and associativity: e-nodes visited while matching (1 unit each), adds and unions while applying (2 units each), and classes repaired while rebuilding (2 units each). This widget replays those counts on P imaginary threads. Matching is split into one chunk per (rule, e-class), the biggest first, each onto the least-busy thread. A fraction of the apply work can be spread over the threads, and rebuild stays on one. Every extra thread costs 8 units per round for spawning and synchronising. It's a model with made-up weights, not a benchmark.</p>
+          <div class="ops-actions" role="group" aria-label="Parallel presets">
+            <button type="button" class="ops-chip" data-par-preset="match">1 · Parallel matching only</button>
+            <button type="button" class="ops-chip" data-par-preset="more">2 · Throw 32 threads at it</button>
+            <button type="button" class="ops-chip" data-par-preset="batched">3 · Batched, mostly parallel apply</button>
+            <button type="button" class="ops-chip" data-par-preset="tiny">4 · A tiny e-graph</button>
+          </div>
+          <canvas class="lesson-chart" id="par-lanes" role="img" aria-label="Timeline of the whole modelled run on one thread and on P threads: each round's matching chunks per thread, then the apply, rebuild and overhead work"></canvas>
+          <p class="ops-meta" style="display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-2)">
+            <span><span class="ops-dot" style="background: var(--accent-500)"></span> Matching chunks</span>
+            <span><span class="ops-dot" style="background: var(--cat-2)"></span> Apply, spread out</span>
+            <span><span class="ops-dot" style="background: var(--warning)"></span> Apply, serial</span>
+            <span><span class="ops-dot" style="background: var(--cat-5)"></span> Rebuild (serial)</span>
+            <span><span class="ops-dot" style="background: var(--chart-muted)"></span> Thread overhead</span>
+          </p>
+          <canvas class="lesson-chart" id="par-curve" role="img" aria-label="Modelled speedup against number of threads, with the ideal line and the Amdahl ceiling" style="margin-top: var(--space-4)"></canvas>
+          <p class="ops-meta" style="display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-2)">
+            <span><span class="ops-dot" style="background: var(--chart-muted)"></span> Ideal (speedup = threads)</span>
+            <span><span class="ops-dot" style="background: var(--accent-500)"></span> Modelled speedup</span>
+            <span><span class="ops-dot" style="background: var(--warning)"></span> Ceiling with infinite threads</span>
+          </p>
+          <div class="lesson-readout" id="par-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="par-kpis"></div>
+          <div class="lesson-slider">
+            <label for="par-n">Terms in the sum, n</label>
+            <input id="par-n" type="range" min="3" max="8" step="1" value="8">
+            <output for="par-n" id="par-n-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="par-p">Threads, P</label>
+            <input id="par-p" type="range" min="1" max="32" step="1" value="8">
+            <output for="par-p" id="par-p-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="par-f">Apply work that can be spread</label>
+            <input id="par-f" type="range" min="0" max="1" step="0.05" value="0">
+            <output for="par-f" id="par-f-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Parallel matching only (n = 8, 8 threads):</strong> matching is 80.8% of the serial work, so Amdahl's law caps the speedup at 1 ÷ 0.192 = 5.21× however many threads you add. Eight threads give 3.40×, almost exactly the textbook 1 ÷ (0.192 + 0.808 ÷ 8) = 3.41×.</li>
+              <li><strong>Throw 32 threads at it:</strong> only 4.08×. The serial apply and rebuild now take most of each round. This is the plateau the ICCS 2026 and Foresight papers describe.</li>
+              <li><strong>Batched, mostly parallel apply (70% of apply spread):</strong> 8 threads now give 5.59×, and the ceiling rises to 16.6×. This is Foresight's bet: turn writes into batched commands so more of them can be shared out.</li>
+              <li><strong>A tiny e-graph (n = 3):</strong> only 264 units of work in all, so 8 threads' overhead makes it <em>slower</em>, 0.83×. Small e-graphs aren't worth parallelising, which the ICCS paper also observed.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Special focus · Parallelism, continued</span><h2 class="ops-title">B · Using e-graphs to find parallel or faster programs</h2></div>
+          </div>
+          <p class="lesson-lead">Here the e-graph isn't parallel at all. It's the search space, and the programs it finds are. The trick is always the same: put rewrites that expose parallelism (merging operations, packing lanes, splitting loops across threads) into the rule set, and teach the <em>cost function</em> what the hardware rewards.</p>
+          <p><strong>Merging tensor operations: TENSAT.</strong> Yang, Phothilimthana, Wang, Willsey, Roy and Pienaar (MLSys 2021) put deep-learning computation graphs into egg. One key rule is a <em>multi-pattern</em>: two matrix multiplications that share an input, X·W1 and X·W2, equal one matrix multiplication against the concatenated weights followed by a split. One big multiply keeps a GPU busier than two small ones. Multi-pattern rules made the e-graph grow double-exponentially, so TENSAT applied them for only one round (k<sub>multi</sub> = 1). It extracts with ILP plus cycle filtering, which sped the ILP up by 10–1,000×. Results on a T4 GPU: graphs up to 16% faster than the TASO optimiser's, found 48× faster on average, and up to 68.9% faster than the unoptimised graph (NasRNN).</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    subgraph B["Before"]
+        X1["X"] --> M1["matmul W1"]
+        X1 --> M2["matmul W2"]
+    end
+    subgraph A["After"]
+        X2["X"] --> MM["matmul W1‖W2"]
+        MM --> SP["split"]
+    end
+    B -->|"same e-class"| A
+    class MM accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">TENSAT's matmul-merging multi-pattern rule. Both versions end up in the e-graph; ILP extraction keeps the merged one (highlighted) only when the cost model says the bigger multiply beats two small ones on the target GPU.</p>
+          <p><strong>Vector lanes: Diospyros and Isaria.</strong> Diospyros (VanHattum, Nigam, Lee, Bornholt and Sampson, ASPLOS 2021) symbolically evaluates a DSP kernel such as a small matrix multiply into scalar expressions, then uses equality saturation with rules that pack scalar operations into vector instructions. Extraction picks the cheapest vector program. It reports 3.1× faster code than vendor DSP libraries on average. Isaria (Thomas and Bornholt, ASPLOS 2024) automates the compiler itself: from a description of an instruction set it synthesises the rewrite rules (Ruler-style) and organises them into phases, producing vectorising compilers whose code is up to 6.9× faster than DSP libraries.</p>
+          <p><strong>Accelerators: Glenside.</strong> Smith and colleagues (MAPS 2021) designed a pure tensor IR around "access patterns" so that low-level, layout-aware rewrites can map pieces of a program onto hardware accelerator calls. Equality saturation rediscovered classic layout transformations such as im2col on its own.</p>
+          <p><strong>Loops and threads: guided equality saturation.</strong> Rise's matrix-multiplication case study needs a chain of rewrites (blocking, vectorisation, loop permutation, array packing, cache blocking, and multi-threading) to reach a fast parallel program. Unguided saturation runs out of memory long before the end. With a few sketches that say roughly what the program should look like, all seven versions were found in seconds (Part 7). The lesson: e-graphs <em>can</em> represent parallel schedules, but long chains of rewrites that are individually unprofitable need guidance.</p>
+          <p><strong>Scheduling inside extraction.</strong> Whether a rewrite pays off often depends on how instructions overlap, not on their individual costs. A 2026 EGRAPHS workshop paper by Hong, Soi and Aiken, "Scheduling Modulo Equality", folds instruction scheduling into an ILP extraction step. It reports up to 2.15× speedups over optimised baselines on polynomial evaluation and prefix-sum workloads. ACC Saturator (Matsumura, Garcia De Gonzalo and Peña, an arXiv preprint) applies equality saturation to OpenACC and OpenMP GPU kernels and reports up to 2.23× (NVHPC compiler) and 5.08× (GCC) on an A100.</p>
+          <p><strong>In industry.</strong> In a talk posted on egraphs.org (17 September 2026), Luminal's engineers described their compiler. It embeds egglog in Rust, represents tensors with their sharding and layout, extracts candidate kernels, and profiles them on real hardware rather than trusting a static cost model. Its own slide calls Luminal a "Series-A startup using eqsat based compiler for ML". That's the company's account; I found no independent evaluation.</p>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">(B) System</th><th scope="col">Parallelism it finds</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+              <tr><td>TENSAT</td><td>Merged tensor ops, better GPU use</td><td>Research (MLSys 2021), built on egg</td></tr>
+              <tr><td>Diospyros, Isaria</td><td>SIMD vector lanes on DSPs</td><td>Research (ASPLOS 2021, 2024)</td></tr>
+              <tr><td>Glenside</td><td>Accelerator calls, data layout</td><td>Research (MAPS 2021)</td></tr>
+              <tr><td>Guided eqsat in Rise</td><td>Vectorised, multi-threaded loop nests</td><td>Research (POPL 2024)</td></tr>
+              <tr><td>Scheduling Modulo Equality</td><td>Instruction-level overlap</td><td>Workshop paper (EGRAPHS 2026)</td></tr>
+              <tr><td>ACC Saturator</td><td>Faster GPU directive kernels</td><td>Preprint (arXiv)</td></tr>
+              <tr><td>Luminal</td><td>Fused, sharded ML kernels</td><td><strong>Production, self-reported</strong></td></tr>
+              <tr><td>Cranelift ægraphs</td><td>None directly (scalar mid-end)</td><td><strong>Production</strong> (Wasmtime)</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Saturate (a × 2) ÷ 2 on paper</h2></div>
+          </div>
+          <p class="lesson-lead">Class ids as the engine assigns them, so you can check each step against the simulator and the practice script.</p>
+          <p><strong>1. Build.</strong> Add bottom up, looking each e-node up in the hashcons first. <code>a</code> → c0. <code>2</code> → c1. <code>×(c0, c1)</code> → c2. <code>÷(c2, c1)</code> → c3; the second <code>2</code> is a hashcons hit on c1. Four classes, four e-nodes.</p>
+          <p><strong>2. Round 1, match.</strong> <code>?x × 2</code> matches in c2 with x = c0. <code>(?x × ?y) ÷ ?z</code> matches in c3 with x = c0, y = c1, z = c1: the ÷ e-node's first child, c2, contains a × whose children bind x and y. <code>?x ÷ ?x</code> needs both children of a ÷ in the same class: c3's ÷ has children c2 and c1, so no match. <code>?x × 1</code>: there is no 1 yet. Two matches.</p>
+          <p><strong>3. Round 1, apply.</strong> Shift: add <code>1</code> → c4, add <code>&lt;&lt;(c0, c4)</code> → c5, union(c2, c5). The smaller id stays as the representative, so c5's parent becomes c2. Reassociate: add <code>÷(c1, c1)</code> → c6, add <code>×(c0, c6)</code> → c7, union(c3, c7). Now there are 6 classes and 8 e-nodes. Rebuild: no two parents became identical, so nothing more merges.</p>
+          <p><strong>4. Round 2.</strong> <code>?x ÷ ?x</code> now matches c6 (both children c1). Instantiate <code>1</code>: the hashcons says c4 already exists, so no new e-node, just union(c4, c6). Five classes. The two earlier matches fire again, but their right-hand sides are already present: no change.</p>
+          <p><strong>5. Round 3.</strong> c3 holds <code>×(c0, c6)</code>, and c6 is now part of c4, which contains <code>1</code>. So <code>?x × 1</code> matches with x = c0 and union(c3, c0) merges the root with <code>a</code>. Four classes. Round 4 finds the same four matches and changes nothing: saturated.</p>
+          <p><strong>6. The final e-graph.</strong> c0 = {<code>a</code>, <code>c0 × c4</code>, <code>c2 ÷ c1</code>}, c1 = {<code>2</code>}, c2 = {<code>c0 × c1</code>, <code>c0 &lt;&lt; c4</code>}, c4 = {<code>1</code>, <code>c1 ÷ c1</code>}. c0 contains an e-node whose child is c0 itself, so it represents infinitely many terms.</p>
+          <p><strong>7. Extract (cycles model: leaves 0, × 4, ÷ 8, &lt;&lt; 1).</strong> c1: 0. c4: min(<code>1</code> = 0, <code>2 ÷ 2</code> = 8) = 0. c0: <code>a</code> = 0. c2: min(4 + 0 + 0, 1 + 0 + 0) = 1. Root = c0 = 0, the term <code>a</code>. If you had stopped after round 1, the root c3 would be min(<code>c2 ÷ c1</code> = 8 + 1 + 0 = 9, <code>c0 × c6</code> = 4 + 0 + 8 = 12) = 9: <code>(a &lt;&lt; 1) ÷ 2</code>.</p>
+          <p><strong>8. Congruence by hand.</strong> Add <code>f(a)</code> and <code>f(b)</code>: classes {a}, {f(a)}, {b}, {f(b)}. Union a and b. Before rebuild, f(a) and f(b) are still in separate classes (the script prints <code>False</code>). Rebuild repairs the merged class: its parent list holds <code>f(a)</code> and <code>f(b)</code>, which both canonicalise to <code>f(c)</code>. A duplicate, so their classes are merged: 1 congruent merge, and now <code>True</code>.</p>
+          <p><strong>9. Count the AC blow-up for n = 4.</strong> One class per subset of size ≥ 1: 2<sup>4</sup> − 1 = 15. A subset of size k has 2<sup>k</sup> − 2 ordered ways to split into two non-empty parts. That gives 6 subsets × 2 + 4 × 6 + 1 × 14 = 12 + 24 + 14 = 50 e-nodes for +, plus 4 leaves: <strong>54</strong>, which is 3<sup>4</sup> − 2<sup>5</sup> + 1 + 4. The root represents 4! × 5 = <strong>120</strong> terms: 4! orders of the leaves times the 5 ways to bracket four leaves (a Catalan number).</p>
+          <p><strong>10. Greedy versus sharing.</strong> P = min(<code>x(S)</code> = 1 + 10, <code>p</code> = 7) = 7, and likewise Q = 7, so greedy pays 1 + 7 + 7 = <strong>15</strong>. Choosing <code>x(S)</code> and <code>y(S)</code> and paying for S once costs 1 + 1 + 1 + 10 = <strong>13</strong>.</p>
+          <p><strong>11. Amdahl.</strong> If matching is p = 0.808 of the work and spreads perfectly over P = 8 threads, the speedup is 1 ÷ ((1 − p) + p ÷ P) = 1 ÷ (0.192 + 0.101) = <strong>3.41×</strong>, and never more than 1 ÷ 0.192 = <strong>5.21×</strong>. The parallel widget's model gives 3.40×: the chunk imbalance and thread overhead barely matter at this size.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the binder picture breaks
+          </div>
+          <ul class="lesson-breaks">
+            <li><strong>The binder never runs out of paper; real memory does.</strong> The binder is honest about one thing, that nothing is ever erased, but it hides how quickly cards multiply. Most production uses bound the run or avoid saturation altogether.</li>
+            <li><strong>"Equal" is only as true as your rules.</strong> A synonym binder tolerates near-synonyms. An e-graph treats one unsound rule as gospel and merges everything above it. Machine integers, floats and division by zero all need side conditions.</li>
+            <li><strong>Reading off "the shortest combination" isn't simple.</strong> With sharing, non-additive hardware costs, or scheduling effects, the best choice per slot is not the best whole program. Exact extraction is NP-hard.</li>
+            <li><strong>Programs aren't just expressions.</strong> Loops, control flow, memory and side effects don't fit a pure term tree. Peggy needed special program expression graphs, and Cranelift keeps side-effecting instructions in an ordinary skeleton and uses an e-graph only for the pure values.</li>
+            <li><strong>The simulator's costs and the parallel model's weights are invented.</strong> They show the shape of the trade-offs, not real cycle counts or real speedups.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <p><strong>A colleague adds commutativity of × to your optimiser's rules and the e-graph run never finishes. What do you do?</strong></p>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Not finishing isn't a bug in the e-graph. With reassociation, commutativity lets it derive infinitely many true but useless equalities (preset 8). The data structure is doing exactly what the rules say.">Look for the bug in the e-graph library</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Bound the run with iteration, node or time limits and extract the best found so far (it still finds a in preset 8), use a backoff scheduler so commutativity can't dominate, run it in a later phase, or handle AC specially. Saturation is a luxury, not a requirement.">Bound the run, schedule the rule, or treat AC specially, then extract the best so far</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Some rule sets have no finite saturation, so a bigger machine just runs out of memory later.">Give it more memory and let it saturate</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <p><strong>Your rule set contains <code>?x ÷ ?x → 1</code>. Is that a problem in an e-graph, which never deletes the original?</strong></p>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Keeping the original doesn't help: the rule merges x ÷ x into the class of 1, so extraction can return 1, and every expression built on that class is merged too.">No, the original is still there, so nothing is lost</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="It's unsound when x can be 0, and the merge is permanent and spreads upward through congruence. Guard it with a condition backed by an analysis that proves x ≠ 0 (an e-class analysis in egg, a fact in egglog).">Yes, it's false when x = 0, and the merge spreads; it needs a proven x ≠ 0 condition</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Correctness, not speed, is the issue. The rule is actually cheap to apply.">Only for performance; it matches too often</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <p><strong>You parallelise e-matching over 32 cores and saturation gets 4× faster, not 32×. Most likely reason?</strong></p>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Amdahl's law: if matching is around 80% of the work, the serial apply and rebuild cap the speedup near 5× (preset 2 gives 4.08× at 32 threads). To go further, the write phase must be batched and parallelised too, as Foresight attempts.">Apply and rebuild are still serial, so Amdahl's law caps it</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Matching is read-only after phase separation, so it parallelises well. Both 2026 papers measured near-linear scaling of matching on large e-graphs.">E-matching can't really be parallelised</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A GPU doesn't remove the serial write phase. The only verified GPU result so far is for extraction.">You need a GPU instead of CPU cores</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <p><strong>Greedy extraction returns a program that computes the same expensive subterm twice through two different routes. Why?</strong></p>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Rebuilding concerns congruence, not cost. The e-graph is fine.">Rebuild didn't finish</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Greedy minimises tree cost class by class, counting a shared subterm once per use and choosing each class alone. When sharing matters, use DAG-aware extraction such as ILP (TENSAT), a treewidth-based exact method, or a relaxation like SmoothE (15 vs 13 in the practice script).">Greedy scores each class separately with tree costs, so it can't see the benefit of sharing</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="More rounds add more options. The flaw is in how the options are chosen.">Saturation stopped too early</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <p><strong>A JIT compiler team wants e-graph optimisation but must compile each function in milliseconds. What design fits?</strong></p>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Run times can vary wildly with input, and some rule sets never saturate: unacceptable in a JIT.">Full equality saturation to a fixed point</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="That's Cranelift's ægraph: rules applied eagerly as values are created, immutable classes built from union nodes, an acyclic graph, one extraction-and-elaboration pass. It gives up some optimality for predictable time.">Eager, single-pass rewriting on an acyclic e-graph, like Cranelift's ægraphs</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That's the phase-ordering problem the e-graph was meant to remove, and it gives up the benefit entirely.">Skip the e-graph and hand-order the passes</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <p><strong>Is TENSAT an example of a parallel e-graph engine?</strong></p>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="TENSAT runs equality saturation in egg, which runs single-threaded. It's the output graphs that run on a GPU.">Yes, it runs equality saturation on a GPU</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="It's sense (B): the e-graph is the search space, and rules like merging two matmuls that share an input expose more parallel work for the GPU. The engine's own parallelism is sense (A).">No: it uses an e-graph to find tensor graphs that use parallel hardware better</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Build an e-graph from scratch in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, about 400 lines, standard library only. It contains a union-find, an e-graph with a hashcons and parent lists, deferred rebuilding, backtracking e-matching, saturation, greedy extraction, a brute-force DAG-optimal extractor, and a thread-pool check that parallel matching agrees with serial matching. It uses the same rules and class numbering as the simulator, so the numbers match.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/egraph-exercise.py" download="egraph-exercise.py">Download egraph-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 egraph-exercise.py</code> · about two seconds</span>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Predict, then run</span><strong>Section 1 does union(1, 2), union(3, 4), union(2, 4) on ids 0–5. Write down the parent array before and after find(4).</strong>
+              <details><summary>What it printed</summary><p>Parents after the unions: [0, 1, 1, 1, 3, 5]. find(4) = 1, find(5) = 5. After path compression: [0, 1, 1, 1, 1, 5]. Id 4 now points straight at the root.</p></details></li>
+            <li><span class="ops-label">Task 2 · Phase ordering</span><strong>Section 2 rewrites in place in three orders. Which ones reach <code>a</code>?</strong>
+              <details><summary>What it printed</summary><p>Shift first: <code>((a * 2) / 2) =&gt; ((a &lt;&lt; 1) / 2)</code>, no rule applies. Reassociate first: <code>((a * 2) / 2) =&gt; (a * (2 / 2)) =&gt; (a * 1) =&gt; a</code>. Commute first: <code>((a * 2) / 2) =&gt; ((2 * a) / 2) =&gt; ((a * 2) / 2)</code>, loops forever. Only one of three orders reaches <code>a</code>.</p></details></li>
+            <li><span class="ops-label">Task 3 · Saturate and extract</span><strong>Section 5 runs one round, then up to ten. Predict the rounds needed and what each cost model extracts.</strong>
+              <details><summary>What it printed</summary><p>One round: 2 matches, 2 unions → 6 classes, 8 e-nodes. Size extracts <code>((a * 2) / 2)</code> at 5, hardware <code>((a &lt;&lt; 1) / 2)</code> at 9. Up to ten: rounds 1–4 with 2, 3, 4, 4 matches and 2, 1, 1, 0 unions, ending at 4 classes and 8 e-nodes. Both models extract <code>a</code> (size 1, cycles 0). Final classes: 0 = {<code>×(0, 4)</code>, <code>÷(2, 1)</code>, <code>a</code>}, 1 = {<code>2</code>}, 2 = {<code>×(0, 1)</code>, <code>&lt;&lt;(0, 4)</code>}, 4 = {<code>÷(1, 1)</code>, <code>1</code>}.</p></details></li>
+            <li><span class="ops-label">Task 4 · Congruence</span><strong>Section 4 merges a and b. Is f(a) = f(b) before rebuild? After?</strong>
+              <details><summary>What it printed</summary><p>Before rebuild: <code>False</code>. After rebuild: <code>True</code>, with 1 congruent merge. Matching between merge and rebuild would miss equalities, which is why egg rebuilds before every round of matching.</p></details></li>
+            <li><span class="ops-label">Task 5 · Rules, not order</span><strong>Sections 6 and 7 drop <code>reassoc</code>, then add commutativity. What happens to each?</strong>
+              <details><summary>What it printed</summary><p>Without <code>reassoc</code>: saturated in 2 rounds, best by cycles <code>((a &lt;&lt; 1) / 2)</code>. With <code>comm-mul</code>: 10 rounds, match counts 3, 7, 10, 16, 25, 38, 56, 78, 104, 134, reaching 19 classes and 103 e-nodes. It stops at the iteration limit and still extracts <code>'a'</code>.</p></details></li>
+            <li><span class="ops-label">Task 6 · Blow-up</span><strong>Section 8: before running, predict e-classes and e-nodes for n = 5 with comm + assoc.</strong>
+              <details><summary>What it printed</summary><p>n = 3: 7 classes, 15 e-nodes. 4: 15, 54. 5: 31, 185. 6: 63, 608. 7: 127, 1,939, saturating in 4, 5, 6, 6 and 7 rounds. Every row equals 3<sup>n</sup> − 2<sup>n+1</sup> + 1 + n.</p></details></li>
+            <li><span class="ops-label">Task 7 · Sharing</span><strong>Section 9: what do greedy and the DAG-optimal brute force pick?</strong>
+              <details><summary>What it printed</summary><p>Greedy: <code>('pair', 'p', 'q')</code>, cost 15. Optimal: S, x, y and pair, cost 13. The brute force tries every combination of one e-node per class, which is fine for 4 classes and hopeless for 4,000. That's why real tools use ILP.</p></details></li>
+            <li><span class="ops-label">Task 8 · Parallel matching</span><strong>Section 10 matches three rules on three threads, then saturates with five shuffled apply orders. Same answers?</strong>
+              <details><summary>What it printed</summary><p>229 matches serial, 229 in parallel, identical: <code>True</code>. All five shuffled orders end at <code>{(63, 608)}</code>: the same 63 classes and 608 e-nodes. CPython's global interpreter lock means this shows correctness, not speed.</p></details></li>
+            <li><span class="ops-label">Task 9 · Your turn</span><strong>(a) Add <code>(&lt;&lt; ?x 1) → (* ?x 2)</code>; does section 5 still saturate? (b) Set S's cost to 4 in section 9. (c) Use only <code>comm-add</code> in section 8 and predict the counts.</strong>
+              <details><summary>What to look for</summary><p>(a) Yes: still 4 rounds, 4 classes, 8 e-nodes, extracting <code>a</code>. The reverse rule only re-derives an e-node that's already in the class, which would loop forever in place. (b) Greedy now picks <code>pair(x(S), y(S))</code>, the right program, but reports its cost as 11 because it counts S twice; the true DAG cost is 7. (c) 2n − 1 classes and 3n − 2 e-nodes (n = 7: 13 and 19), saturated in 2 rounds.</p></details></li>
+          </ol>
+        </section>
+
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths and algorithms, symbol by symbol</summary>
+          <div class="lesson-prose">
+            <p><strong>Terms and congruence.</strong> Fix a signature Σ of function symbols with arities (constants have arity 0). T(Σ) is the set of ground terms. An equivalence relation ≡ on T(Σ) is a <em>congruence</em> if for every f of arity k, s<sub>i</sub> ≡ t<sub>i</sub> for all i implies f(s<sub>1</sub>, …, s<sub>k</sub>) ≡ f(t<sub>1</sub>, …, t<sub>k</sub>). Given equations E, the congruence closure of E is the smallest congruence containing E.</p>
+            <p><strong>The e-graph.</strong> Following the egg paper: an e-graph is a tuple (U, M, H). U is a union-find over e-class ids; M maps each canonical id to its e-class, a set of e-nodes; H, the hashcons, maps e-nodes to ids. An e-node is f(c<sub>1</sub>, …, c<sub>k</sub>) with c<sub>i</sub> ids. It is canonical if every c<sub>i</sub> = find(c<sub>i</sub>). An e-class c <em>represents</em> term t if some e-node f(c<sub>1</sub>, …, c<sub>k</sub>) ∈ M[c] has t = f(t<sub>1</sub>, …, t<sub>k</sub>) with each c<sub>i</sub> representing t<sub>i</sub>. Invariants, which hold after rebuild: (1) congruence, meaning the represented equivalence is a congruence; (2) the hashcons maps every canonical e-node to its class, and no two classes contain the same canonical e-node.</p>
+            <p><strong>Union-find cost.</strong> With union by rank and path compression, any sequence of m finds and unions over n elements runs in O(m α(n)), where α is the inverse Ackermann function (Tarjan 1975). The simulator and script make the smaller id the root, without ranks, to keep ids readable. That still gives correct answers, just without the worst-case guarantee.</p>
+            <p><strong>Rebuild.</strong> egg's version: while the worklist is non-empty, take todo = {find(c) : c ∈ worklist}, clear the worklist, and repair each class in todo. To repair c: for each parent (p, c<sub>p</sub>) of c, remove p from H, canonicalise it to p′ and set H[p′] = find(c<sub>p</sub>). Then, over the canonicalised parents, whenever two are equal, union their classes, which pushes to the worklist. Deduplicating todo is where the savings come from: k merges into one class cause one repair, not k.</p>
+            <p><strong>E-matching.</strong> A pattern p is a term over Σ ∪ V, with V the pattern variables. ematch(p, c) returns all substitutions σ : V → ids such that c represents some instance of p under σ. For a variable it's {x ↦ c}, subject to agreeing with earlier bindings. For f(p<sub>1</sub>, …, p<sub>k</sub>), take every e-node f(c<sub>1</sub>, …, c<sub>k</sub>) ∈ M[c] and join the results of ematch(p<sub>i</sub>, c<sub>i</sub>) on shared variables. Deciding whether any match exists is NP-complete in |p| (relational e-matching paper, citing Kozen 1977). <em>Relational form:</em> f(α, g(α)) rooted at r becomes the conjunctive query Q(r, α) ← R<sub>f</sub>(r, α, x) ∧ R<sub>g</sub>(x, α), with R<sub>f</sub>(id, child<sub>1</sub>, child<sub>2</sub>) one row per e-node. Generic join answers it in time bounded by the query's worst-case output size (the AGM bound).</p>
+            <p><strong>Equality saturation.</strong> Rules ℓ → r. One round: M = ⋃ over rules and classes of {(c, σ) : σ ∈ ematch(ℓ, c)}; for each (c, σ), union(c, add(σ(r))); then rebuild. Saturation is reached when a round leaves (U, M, H) unchanged. Then, for every term t the input represents and every t′ reachable from t by rewriting with the rules (in either direction, up to congruence), t′ is represented in the same class. Without saturation, everything represented is still provably equal to the input: soundness holds at every round.</p>
+            <p><strong>Greedy extraction.</strong> For an additive cost cost(f(c<sub>1</sub>..c<sub>k</sub>)) = w(f) + Σ best(c<sub>i</sub>) with w &gt; 0, best is the least fixed point of best(c) = min over e-nodes n ∈ M[c] of cost(n). A Bellman–Ford-style iteration or a Dijkstra-like worklist computes it, and cycles are never chosen because each lap adds at least min w. This is optimal for <em>tree</em> cost, where every use is paid for.</p>
+            <p><strong>ILP extraction (DAG cost).</strong> Variables x<sub>n</sub> ∈ {0, 1} for each e-node and t<sub>c</sub> ∈ ℝ (a topological order) for each class. Minimise Σ<sub>n</sub> w(n) x<sub>n</sub> subject to: Σ<sub>n ∈ M[root]</sub> x<sub>n</sub> ≥ 1. For every e-node n in class c and every child class c<sub>i</sub> of n: x<sub>n</sub> ≤ Σ<sub>m ∈ M[c<sub>i</sub>]</sub> x<sub>m</sub>. For acyclicity: t<sub>c</sub> − t<sub>c<sub>i</sub></sub> + B(1 − x<sub>n</sub>) ≥ 1 for a large constant B. TENSAT uses this form, and filtering cycles beforehand sped its solves up by 10–1,000×. The problem is NP-hard and, unless P = NP, has no polynomial-time constant-factor approximation (Goharshady, Lam and Parreaux: a reduction from set cover). On a tree decomposition of width k it is solvable in O(n · 5<sup>k</sup> · k), and on a path decomposition in O(n · 3<sup>k</sup> · k<sup>2</sup>).</p>
+            <p><strong>AC counting.</strong> For a sum of n distinct leaves, saturating with commutativity and associativity gives one class per non-empty subset S, with 2<sup>|S|</sup> − 2 binary e-nodes when |S| ≥ 2. The total of + e-nodes is Σ<sub>k=2</sub><sup>n</sup> C(n, k)(2<sup>k</sup> − 2) = (3<sup>n</sup> − 1 − 2n) − 2(2<sup>n</sup> − 1 − n) = 3<sup>n</sup> − 2<sup>n+1</sup> + 1. The root represents n! · C<sub>n−1</sub> terms, with C<sub>m</sub> = (2m)! / (m!(m + 1)!) the Catalan number: leaf orders times bracketings.</p>
+            <p><strong>Semi-naive evaluation.</strong> Let Δ<sub>i</sub> be the tuples new in round i. A rule body R<sub>1</sub> ⋈ … ⋈ R<sub>m</sub> only needs the matches that use at least one tuple of Δ<sub>i</sub>: the union over j of R<sub>1</sub> ⋈ … ⋈ Δ<sub>j</sub> ⋈ … ⋈ R<sub>m</sub>. egglog takes Δ<sub>i</sub> = DB<sub>i</sub> − DB<sub>i−1</sub> <em>after</em> rebuilding, so it holds tuples that are new or updated, including rows rewritten when ids were merged. The paper proves this gives the same database as naive evaluation.</p>
+            <p><strong>Amdahl and the parallel model.</strong> With parallel fraction p and P workers, S(P) = 1 / ((1 − p) + p / P) ≤ 1 / (1 − p). The widget's per-round time is T<sub>P</sub> = max<sub>thread</sub>(matching chunks) + A(1 − f) + Af / P + R + s(P − 1), where A and R are the apply and rebuild work, f the spreadable share of apply, and s the per-thread overhead. Chunks go largest first onto the least-loaded thread, which is within 4/3 of the optimal makespan (Graham's bound for that rule). The speedup is ΣT<sub>1</sub> / ΣT<sub>P</sub> over rounds.</p>
+          </div>
+        </details>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Relational e-matching and worst-case-optimal joins, built up from a two-table example</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the e-graphs lesson: relational e-matching, generic join and worst-case-optimal joins, with a worked two-table example">Copy prompt</button></li>
+            <li><span>E-class analyses: constant folding, intervals and guarded rewrites in egg and egglog</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the e-graphs lesson: e-class analyses (make/merge lattices), constant folding and conditional rewrites in egg and egglog">Copy prompt</button></li>
+            <li><span>Designing a parallel e-graph: thread-safe union-find, batched commands and what a sharded rebuild would need</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the e-graphs lesson: design a parallel and possibly distributed e-graph engine (thread-safe union-find, deferred commands, sharded rebuild) and what the 2026 papers measured">Copy prompt</button></li>
+            <li><span>Cranelift's ægraphs inside out: union nodes, elaboration and scoped value numbering</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the e-graphs lesson: Cranelift aegraphs internals (union nodes, eager rewriting, elaboration, code placement) compared with egg">Copy prompt</button></li>
+            <li><span>Extraction algorithms compared: greedy, ILP, treewidth dynamic programming and SmoothE</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the e-graphs lesson: e-graph extraction algorithms compared (greedy, ILP with acyclicity, treewidth DP, SmoothE)">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <p><strong>Start here</strong></p>
+          <ul>
+            <li><a href="https://egraphs.org/">egraphs.org</a>: the community hub, with the (a × 2) ÷ 2 figure, talks, the EGRAPHS workshop, Zulip and monthly meetings, and a link to <a href="https://github.com/philzook58/awesome-egraphs">Zucker's "Awesome E-graphs" list</a>.</li>
+            <li><a href="https://doi.org/10.1145/3434304">Willsey, Nandi, Wang, Flatt, Tatlock and Panchekha, "egg: Fast and Extensible Equality Saturation", <em>PACMPL</em> 5 (POPL), 2021</a> (<a href="https://arxiv.org/abs/2004.03082">arXiv</a>). Rebuilding, e-class analyses, the phase-separation remark about parallel search, Herbie numbers.</li>
+            <li><a href="https://doi.org/10.1145/1480881.1480915">Tate, Stepp, Tatlock and Lerner, "Equality saturation: a new approach to optimization", POPL 2009</a>. The name, PEGs and the Peggy optimiser for Java bytecode.</li>
+          </ul>
+          <p><strong>Foundations</strong></p>
+          <ul>
+            <li><a href="https://doi.org/10.1145/321879.321884">Tarjan, "Efficiency of a Good But Not Linear Set Union Algorithm", <em>JACM</em> 22(2), 1975</a>. Union-find's inverse-Ackermann bound.</li>
+            <li><a href="https://doi.org/10.1145/322186.322198">Nelson and Oppen, "Fast Decision Procedures Based on Congruence Closure", <em>JACM</em> 27(2), 1980</a> and <a href="https://doi.org/10.1145/322217.322228">Downey, Sethi and Tarjan, "Variations on the Common Subexpression Problem", <em>JACM</em> 27(4), 1980</a>. Congruence closure.</li>
+            <li><a href="https://doi.org/10.1007/978-3-540-73595-3_13">de Moura and Bjørner, "Efficient E-Matching for SMT Solvers", CADE 2007</a>. The backtracking e-matching machine in Z3.</li>
+            <li><a href="https://doi.org/10.1145/3498696">Zhang, Wang, Willsey and Tatlock, "Relational E-Matching", <em>PACMPL</em> 6 (POPL), 2022</a> (<a href="https://arxiv.org/abs/2108.02290">arXiv</a>). E-matching as conjunctive queries; 60–90% of run time.</li>
+            <li><a href="https://doi.org/10.1145/3591239">Zhang, Wang, Flatt, Cao, Zucker, Rosenthal, Tatlock and Willsey, "Better Together: Unifying Datalog and Equality Saturation", <em>PACMPL</em> 7 (PLDI), 2023</a> (<a href="https://arxiv.org/abs/2304.04332">arXiv</a>) and the <a href="https://github.com/egraphs-good/egglog">egglog repository</a>.</li>
+            <li><a href="https://doi.org/10.1145/3689801">Goharshady, Lam and Parreaux, "Fast and Optimal Extraction for Sparse Equality Graphs", <em>PACMPL</em> 8 (OOPSLA), 2024</a>. Hardness, inapproximability and treewidth algorithms.</li>
+            <li><a href="https://docs.rs/egg/latest/egg/struct.BackoffScheduler.html">egg documentation: BackoffScheduler</a>. The default rule scheduler's exact behaviour.</li>
+          </ul>
+          <p><strong>Applications</strong></p>
+          <ul>
+            <li><a href="https://doi.org/10.1145/2737924.2737959">Panchekha, Sanchez-Stern, Wilcox and Tatlock, "Automatically Improving Accuracy for Floating Point Expressions" (Herbie), PLDI 2015</a>.</li>
+            <li><a href="https://arxiv.org/abs/2101.01332">Yang, Phothilimthana, Wang, Willsey, Roy and Pienaar, "Equality Saturation for Tensor Graph Superoptimization" (TENSAT), MLSys 2021</a>.</li>
+            <li><a href="https://doi.org/10.1145/3385412.3386012">Nandi et al., "Synthesizing Structured CAD Models with Equality Saturation and Inverse Transformations" (Szalinski), PLDI 2020</a>.</li>
+            <li><a href="https://doi.org/10.1145/3485496">Nandi et al., "Rewrite Rule Inference Using Equality Saturation" (Ruler), <em>PACMPL</em> 5 (OOPSLA), 2021</a>.</li>
+            <li><a href="https://doi.org/10.1145/512529.512566">Joshi, Nelson and Randall, "Denali: A Goal-directed Superoptimizer", PLDI 2002</a>.</li>
+            <li><a href="https://cfallin.org/pubs/egraphs2023_aegraphs_slides.pdf">Fallin, "ægraphs: Acyclic E-graphs for Efficient Optimization in a Production Compiler", EGRAPHS 2023 slides</a> and the <a href="https://github.com/bytecodealliance/rfcs/blob/main/accepted/cranelift-egraph.md">accepted Cranelift e-graph RFC</a>.</li>
+            <li><a href="https://doi.org/10.1145/3460945.3464953">Smith et al., "Pure Tensor Program Rewriting via Access Patterns" (Glenside), MAPS 2021</a>.</li>
+          </ul>
+          <p><strong>Parallelism (A): parallel e-graph engines</strong></p>
+          <ul>
+            <li><a href="https://doi.org/10.1145/3771775.3786266">Van der Cruysse, Zayed, Peng and Dubach, "Parallel and Customizable Equality Saturation" (Foresight), CC 2026</a> (<a href="https://jonathanvdc.github.io/files/2026-cc-foresight.pdf">PDF</a>). Deferred commands, thread-safe union-find, 1.7× and 2.6× whole-run speedups at 8 threads.</li>
+            <li><a href="https://doi.org/10.1007/978-3-032-29924-6_49">Zyguła and Kaczmarski, "Viability of Parallelization of Saturation and Extraction Algorithms for E-Graphs", ICCS 2026, LNCS</a> (<a href="https://www.iccs-meeting.org/archive/iccs2026/papers/167840520.pdf">camera-ready PDF</a>). Matching and extraction scale; application doesn't; lock-free union-find.</li>
+            <li><a href="https://edmundgoodman.co.uk/files/posts/parallelism_in_egg/R244_edjg2_project.pdf">Goodman, "Parallelism in egg", Cambridge R244 mini-project, January 2025</a>. Rule-parallel search with Rayon; a student report, not peer-reviewed.</li>
+            <li><a href="https://doi.org/10.1145/3669940.3707262">Cai, Yang, Deng, Yu and Zhang, "SmoothE: Differentiable E-Graph Extraction", ASPLOS 2025</a>. GPU extraction.</li>
+          </ul>
+          <p><strong>Parallelism (B): e-graphs that find parallel or faster programs</strong></p>
+          <ul>
+            <li><a href="https://doi.org/10.1145/3445814.3446707">VanHattum, Nigam, Lee, Bornholt and Sampson, "Vectorization for Digital Signal Processors via Equality Saturation" (Diospyros), ASPLOS 2021</a>.</li>
+            <li><a href="https://doi.org/10.1145/3617232.3624873">Thomas and Bornholt, "Automatic Generation of Vectorizing Compilers for Customizable Digital Signal Processors" (Isaria), ASPLOS 2024</a>.</li>
+            <li><a href="https://doi.org/10.1145/3632900">Kœhler, Goens, Bhat, Grosser, Trinder and Steuwer, "Guided Equality Saturation", <em>PACMPL</em> 8 (POPL), 2024</a> (<a href="https://arxiv.org/abs/2111.13040">arXiv</a>).</li>
+            <li><a href="https://pldi26.sigplan.org/details/egraphs-2026-papers/15/A-Joint-Approach-to-Instruction-Scheduling-and-Algebraic-Rewriting-with-E-Graphs">Hong, Soi and Aiken, "A Joint Approach to Instruction Scheduling and Algebraic Rewriting with E-Graphs", EGRAPHS 2026</a>. Workshop talk.</li>
+            <li><a href="https://arxiv.org/abs/2306.13002">Matsumura, Garcia De Gonzalo and Peña, "ACC Saturator: Automatic Kernel Optimization for Directive-Based GPU Code", arXiv 2306.13002</a>. Preprint.</li>
+            <li><a href="https://egraphs.org/assets/2026-09-17-luminal.pdf">Fioti and Glover, "Egglog &amp; Eqsat @ Luminal", talk slides, 17 September 2026</a>. A company's own account.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Phase ordering</strong></td><td>The result of in-place rewrites depends on the order they're applied in.</td></tr>
+              <tr><td><strong>Term</strong></td><td>An expression as a tree of operators and leaves.</td></tr>
+              <tr><td><strong>Pattern, pattern variable</strong></td><td>A term with holes (?x) that can match many terms.</td></tr>
+              <tr><td><strong>Rewrite rule</strong></td><td>lhs → rhs: wherever lhs matches, the instantiated rhs is equal to it.</td></tr>
+              <tr><td><strong>E-node</strong></td><td>An operator applied to child e-classes.</td></tr>
+              <tr><td><strong>E-class</strong></td><td>A set of e-nodes known to be equal.</td></tr>
+              <tr><td><strong>E-graph</strong></td><td>E-classes, a union-find over their ids and a hashcons: a compact set of equal terms.</td></tr>
+              <tr><td><strong>Hashcons</strong></td><td>A table from canonical e-node to e-class; stops duplicates.</td></tr>
+              <tr><td><strong>Union-find</strong></td><td>Disjoint sets with near-constant-time find and union.</td></tr>
+              <tr><td><strong>Path compression</strong></td><td>Re-pointing ids straight at their root during find.</td></tr>
+              <tr><td><strong>Canonical id</strong></td><td>The root id that stands for a merged class.</td></tr>
+              <tr><td><strong>Congruence closure</strong></td><td>The smallest equality containing your facts where equal inputs give equal outputs.</td></tr>
+              <tr><td><strong>Rebuilding</strong></td><td>egg's batched repair of congruence and the hashcons after merges.</td></tr>
+              <tr><td><strong>E-matching</strong></td><td>Finding all matches of a pattern among the terms an e-graph represents.</td></tr>
+              <tr><td><strong>Multi-pattern</strong></td><td>A rule whose left side is several patterns that must match together.</td></tr>
+              <tr><td><strong>Equality saturation</strong></td><td>Grow the e-graph with every rule until nothing changes or a limit hits, then extract.</td></tr>
+              <tr><td><strong>Saturated</strong></td><td>A full round adds nothing new.</td></tr>
+              <tr><td><strong>E-class analysis</strong></td><td>Facts attached to classes, computed by make and combined by merge.</td></tr>
+              <tr><td><strong>Extraction</strong></td><td>Choosing one e-node per needed class to minimise cost.</td></tr>
+              <tr><td><strong>Tree cost vs DAG cost</strong></td><td>Paying for each use of a subterm vs paying once for shared ones.</td></tr>
+              <tr><td><strong>ILP</strong></td><td>Integer linear programming; the usual exact extraction method.</td></tr>
+              <tr><td><strong>Treewidth</strong></td><td>How tree-like a graph is; small treewidth makes exact extraction fast.</td></tr>
+              <tr><td><strong>Scheduler</strong></td><td>Decides which rules run when, such as egg's BackoffScheduler.</td></tr>
+              <tr><td><strong>Datalog / semi-naive evaluation</strong></td><td>Rule-based fact derivation; only matching against what's new each round.</td></tr>
+              <tr><td><strong>egglog</strong></td><td>A language and engine unifying Datalog and equality saturation.</td></tr>
+              <tr><td><strong>ægraph</strong></td><td>Cranelift's acyclic e-graph: eager rewriting, union nodes, one pass.</td></tr>
+              <tr><td><strong>Elaboration</strong></td><td>Turning extracted e-graph values back into an ordered instruction list.</td></tr>
+              <tr><td><strong>Amdahl's law</strong></td><td>The serial share of the work caps the speedup from more workers.</td></tr>
+              <tr><td><strong>Phase separation</strong></td><td>Finding all matches before applying any, so matching only reads.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-19</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the e-graphs and equality saturation lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/egraph-sim.js"></script>
+<script>
+(function () {
+  const S = window.EGraphSim, t = window.Learning.token;
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function kpi(label, value, meta) { const k = el("div", "ops-kpi"); k.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value), el("div", "ops-meta", meta)); return k; }
+  const press = (sel, fn) => document.querySelectorAll(sel).forEach((c) => c.setAttribute("aria-pressed", String(fn(c))));
+  const fmtInt = (v) => (v === Infinity ? "∞" : Math.round(v).toLocaleString("en-US"));
+  function sizeCanvas(canvas, ratio, min, max) {
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = Math.round(Math.max(min, Math.min(max, w * ratio)));
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
+    const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h); return { ctx, w, h };
+  }
+  let pending = new Set(); const schedule = (fn) => { if (!pending.size) requestAnimationFrame(() => { const fs = [...pending]; pending = new Set(); fs.forEach((f) => f()); }); pending.add(fn); };
+
+  // ===================== Widget 1: step-through equality saturation =====================
+  const EXPR = { main: "(/ (* a 2) 2)", cong: "(+ (/ (* a 2) 2) (/ (<< a 1) 2))" };
+  const ALL_RULES = ["mul-shift", "reassoc", "div-self", "mul-one", "comm-mul"];
+  const BASE = ["mul-shift", "reassoc", "div-self", "mul-one"];
+  const ORDERS = { shift: ["mul-shift", "reassoc", "div-self", "mul-one", "comm-mul"], reassoc: ["reassoc", "mul-shift", "div-self", "mul-one", "comm-mul"], comm: ["comm-mul", "mul-shift", "reassoc", "div-self", "mul-one"] };
+  const PRESETS = {
+    shiftFirst:   { mode: "shift",   expr: "main", rules: BASE, cost: "hardware" },
+    reassocFirst: { mode: "reassoc", expr: "main", rules: BASE, cost: "hardware" },
+    commLoop:     { mode: "comm",    expr: "main", rules: [...BASE, "comm-mul"], cost: "hardware" },
+    build:        { mode: "egraph",  expr: "main", rules: BASE, cost: "hardware", phases: 0 },
+    oneRound:     { mode: "egraph",  expr: "main", rules: BASE, cost: "hardware", phases: 3 },
+    saturate:     { mode: "egraph",  expr: "main", rules: BASE, cost: "hardware", phases: Infinity },
+    congruence:   { mode: "egraph",  expr: "cong", rules: BASE, cost: "hardware", phases: 2 },
+    noSat:        { mode: "egraph",  expr: "main", rules: [...BASE, "comm-mul"], cost: "hardware", phases: Infinity },
+    noReassoc:    { mode: "egraph",  expr: "main", rules: ["mul-shift", "div-self", "mul-one"], cost: "hardware", phases: Infinity },
+  };
+  const SYM = { "*": "×", "/": "÷", "<<": "<<", "+": "+" };
+  const eg = { mode: "egraph", expr: "main", rules: new Set(BASE), cost: "hardware", run: null };
+  const view = document.getElementById("eg-view"), btnNext = document.getElementById("eg-next"), btnRun = document.getElementById("eg-run");
+  const rulesOn = () => ALL_RULES.filter((r) => eg.rules.has(r));
+  function resetRun() { eg.run = S.runner(EXPR[eg.expr], rulesOn(), { maxIter: 10 }); }
+  function treeCost(term) { const f = S.COSTS[eg.cost].op; return f(term.op) + term.ch.reduce((s, c) => s + treeCost(c), 0); }
+
+  function renderInPlace() {
+    const order = ORDERS[eg.mode].filter((r) => eg.rules.has(r)), d = S.destructive(EXPR[eg.expr], order);
+    const last = d.steps[d.steps.length - 1].term, cost = treeCost(last);
+    const ol = el("ol", "eg-chain");
+    d.steps.forEach((s) => { const li = el("li"); li.append(document.createTextNode(S.show(s.term))); if (s.rule) li.append(el("span", "ops-meta", "  ← " + s.rule)); ol.append(li); });
+    view.replaceChildren(ol); view.style.display = "block";
+    let kind, word, text;
+    if (d.end === "loop") { kind = "critical"; word = "Loops forever"; text = ` The rewriter is back at ${S.show(last)}. With ${order[0]} tried first it will cycle until something stops it.`; }
+    else if (!last.ch.length) { kind = "success"; word = "Reached " + S.show(last); text = ` Order ${order.join(" → ")}: ${d.steps.length - 1} rewrites, cost ${cost}. Each rewrite destroyed the term it replaced.`; }
+    else { kind = "warning"; word = "Stuck"; text = ` No rule applies to ${S.show(last)} (cost ${cost} under ${S.COSTS[eg.cost].name.toLowerCase()}). The earlier forms were overwritten, so the better path is gone.`; }
+    document.getElementById("eg-readout").replaceChildren(tag(kind, word), el("span", "", text));
+    document.getElementById("eg-kpis").replaceChildren(kpi("Rewrites", String(d.steps.length - 1), "applied in place"), kpi("Final term", S.show(last), "what you're left with"), kpi("Cost", String(cost), S.COSTS[eg.cost].name), kpi("Kept", "1 term", "everything else erased"));
+    document.getElementById("eg-log").replaceChildren(...order.map((r, i) => el("li", "", `Priority ${i + 1}: ${S.RULES[r].label}`)));
+    btnNext.disabled = true; btnRun.disabled = true;
+  }
+
+  function nodeChip(g, n, fresh) {
+    const chip = el("span", "eg-node" + (fresh ? " is-fresh" : ""));
+    const ref = (c) => { const r = g.find(c); if (r === c) return el("span", "", "c" + c); const s = el("span", "eg-stale", "c" + c); s.title = "Stale id: c" + c + " was merged into c" + r + "; rebuild will fix this"; return s; };
+    if (!n.ch.length) chip.textContent = n.op;
+    else chip.append(ref(n.ch[0]), document.createTextNode(" " + SYM[n.op] + " "), ref(n.ch[1]));
+    return chip;
+  }
+
+  function renderEGraph() {
+    const r = eg.run, g = r.g, root = g.find(r.root), st = g.stats(), x = g.extract(eg.cost);
+    const showFresh = r.phase === "apply" || r.phase === "rebuild";
+    const cards = [...g.classes.values()].sort((a, b) => a.id - b.id).map((C) => {
+      const card = el("div", "eg-class" + (C.id === root ? " is-root" : "") + (r.phase === "apply" && r.mergedInto.has(C.id) ? " is-merged" : ""));
+      const head = el("div", "eg-class__head"); head.append(el("span", "", "e-class c" + C.id), el("span", "", C.id === root ? "root" : (r.phase === "apply" && r.mergedInto.has(C.id) ? "merged" : "")));
+      const nodes = el("div", "eg-nodes"); C.nodes.forEach((n) => nodes.append(nodeChip(g, n, showFresh && r.fresh.has(g.key(n)))));
+      const b = x.best.get(C.id);
+      card.append(head, nodes, el("div", "eg-best", b ? `best: ${S.show(x.term(C.id))} · ${b.cost}` : "best: none yet"));
+      return card;
+    });
+    view.replaceChildren(...cards); view.style.display = "";
+    const best = x.best.get(root), bestTerm = best ? S.show(x.term(root)) : "?";
+    const terms = S.countTerms(g, root);
+    let kind = "info", word, text;
+    if (r.phase === "start") { word = "Built"; text = ` The input is in the e-graph as ${st.classes} e-classes and ${st.nodes} e-nodes. Press Next phase to search for rule matches.`; }
+    else if (r.done && r.reason === "saturated") { kind = "success"; word = "Saturated"; text = ` After ${r.iter} rounds nothing new appears. Extraction picks ${bestTerm} (cost ${best.cost}).`; }
+    else if (r.done) { kind = "warning"; word = "Hit the " + r.reason; text = ` Stopped after ${r.iter} rounds with ${st.nodes} e-nodes, still growing. The best found so far is ${bestTerm} (cost ${best.cost}).`; }
+    else { kind = r.phase === "apply" ? "warning" : "accent"; word = { match: "Matched", apply: "Applied, not rebuilt", rebuild: "Rebuilt" }[r.phase]; text = " " + r.log[r.log.length - 1].replace(/^Iteration \d+ · \w+: /, ""); }
+    document.getElementById("eg-readout").replaceChildren(tag(kind, word), el("span", "", text));
+    document.getElementById("eg-kpis").replaceChildren(
+      kpi("Round · phase", r.iter + " · " + (r.phase === "start" ? "built" : r.phase), r.done ? r.reason : "next: " + ({ start: "match", match: "apply", apply: "rebuild", rebuild: "match" }[r.phase])),
+      kpi("E-classes", String(st.classes), "after merges"),
+      kpi("E-nodes", String(st.nodes), "terms represented: " + (terms === Infinity ? "∞ (a cycle)" : fmtInt(terms))),
+      kpi("Best at root", bestTerm, "cost " + best.cost + " · " + (eg.cost === "size" ? "term size" : "cycles")));
+    const logs = r.log.slice(-8);
+    document.getElementById("eg-log").replaceChildren(...(logs.length ? logs : ["Nothing yet: the e-graph has just been built."]).map((l) => el("li", "", l)));
+    btnNext.disabled = r.done; btnRun.disabled = r.done;
+  }
+  function renderEg() {
+    if (eg.mode === "egraph") renderEGraph(); else renderInPlace();
+    press("[data-eg-expr]", (c) => c.dataset.egExpr === eg.expr);
+    press("[data-eg-rule]", (c) => eg.rules.has(c.dataset.egRule));
+    press("[data-eg-cost]", (c) => c.dataset.egCost === eg.cost);
+    press("[data-eg-mode]", (c) => c.dataset.egMode === eg.mode);
+  }
+  const clearEgPresets = () => press("[data-eg-preset]", () => false);
+  document.querySelectorAll("[data-eg-preset]").forEach((c) => c.addEventListener("click", () => {
+    const p = PRESETS[c.dataset.egPreset];
+    Object.assign(eg, { mode: p.mode, expr: p.expr, cost: p.cost, rules: new Set(p.rules) }); resetRun();
+    if (p.phases === Infinity) eg.run.run(); else for (let i = 0; i < (p.phases || 0); i++) eg.run.step();
+    press("[data-eg-preset]", (b) => b === c); renderEg();
+  }));
+  document.querySelectorAll("[data-eg-expr]").forEach((c) => c.addEventListener("click", () => { eg.expr = c.dataset.egExpr; resetRun(); clearEgPresets(); renderEg(); }));
+  document.querySelectorAll("[data-eg-rule]").forEach((c) => c.addEventListener("click", () => { const r = c.dataset.egRule; if (eg.rules.has(r)) eg.rules.delete(r); else eg.rules.add(r); resetRun(); clearEgPresets(); renderEg(); }));
+  document.querySelectorAll("[data-eg-cost]").forEach((c) => c.addEventListener("click", () => { eg.cost = c.dataset.egCost; clearEgPresets(); renderEg(); }));
+  document.querySelectorAll("[data-eg-mode]").forEach((c) => c.addEventListener("click", () => { eg.mode = c.dataset.egMode; resetRun(); clearEgPresets(); renderEg(); }));
+  btnNext.addEventListener("click", () => { eg.run.step(); clearEgPresets(); renderEg(); });
+  btnRun.addEventListener("click", () => { eg.run.run(); clearEgPresets(); renderEg(); });
+  document.getElementById("eg-reset").addEventListener("click", () => { resetRun(); clearEgPresets(); renderEg(); });
+
+  // ===================== shared AC workload cache =====================
+  const SETS = { comm: ["comm-add"], assoc: ["assoc-add", "assoc-add-r"], both: ["comm-add", "assoc-add", "assoc-add-r"] };
+  const cache = new Map();
+  function ac(n, set) {
+    const k = n + ":" + set; if (cache.has(k)) return cache.get(k);
+    const t0 = performance.now(), r = S.blowup(n, SETS[set], 12), ms = performance.now() - t0;
+    const v = { r, ms, hist: r.history, stats: r.g.stats(), terms: S.countTerms(r.g, r.root), visits: r.history.reduce((a, h) => a + h.visits, 0) };
+    cache.set(k, v); return v;
+  }
+
+  // ===================== Widget 2: blow-up chart =====================
+  const bu = { n: 6, set: "both" };
+  const BU_PRESETS = { comm: { n: 6, set: "comm" }, assoc: { n: 6, set: "assoc" }, both: { n: 6, set: "both" }, both8: { n: 8, set: "both" } };
+  const buCanvas = document.getElementById("bu-canvas"), buN = document.getElementById("bu-n");
+  const SET_COL = { comm: "--cat-2", assoc: "--cat-5", both: "--accent-500" };
+  function drawBlowup(data) {
+    const { ctx, w, h } = sizeCanvas(buCanvas, 0.45, 200, 300), pad = { l: 52, r: 10, t: 12, b: 26 };
+    const maxIt = Math.max(...Object.values(data).map((d) => d.hist.length - 1)), maxV = Math.max(...Object.values(data).flatMap((d) => d.hist.map((x) => x.nodes)));
+    const top = Math.ceil(Math.log10(maxV * 1.2)), x = (i) => pad.l + (i / Math.max(1, maxIt)) * (w - pad.l - pad.r), y = (v) => pad.t + (1 - Math.log10(v) / top) * (h - pad.t - pad.b);
+    ctx.font = `400 12px ${t("--font-sans")}`; ctx.lineWidth = 1; ctx.strokeStyle = t("--border"); ctx.fillStyle = t("--text-muted");
+    for (let e = 0; e <= top; e++) { const v = 10 ** e; ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke(); ctx.fillText(fmtInt(v), 2, y(v) + 4); }
+    const every = w < 500 && maxIt > 4 ? 2 : 1;
+    for (let i = 0; i <= maxIt; i += every) { const lab = i === 0 ? "start" : (w < 500 ? "r" : "round ") + i, tw = ctx.measureText(lab).width; ctx.fillText(lab, Math.max(pad.l - 4, Math.min(x(i) - tw / 2, w - pad.r - tw)), h - 6); }
+    ["comm", "assoc", "both"].forEach((k) => {
+      const d = data[k], sel = k === bu.set; ctx.strokeStyle = t(SET_COL[k]); ctx.fillStyle = t(SET_COL[k]); ctx.lineWidth = sel ? 3 : 1.5; ctx.globalAlpha = sel ? 1 : 0.75;
+      ctx.beginPath(); d.hist.forEach((p, i) => (i ? ctx.lineTo(x(i), y(p.nodes)) : ctx.moveTo(x(i), y(p.nodes)))); ctx.stroke();
+      d.hist.forEach((p, i) => { ctx.beginPath(); ctx.arc(x(i), y(p.nodes), sel ? 3.5 : 2.5, 0, 7); ctx.fill(); });
+      ctx.globalAlpha = 1;
+    });
+  }
+  function runBlowup() {
+    const data = { comm: ac(bu.n, "comm"), assoc: ac(bu.n, "assoc"), both: ac(bu.n, "both") }, d = data[bu.set];
+    drawBlowup(data); document.getElementById("bu-n-out").textContent = String(bu.n);
+    const closed = 3 ** bu.n - 2 ** (bu.n + 1) + 1 + bu.n, name = { comm: "Commutativity only", assoc: "Associativity only", both: "Commutativity + associativity" }[bu.set];
+    const sup = (k) => String(k).split("").map((d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]).join("");
+    const extra = bu.set === "both" ? ` That's exactly 3${sup(bu.n)} − 2${sup(bu.n + 1)} + 1 + ${bu.n} = ${fmtInt(closed)}.` : "";
+    document.getElementById("bu-readout").replaceChildren(tag(bu.set === "both" ? "warning" : "success", d.r.reason === "saturated" ? "Saturated in " + d.r.iter + " rounds" : d.r.reason), el("span", "", ` ${name}, n = ${bu.n}: ${fmtInt(d.stats.classes)} e-classes and ${fmtInt(d.stats.nodes)} e-nodes.${extra}`));
+    document.getElementById("bu-kpis").replaceChildren(
+      kpi("E-classes", fmtInt(d.stats.classes), "when it stops"), kpi("E-nodes", fmtInt(d.stats.nodes), "stored"),
+      kpi("Terms represented", fmtInt(d.terms), "by the root class"), kpi("Matching work", fmtInt(d.visits), "e-node visits, whole run"));
+    press("[data-bu-rules]", (c) => c.dataset.buRules === bu.set);
+  }
+  const clearBu = () => press("[data-bu-preset]", () => false);
+  document.querySelectorAll("[data-bu-preset]").forEach((c) => c.addEventListener("click", () => { Object.assign(bu, BU_PRESETS[c.dataset.buPreset]); buN.value = bu.n; press("[data-bu-preset]", (b) => b === c); runBlowup(); }));
+  document.querySelectorAll("[data-bu-rules]").forEach((c) => c.addEventListener("click", () => { bu.set = c.dataset.buRules; clearBu(); runBlowup(); }));
+  buN.addEventListener("input", () => { bu.n = Number(buN.value); clearBu(); schedule(runBlowup); });
+
+  // ===================== Widget 3: parallel cost model =====================
+  const par = { n: 8, P: 8, f: 0 };
+  const PAR_PRESETS = { match: { n: 8, P: 8, f: 0 }, more: { n: 8, P: 32, f: 0 }, batched: { n: 8, P: 8, f: 0.7 }, tiny: { n: 3, P: 8, f: 0 } };
+  const parIn = { n: document.getElementById("par-n"), P: document.getElementById("par-p"), f: document.getElementById("par-f") };
+  const laneCanvas = document.getElementById("par-lanes"), curveCanvas = document.getElementById("par-curve");
+  function drawLanes(m) {
+    // The whole run, round by round: each round's matching chunks on the threads, a barrier, the spread part of
+    // apply on every thread, then serial apply, rebuild and thread overhead on thread 1 before the next round.
+    const shown = Math.min(par.P, 16), rows = shown + 1, rowH = 18, gap = 6, pad = { l: 74, r: 10, t: 8, b: 24 };
+    const dpr = window.devicePixelRatio || 1, w = laneCanvas.clientWidth, h = pad.t + rows * (rowH + gap) + pad.b;
+    laneCanvas.width = w * dpr; laneCanvas.height = h * dpr; laneCanvas.style.height = h + "px";
+    const ctx = laneCanvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const over = 8 * (par.P - 1), span = Math.max(m.T1, m.TP), x = (v) => pad.l + (v / span) * (w - pad.l - pad.r), rowY = (i) => pad.t + i * (rowH + gap);
+    const bar = (row, a, b, col) => { if (b <= a) return; ctx.fillStyle = t(col); ctx.fillRect(x(a), rowY(row), Math.max(0.75, x(b) - x(a)), rowH); };
+    ctx.font = `400 12px ${t("--font-sans")}`; ctx.textBaseline = "middle"; ctx.fillStyle = t("--text-secondary");
+    ctx.fillText("1 thread", 4, rowY(0) + rowH / 2);
+    for (let i = 0; i < shown; i++) { ctx.fillStyle = t("--text-secondary"); ctx.fillText("thread " + (i + 1), 4, rowY(i + 1) + rowH / 2); }
+    let s0 = 0, p0 = 0;
+    m.its.forEach((it) => {
+      bar(0, s0, s0 + it.matchSerial, "--accent-500"); bar(0, s0 + it.matchSerial, s0 + it.matchSerial + it.apply, "--warning"); bar(0, s0 + it.matchSerial + it.apply, s0 + it.serial, "--cat-5"); s0 += it.serial;
+      const loads = it.lanes.load.slice().sort((a, b) => b - a), spread = (it.apply * par.f) / par.P, serialApply = it.apply * (1 - par.f), mk = it.match;
+      for (let i = 0; i < shown; i++) { bar(i + 1, p0, p0 + loads[i], "--accent-500"); bar(i + 1, p0 + mk, p0 + mk + spread, "--cat-2"); }
+      let q = p0 + mk + spread; bar(1, q, q + serialApply, "--warning"); q += serialApply; bar(1, q, q + it.rebuild, "--cat-5"); q += it.rebuild; bar(1, q, q + over, "--chart-muted");
+      p0 += it.par;
+      ctx.strokeStyle = t("--border-strong"); ctx.beginPath(); ctx.moveTo(x(p0) + 0.5, rowY(1)); ctx.lineTo(x(p0) + 0.5, rowY(shown) + rowH); ctx.stroke();
+    });
+    ctx.textBaseline = "alphabetic"; ctx.fillStyle = t("--text-muted");
+    const note = `Whole run, ${m.its.length} rounds (lines = round barriers): ${fmtInt(m.T1)} units on 1 thread, ${fmtInt(m.TP)} on ${par.P}` + (par.P > shown ? ` (first ${shown} drawn)` : "");
+    ctx.fillText(note, pad.l, h - 6);
+  }
+  function drawCurve(curve, m) {
+    const { ctx, w, h } = sizeCanvas(curveCanvas, 0.4, 190, 280), pad = { l: 40, r: 12, t: 12, b: 26 };
+    const yMax = Math.min(32, Math.max(4, Math.ceil(Math.max(m.ceiling === Infinity ? 0 : Math.min(m.ceiling, 32), ...curve) * 1.25)));
+    const x = (p) => pad.l + ((p - 1) / 31) * (w - pad.l - pad.r), y = (v) => pad.t + (1 - Math.min(v, yMax) / yMax) * (h - pad.t - pad.b);
+    ctx.font = `400 12px ${t("--font-sans")}`; ctx.lineWidth = 1; ctx.strokeStyle = t("--border"); ctx.fillStyle = t("--text-muted");
+    const stepY = yMax > 16 ? 8 : yMax > 8 ? 4 : 1;
+    for (let v = 0; v <= yMax; v += stepY) { ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke(); ctx.fillText(v + "×", 4, y(v) + 4); }
+    [1, 8, 16, 24, 32].forEach((p) => ctx.fillText(p + (p === 32 ? " threads" : ""), Math.min(x(p) - 4, w - 62), h - 6));
+    ctx.strokeStyle = t("--chart-muted"); ctx.beginPath(); ctx.moveTo(x(1), y(1)); ctx.lineTo(x(Math.min(32, yMax)), y(Math.min(32, yMax))); ctx.stroke();
+    if (m.ceiling < yMax) { ctx.setLineDash([5, 4]); ctx.strokeStyle = t("--warning"); ctx.beginPath(); ctx.moveTo(pad.l, y(m.ceiling) + 0.5); ctx.lineTo(w - pad.r, y(m.ceiling) + 0.5); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = t("--warning-text"); ctx.font = `600 12px ${t("--font-sans")}`; const lab = "ceiling " + m.ceiling.toFixed(2) + "×"; ctx.fillText(lab, w - pad.r - ctx.measureText(lab).width, y(m.ceiling) - 5); }
+    ctx.strokeStyle = t("--accent-500"); ctx.lineWidth = 2.5; ctx.beginPath(); curve.forEach((v, i) => (i ? ctx.lineTo(x(i + 1), y(v)) : ctx.moveTo(x(1), y(v)))); ctx.stroke();
+    ctx.fillStyle = t("--accent-500"); ctx.beginPath(); ctx.arc(x(par.P), y(curve[par.P - 1]), 5, 0, 7); ctx.fill();
+  }
+  function runPar() {
+    const hist = ac(par.n, "both").hist, m = S.parallelModel(hist, par.P, par.f), curve = [];
+    for (let p = 1; p <= 32; p++) curve.push(S.parallelModel(hist, p, par.f).speedup);
+    drawLanes(m); drawCurve(curve, m);
+    document.getElementById("par-n-out").textContent = String(par.n); document.getElementById("par-p-out").textContent = String(par.P); document.getElementById("par-f-out").textContent = Math.round(par.f * 100) + "%";
+    const sp = m.speedup, kind = sp < 1 ? "critical" : sp < par.P * 0.5 ? "warning" : "success";
+    const amdahl = 1 / ((1 - m.matchShare) + m.matchShare / par.P);
+    const text = sp < 1 ? ` With only ${fmtInt(m.T1)} units of work, ${par.P} threads cost more in overhead than they save: ${sp.toFixed(2)}×.` :
+      ` ${par.P} thread${par.P === 1 ? "" : "s"} give ${sp.toFixed(2)}× on n = ${par.n}. Matching is ${(m.matchShare * 100).toFixed(1)}% of the serial work; textbook Amdahl with only matching parallel predicts ${amdahl.toFixed(2)}×. With infinitely many threads this setting tops out at ${m.ceiling.toFixed(2)}×.`;
+    document.getElementById("par-readout").replaceChildren(tag(kind, sp.toFixed(2) + (sp < 1 ? "×, slower" : "× faster")), el("span", "", text));
+    document.getElementById("par-kpis").replaceChildren(
+      kpi("Matching share", (m.matchShare * 100).toFixed(1) + "%", "of serial work"), kpi("Speedup", sp.toFixed(2) + "×", "at " + par.P + " threads"),
+      kpi("Ceiling", m.ceiling.toFixed(2) + "×", "infinite threads"), kpi("Biggest chunk", ((m.busiest.biggest / m.busiest.matchSerial) * 100).toFixed(1) + "%", "of the busiest round's matching"));
+  }
+  function syncPar() { parIn.n.value = par.n; parIn.P.value = par.P; parIn.f.value = par.f; }
+  const clearPar = () => press("[data-par-preset]", () => false);
+  document.querySelectorAll("[data-par-preset]").forEach((c) => c.addEventListener("click", () => { Object.assign(par, PAR_PRESETS[c.dataset.parPreset]); syncPar(); press("[data-par-preset]", (b) => b === c); runPar(); }));
+  Object.entries(parIn).forEach(([k, s]) => s.addEventListener("input", () => { par[k] = Number(s.value); clearPar(); schedule(runPar); }));
+
+  window.addEventListener("resize", () => { schedule(runBlowup); schedule(runPar); });
+  document.fonts.ready.then(() => { runBlowup(); runPar(); });
+  document.querySelector('[data-eg-preset="shiftFirst"]').click();
+  document.querySelector('[data-bu-preset="both"]').click();
+  document.querySelector('[data-par-preset="match"]').click();
+})();
+</script>
+
+</body>
+</html>
