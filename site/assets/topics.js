@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "software/e-graphs-equality-saturation",
+    title: "E-graphs and equality saturation: keep every rewrite, choose later",
+    area: "software",
+    summary: "Store every equivalent version of a program, saturate with rewrite rules, extract the cheapest. Plus what parallelises: matching yes, rebuilding barely.",
+    tags: ["compilers", "term rewriting", "parallelism"],
+    learned: "2026-10-19",
+    interactive: true,
+  },
+  {
     id: "manufacturing/soft-sensors-hidden-temperature",
     title: "Soft sensors: estimating the temperature you can't measure",
     area: "manufacturing",
