@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/soft-sensors-hidden-temperature",
+    title: "Soft sensors: estimating the temperature you can't measure",
+    area: "manufacturing",
+    summary: "Estimate a coil's cold spot from surface thermocouples with physics, data or a hybrid, and see which survives a cycle unlike its training.",
+    tags: ["soft sensors", "heat treatment", "hybrid models"],
+    learned: "2026-10-19",
+    interactive: true,
+  },
+  {
     id: "ai/automation-bias-human-review",
     title: "Automation bias: design review so \"no\" is as easy as \"yes\"",
     area: "ai",
