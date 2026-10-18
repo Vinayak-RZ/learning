@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "ai/automation-bias-human-review",
+    title: "Automation bias: design review so \"no\" is as easy as \"yes\"",
+    area: "ai",
+    summary: "Reviewers lean toward the machine, more so when declining costs more. Measure them with audit cards and score models on outcomes.",
+    tags: ["human review", "automation bias", "feedback design"],
+    learned: "2026-10-18",
+    interactive: true,
+  },
+  {
     id: "manufacturing/self-improving-loop",
     title: "A loop that improves only when a person promotes it",
     area: "manufacturing",
