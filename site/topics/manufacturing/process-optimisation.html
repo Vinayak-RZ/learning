@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Process optimisation · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/process-optimisation">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Process optimisation</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Process optimisation: finding the best setpoint without breaking the spec</h1>
+        <div class="ops-meta">Setpoint optimisation, constraints and their shadow prices, real-time optimisation that corrects a wrong model, and Bayesian optimisation that learns from trial runs, safely or not · About 15 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">optimisation</span>
+          <span class="ops-tag">control</span>
+          <span class="ops-tag">Bayesian optimisation</span>
+          <span class="ops-tag">heat treatment</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Process optimisation picks the setpoints that make the most money while every quality and safety limit holds; the best point almost always sits right against a limit, so the whole game is knowing exactly where that limit is, by correcting a model with plant measurements or by learning it from careful trial runs.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Parking a car as close to a wall as you can, in the dark. The closer, the better, but touching the wall is expensive. A map of the car park (the model) gets you near, but the map is a few centimetres off. So you creep forward, get out, measure the gap, correct the map and creep again. Or, with no map at all, you try a few spots, carefully, never going where you aren't sure there's room.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">A heat-treatment line tempers steel coils. The one decision here is the tempering temperature, 550–700 °C. Hotter means the line can run faster, so more tonnes and more profit per hour. But hotter also makes the steel softer, and the customer's spec says hardness must be at least 265 HB. A coil below spec is downgraded and sold for less.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Write the goal as one number.</strong> Profit per hour as a function of the setpoint: revenue from throughput minus energy. That is the <span class="term" data-def="The single number the optimiser tries to make as large (profit) or as small (cost, energy) as possible.">objective</span>. The knob you are allowed to turn, the temperature, is the <span class="term" data-def="What the optimiser chooses: here the tempering setpoint. In a plant there may be dozens.">decision variable</span>.</li>
+            <li><span class="ops-label">Step 2</span><strong>Write the limits.</strong> Hardness ≥ 265 HB, temperature inside 550–700 °C, burners below their maximum. Together they mark out the <span class="term" data-def="All settings that obey every limit. The optimiser may only choose from here.">feasible region</span>. Finding the best point inside it is <span class="term" data-def="Optimising an objective subject to limits. Most plant optimisation is this kind.">constrained optimisation</span>.</li>
+            <li><span class="ops-label">Step 3</span><strong>Expect the answer on a limit.</strong> Profit keeps rising with temperature, so the best feasible point is exactly where hardness hits 265: the constraint is <span class="term" data-def="A limit the best point sits right on. Loosening an active constraint improves the objective; loosening an inactive one doesn't.">active</span>. How much one more HB of slack would earn is the <span class="term" data-def="The Lagrange multiplier of a constraint: how much the objective improves per unit the limit is relaxed. Here about 3.4 €/h per HB of hardness spec.">shadow price</span>. It tells you which limits are worth arguing about.</li>
+            <li><span class="ops-label">Step 4</span><strong>Optimise a model, carefully.</strong> With a model of hardness versus temperature, a solver finds the setpoint. But if the model is 10 HB optimistic, its "best" point is off-spec on the real line, every single coil. A model's optimum sits exactly where its errors hurt most.</li>
+            <li><span class="ops-label">Step 5</span><strong>Correct the model with the plant.</strong> Run at the setpoint, measure hardness, compute the gap between measurement and model, add that gap to the model's constraint, re-optimise, repeat. That loop is <span class="term" data-def="Real-time optimisation: re-solve the plant's economic optimisation every few hours with a model updated from measurements, and send the new setpoints down to the controllers.">real-time optimisation (RTO)</span>, and correcting the constraint by the measured gap is the simplest form of <span class="term" data-def="An RTO scheme that keeps the model as it is but adds correction terms (modifiers) to its constraints and gradients, measured from the plant, so the corrected model's optimum matches the plant's.">modifier adaptation</span>. A small <span class="term" data-def="A deliberate safety margin: aim for 268 HB when the spec is 265, so measurement noise and model error don't push you over.">back-off</span> keeps noise from tipping you over.</li>
+            <li><span class="ops-label">Step 6</span><strong>No model? Learn from trials.</strong> <span class="term" data-def="Optimise an expensive black box by fitting a probabilistic surrogate (usually a Gaussian process) to the trials so far, then choosing the next trial where the surrogate says improvement is most likely.">Bayesian optimisation (BO)</span> fits a <span class="term" data-def="A model that gives, for every setpoint, a best guess and an honest uncertainty. Near tried points the uncertainty is small; far from them it is large.">Gaussian process</span> to the trials so far: a best guess plus an uncertainty band at every temperature. The next trial is where <span class="term" data-def="EI: the average amount by which a trial at x is expected to beat the best result so far, taking the uncertainty into account. It is high where the guess is good, or where the uncertainty is big.">expected improvement</span> is highest, weighted by the chance of being in spec.</li>
+            <li><span class="ops-label">Step 7</span><strong>Explore safely.</strong> Plain BO is happy to try 700 °C "to see", which makes a downgraded coil. <span class="term" data-def="Bayesian optimisation that only tries setpoints where the surrogate is confident the constraint holds (lower confidence bound above the limit), and grows that safe region step by step. SafeOpt (Sui et al., 2015) is the best-known version.">Safe BO</span> only tries setpoints where the hardness model is confident, two standard deviations, that the coil will be in spec. It walks towards the limit instead of jumping.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Where the optimiser sits, and its loop</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart TB
+    P["Planning (days):<br/>what to make"] --> R["RTO (hours):<br/>best setpoints within limits"]
+    R --> M["MPC (minutes):<br/>reach the setpoints"]
+    M --> C["PID (seconds):<br/>valves, burners"]
+    C --> L["Line"]
+    L -->|lab hardness, energy| R
+    class R accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The usual layers. The optimiser doesn't move valves; it hands setpoints to a <a href="../electrical/model-predictive-control.html">model predictive controller</a>, which hands them to PID loops. It runs slowly because it needs the plant at steady state and quality results to come back.</p>
+          <figure class="lesson-diagram" style="margin-top: var(--space-5)">
+            <pre class="mermaid">
+flowchart LR
+    S["Run at setpoint"] --> Me["Measure hardness"]
+    Me --> G["Gap = measured − model"]
+    G --> C["Correct model's limit"]
+    C --> O{"Re-optimise"}
+    O --> S
+    class O accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">One RTO cycle with modifier adaptation. The model's shape stays; only the correction moves. When the loop settles, the corrected model agrees with the plant at the point where it matters: the setpoint itself.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Made-up line</span><h2 class="ops-title" id="sim-title">Try it: four ways to find the best tempering temperature</h2></div>
+          </div>
+          <p class="lesson-lead">Each trial is one coil run at a setpoint, with its hardness measured. The top chart is profit per hour versus temperature (true curve in grey); the bottom is hardness, with the spec as a red dashed line and the off-spec zone shaded. Dots are the trials, numbered in order; red rings are off-spec coils. The green line is the true best setpoint, which no strategy is told. Try the presets in order.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-op-preset="close">1 · Model is close</button>
+            <button type="button" class="ops-chip" data-op-preset="biased">2 · Model is optimistic</button>
+            <button type="button" class="ops-chip" data-op-preset="rto">3 · RTO corrects it</button>
+            <button type="button" class="ops-chip" data-op-preset="bo">4 · BO, no safety</button>
+            <button type="button" class="ops-chip" data-op-preset="safe">5 · Safe BO</button>
+            <button type="button" class="ops-chip" data-op-preset="noisy">6 · Noisy lab</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Strategy</div>
+            <div class="ops-actions" role="group" aria-label="Strategy">
+              <button type="button" class="ops-chip" data-op-method="model">Optimise the model</button>
+              <button type="button" class="ops-chip" data-op-method="rto">RTO</button>
+              <button type="button" class="ops-chip" data-op-method="bo">Bayesian optimisation</button>
+              <button type="button" class="ops-chip" data-op-method="safe">Safe BO</button>
+            </div>
+          </div>
+          <canvas class="lesson-chart" id="op-profit" role="img" aria-label="Profit per hour against tempering temperature, with trial runs"></canvas>
+          <canvas class="lesson-chart" id="op-hard" role="img" aria-label="Hardness against tempering temperature, with the spec line and trial runs" style="margin-top: var(--space-3)"></canvas>
+          <div class="lesson-readout" id="op-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="op-kpis"></div>
+          <div class="lesson-slider">
+            <label for="op-bias">Model optimism (HB)</label>
+            <input id="op-bias" type="range" min="0" max="20" step="1" value="10">
+            <output for="op-bias" id="op-bias-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="op-noise">Lab noise (HB)</label>
+            <input id="op-noise" type="range" min="0" max="8" step="1" value="2">
+            <output for="op-noise" id="op-noise-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="op-backoff">Back-off (HB)</label>
+            <input id="op-backoff" type="range" min="0" max="8" step="1" value="3">
+            <output for="op-backoff" id="op-backoff-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="op-spec">Hardness spec</label>
+            <input id="op-spec" type="range" min="255" max="280" step="1" value="265">
+            <output for="op-spec" id="op-spec-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="op-trials">Trial coils</label>
+            <input id="op-trials" type="range" min="4" max="20" step="1" value="12">
+            <output for="op-trials" id="op-trials-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Model is close:</strong> the model has no offset, only a slightly wrong slope. It picks 662 °C: safely in spec (271 HB) and 1.3% below the best profit. A good model is a bit conservative or a bit optimistic, never exactly right.</li>
+              <li><strong>Model is optimistic:</strong> the model thinks the steel is about 10 HB harder than it is. It picks 674 °C and all 12 coils are off-spec (261.6 HB). The campaign costs about 7,070 € against running at the true optimum, nearly all of it in downgrades.</li>
+              <li><strong>RTO corrects it:</strong> same wrong model, but after each coil the measured gap corrects the hardness limit. From 600 °C it jumps to about 662, then settles near 666 °C with a 3 HB back-off: no off-spec coils, 0.6% below the best. Set the back-off to 0: it gets closer (670 °C) but 4 coils dip just under spec in the noise.</li>
+              <li><strong>BO, no safety:</strong> no model at all. Expected improvement soon tries 700 °C and 550 °C "to learn", and later probes near the edge: 4 off-spec coils. Its final pick (671 °C) measured in spec but is truly 264.0 HB: the lab noise fooled it.</li>
+              <li><strong>Safe BO:</strong> starts at 600 °C and only steps where it is confident: 584, 619, 636, 648 … 667 °C. No off-spec coils, 0.45% below the best after 12 trials. Safe, slower; with only 6 trials it is still 2.9% short.</li>
+              <li><strong>Noisy lab:</strong> lab noise ±6 HB, RTO with no back-off: 5 off-spec coils as noise pushes the correction around. A 6 HB back-off cuts that to 1, at 1.25% less profit. Back-off is the price of noise.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Compare</span><h2 class="ops-title">Which method when</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Method</th><th scope="col">Needs</th><th scope="col">Good at</th><th scope="col">Watch out for</th></tr></thead>
+            <tbody>
+              <tr><td>Optimise a model once</td><td>A model of every limit</td><td>Many variables, instant answer</td><td>The optimum lands where the model is wrong</td></tr>
+              <tr><td>RTO with modifiers</td><td>A model plus regular measurements at steady state</td><td>Tracking a moving optimum on a running plant</td><td>Noise, slow lab results, gradient errors</td></tr>
+              <tr><td>Bayesian optimisation</td><td>Nothing but trials</td><td>Few knobs (under about 10), expensive trials</td><td>Unsafe exploration, many dimensions</td></tr>
+              <tr><td>Safe BO</td><td>A known-safe starting point</td><td>Trials on a live line</td><td>Slow, and only as safe as its uncertainty estimate</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <p>In practice they combine. A model-based optimiser handles the many variables, a modifier loop corrects it from the plant, and BO is used for the handful of settings nobody can model well (a new alloy, a new coating).</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Refineries and chemical plants.</strong> RTO grew up here: a large steady-state model, updated every few hours, sends targets to the MPC layer. Darby et al. (2011) review current practice and are frank that many RTO systems fall into disuse when the model upkeep stops.</p>
+          <p><strong>Furnaces and heat treatment.</strong> Choosing zone temperatures and line speed against a hardness or microstructure spec, with fuel cost in the objective. The lab result is the slow, noisy measurement that makes back-off necessary.</p>
+          <p><strong>Recipe and parameter tuning.</strong> Bayesian optimisation is used to tune a handful of settings where each trial is a costly batch or coil. When the trials run on a live line, a safe variant and a person signing off each trial are the norm.</p>
+          <p><strong>Historian data is not a free optimiser.</strong> Reading the best setpoint off past data mixes up cause and effect, because operators changed settings for reasons. The <a href="../ai/causal-inference-for-plants.html">causal inference lesson</a> explains why deliberate trials beat mining the historian.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the parking picture breaks
+          </div>
+          <ul>
+            <li>The wall moves. Raw material, ambient temperature and wear shift the true hardness curve from week to week, so "the optimum" is a moving target. RTO keeps re-measuring for this reason; a BO campaign finished in March may be wrong by June.</li>
+            <li>Correcting only the limit's value is not always enough. If the model's slope is badly wrong, or the best point is not on a limit, the corrected model can settle on the wrong point; full modifier adaptation also corrects gradients, which needs plant gradient estimates and is much harder with noise (Marchetti et al., 2016).</li>
+            <li>"Safe" BO is safe only if its uncertainty is honest. A wrong length scale or a sudden change in the line makes the confidence band too narrow, and the "safe" step is not.</li>
+            <li>One knob is a toy. Real lines have tens of interacting setpoints; BO struggles above about ten, and RTO's model gets large.</li>
+            <li>Steady state is assumed. Every trial here is a coil at a settled temperature. On a line that never settles, the optimiser has to wait, or the dynamics have to go into an economic MPC.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">The optimiser says the best tempering temperature is 674 °C. The lab reports the last five coils at 262 HB against a 265 spec. What do you change first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The objective isn't the problem; the line is breaking the spec. Changing prices only moves where the optimiser pushes, not how wrong its hardness model is.">The profit weights in the objective</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The model is optimistic about hardness. Feed the measured gap back into the hardness limit (a modifier), add a small back-off, and re-optimise. That is preset 3: no off-spec coils, within 0.6% of the best.">Correct the hardness limit by the measured gap, with a back-off</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Going back to a cold, safe setpoint stops the downgrades but throws away the profit. A measured correction gets you both.">Return to the old 600 °C setpoint for good</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">Sales asks whether a customer would pay more for steel at 270 HB instead of 265. The shadow price of the hardness spec is about 3.4 €/h per HB. What does tightening to 270 cost, roughly?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="5 HB × 3.4 €/h ≈ 17 €/h of lost throughput. The exact answer from the model is 1639.3 − 1621.1 = 18.1 €/h; the shadow price is a slope, so it slightly underestimates a bigger change on a bending curve. Compare that with the price premium.">About 17 €/h</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The shadow price is per unit of the limit, so it scales with the change: 5 HB, not 1.">About 3.4 €/h</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A tighter limit on an active constraint always costs something; zero would mean the constraint wasn't active.">Nothing, the optimum doesn't change</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">You want to tune a new alloy's tempering temperature on the production line with Bayesian optimisation. What do you insist on?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="More trials don't stop plain expected improvement from probing far into the off-spec zone; in preset 4 it tried 700 °C on the second coil.">As many trials as possible</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Start from a known-good setpoint, try only points the hardness model is confident about (safe BO), and have a person approve each trial. You pay in speed, as preset 5 shows, but you don't downgrade coils to learn.">A known-safe start, a safe-set rule and sign-off on each trial</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Solve the constrained optimum and one RTO step</h2></div>
+          </div>
+          <p class="lesson-lead">Write s for the scaled temperature, s = (x − 550) / 150, so s runs from 0 to 1.</p>
+          <p><strong>The problem.</strong> Maximise profit P(s) = 1000 + 1200 s − 500 s² subject to hardness H(s) = 340 − 70 s − 30 s² ≥ 265.</p>
+          <p><strong>Ignore the limit first.</strong> dP/ds = 1200 − 1000 s = 0 at s = 1.2: outside the range. Profit is still rising at 700 °C, so without the spec you'd run flat out.</p>
+          <p><strong>The limit is active.</strong> Set H(s) = 265: 30 s² + 70 s − 75 = 0, so</p>
+          <p class="lesson-formula">s = (−70 + √(70² + 4 × 30 × 75)) / 60 = (−70 + 117.90) / 60 = 0.7983</p>
+          <p>That is x = 550 + 150 × 0.7983 = 669.7 °C and P = 1639.3 €/h.</p>
+          <p><strong>The shadow price.</strong> At the optimum, the push of the objective is balanced by the push of the constraint: dP/ds = μ × (−dH/ds). Here 1200 − 1000 × 0.7983 = μ × (70 + 60 × 0.7983), so 401.7 = μ × 117.9 and μ = 3.41 €/h per HB. Check it: with a 264 HB spec the optimum moves to s = 0.8068 and P = 1642.7 €/h, about 3.4 more.</p>
+          <p><strong>One RTO step.</strong> The model says H<sub>m</sub>(s) = H(s) + 10 − 8 s. Run at 600 °C (s = 1/3): the lab says 313.3 HB, the model said 320.7. The gap is ε = −7.33. The corrected model limit is H(s) + 10 − 8 s − 7.33 ≥ 265:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Run</th><th scope="col" class="num">Setpoint</th><th scope="col" class="num">Measured</th><th scope="col" class="num">Model said</th><th scope="col" class="num">Gap ε</th><th scope="col" class="num">Next setpoint</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td class="num">600.0 °C</td><td class="num">313.3</td><td class="num">320.7</td><td class="num">−7.33</td><td class="num">665.2 °C</td></tr>
+                <tr><td>2</td><td class="num">665.2 °C</td><td class="num">268.5</td><td class="num">272.4</td><td class="num">−3.85</td><td class="num">669.4 °C</td></tr>
+                <tr><td>3</td><td class="num">669.4 °C</td><td class="num">265.2</td><td class="num">268.9</td><td class="num">−3.63</td><td class="num">669.7 °C</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Three runs, no noise, and it lands on 669.7 °C, the true optimum, even though the model's slope is wrong. That works because the best point is on the limit: matching the limit's value there is all that matters. The practice script prints this table.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code>. The widget's line, all four strategies (with a small Gaussian process written out in full), the downgrade cost, and the by-hand solution.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/optim-exercise.py" download="optim-exercise.py">Download optim-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 optim-exercise.py</code> · under a second</span>
+          </div>
+          <p>What it printed when this lesson was written (12 trials, spec 265 HB, lab noise ±2 HB unless stated; cost is the profit lost against always running at the true optimum, with 600 €/h off for every off-spec coil-hour):</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Case</th><th scope="col" class="num">Off-spec</th><th scope="col" class="num">Final °C</th><th scope="col" class="num">Final HB</th><th scope="col" class="num">Gap</th><th scope="col" class="num">Cost €</th></tr></thead>
+              <tbody>
+                <tr><td>1 model, no offset</td><td class="num">0</td><td class="num">662.0</td><td class="num">271.0</td><td class="num">1.34%</td><td class="num">263</td></tr>
+                <tr><td>2 model, 10 HB optimistic</td><td class="num">12</td><td class="num">674.0</td><td class="num">261.6</td><td class="num">−0.68%</td><td class="num">7,067</td></tr>
+                <tr><td>3 RTO, back-off 3</td><td class="num">0</td><td class="num">663.2</td><td class="num">270.0</td><td class="num">1.11%</td><td class="num">436</td></tr>
+                <tr><td>3b RTO, back-off 0</td><td class="num">2</td><td class="num">667.1</td><td class="num">267.0</td><td class="num">0.43%</td><td class="num">1,519</td></tr>
+                <tr><td>4 BO, constrained EI</td><td class="num">1</td><td class="num">667.0</td><td class="num">267.1</td><td class="num">0.45%</td><td class="num">1,768</td></tr>
+                <tr><td>5 safe BO</td><td class="num">0</td><td class="num">666.0</td><td class="num">267.9</td><td class="num">0.62%</td><td class="num">1,198</td></tr>
+                <tr><td>6 RTO, noise ±6</td><td class="num">3</td><td class="num">661.9</td><td class="num">271.1</td><td class="num">1.36%</td><td class="num">2,153</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The model rows match the widget exactly. The noisy rows use numpy's random generator, so the individual trials differ from the widget's; the pattern holds. A negative gap means the final point earns more than the optimum because it is off-spec.</p>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find the modifier.</strong> In <code>run</code>, which line is the whole of RTO's "learning", and what does the 0.8 do?
+              <details><summary>Answer</summary><p><code>eps += 0.8 * ((r[2] - hard_model(x, bias)) - eps)</code>. It moves the correction 80% of the way to the latest measured gap. 1.0 trusts each lab result completely (fast, jumpy with noise); a small value averages over several results (slow, calm).</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Set the spec to 255 HB.</strong> Before running, predict whether the hardness limit is still active.
+              <details><summary>What you should see</summary><p>Still active: hardness at 700 °C is 340 − 70 − 30 = 240 HB, so even 255 binds, now at s ≈ 0.88 (about 682 °C). The limit only stops binding when the spec is below 240 HB; then the optimum is the 700 °C bound.</p></details></li>
+            <li><span class="ops-label">Task 3 · Push</span><strong>Run <code>run("safe", trials=6)</code> and <code>run("rto", trials=6)</code>.</strong> Which gets closer in six coils?
+              <details><summary>What you should see</summary><p>When this was written the script gave RTO 0.6% short of the best after 6 coils, safe BO 2.9% short, both with no off-spec coils (the widget: RTO 0.3% with one marginal coil). A roughly right model is worth a lot of trials.</p></details></li>
+            <li><span class="ops-label">Task 4 · Break it</span><strong>Give the model a large slope error.</strong> Change <code>- 8 * z(x)</code> to <code>- 40 * z(x)</code> in <code>hard_model</code> and rerun RTO with no noise.
+              <details><summary>What to look for</summary><p>It still converges to the true optimum, just from further away, because the optimum is on the limit and the limit's value is matched at the setpoint. To break value-only correction you need an optimum that is not on a limit, where the model's wrong slope points to the wrong peak. That is when gradient modifiers matter.</p></details></li>
+            <li><span class="ops-label">Task 5 · Hand check</span><strong>Verify the shadow price.</strong> Compute <code>profit_true(true_optimum(264)) - profit_true(true_optimum(265))</code>.
+              <details><summary>Answer</summary><p>About 3.4 €/h, matching μ = 3.407 from the Lagrange condition. (The grid search is in 0.05 °C steps, so the last digit wobbles.)</p></details></li>
+            <li><span class="ops-label">Task 6 · Build</span><strong>Make the back-off adaptive.</strong> Set the back-off to 2 × the standard deviation of the last five measured gaps.
+              <details><summary>Check yourself</summary><p>With noise 0 the back-off shrinks towards zero and RTO lands on 669.7 °C. With noise 6 it grows to about 13 HB: when this was written, no off-spec coils and a final setpoint of 659.6 °C, about 10 °C cooler. That is the honest price of a noisy lab.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Gradient modifiers: when matching the limit's value isn't enough</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the process optimisation lesson: gradient modifiers and estimating plant gradients">Copy prompt</button></li>
+            <li><span>Economic MPC: merging the optimiser and the controller</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the process optimisation lesson: economic MPC versus RTO plus MPC">Copy prompt</button></li>
+            <li><span>Bayesian optimisation with several knobs and several limits</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the process optimisation lesson: multi-dimensional constrained Bayesian optimisation">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>The problem.</strong> Choose u (setpoints) to minimise cost φ(u) subject to constraints g<sub>i</sub>(u) ≤ 0. For the line, u = x, φ = −P and g = 265 − H(x).</p>
+            <p><strong>KKT conditions.</strong> At a best point u* there are multipliers μ<sub>i</sub> ≥ 0 with</p>
+            <p class="lesson-formula">∇φ(u*) + Σ μ<sub>i</sub> ∇g<sub>i</sub>(u*) = 0 ,  μ<sub>i</sub> g<sub>i</sub>(u*) = 0</p>
+            <p>In words: at the optimum you can't improve the objective without breaking an active limit, and an inactive limit (g<sub>i</sub> &lt; 0) has μ<sub>i</sub> = 0. Each μ<sub>i</sub> is the rate at which the best objective improves if you relax limit i: the shadow price. Boyd &amp; Vandenberghe's chapter 5 derives this.</p>
+            <p><strong>Modifier adaptation.</strong> With a model φ<sub>m</sub>, g<sub>m</sub>, at iteration k solve</p>
+            <p class="lesson-formula">min φ<sub>m</sub>(u) + λ<sub>k</sub><sup>φ</sup>ᵀ(u − u<sub>k</sub>)  s.t.  g<sub>m,i</sub>(u) + ε<sub>k,i</sub> + λ<sub>k,i</sub><sup>g</sup>ᵀ(u − u<sub>k</sub>) ≤ 0</p>
+            <p>where ε = g<sub>plant</sub>(u<sub>k</sub>) − g<sub>m</sub>(u<sub>k</sub>) corrects the constraint values and the λ terms correct gradients. Marchetti et al. (2016) show that, at convergence, the KKT points of the corrected model match those of the plant. This lesson uses only ε (filtered with gain 0.8), which is enough whenever the active set is right, as here. The older "two-step" approach instead re-fits model parameters and re-optimises; Chachuat et al. (2009) discuss why that can converge to the wrong point when the model structure is wrong.</p>
+            <p><strong>Gaussian process.</strong> Given trials (x<sub>j</sub>, y<sub>j</sub>), with kernel k(x, x′) = σ<sub>f</sub>² exp(−(x − x′)² / 2ℓ²) and noise σ<sub>n</sub>, the prediction at x is</p>
+            <p class="lesson-formula">μ(x) = m + k<sub>x</sub>ᵀ(K + σ<sub>n</sub>²I)<sup>−1</sup>(y − m) ,  σ²(x) = σ<sub>f</sub>² − k<sub>x</sub>ᵀ(K + σ<sub>n</sub>²I)<sup>−1</sup>k<sub>x</sub></p>
+            <p>The widget fixes ℓ = 25 °C; real use fits ℓ, σ<sub>f</sub>, σ<sub>n</sub> by maximum likelihood.</p>
+            <p><strong>Expected improvement.</strong> With f* the best feasible result so far and Z = (μ − f*)/σ, EI(x) = (μ − f*) Φ(Z) + σ φ(Z) (Jones, Schonlau &amp; Welch, 1998). The first term rewards a good guess, the second rewards uncertainty. Constrained EI multiplies by the probability of feasibility, Φ((μ<sub>H</sub> − spec)/σ<sub>H</sub>).</p>
+            <p><strong>Safe set.</strong> S = {x : μ<sub>H</sub>(x) − β σ<sub>H</sub>(x) ≥ spec}, β = 2 here. The widget picks the most optimistic profit inside S. SafeOpt (Sui et al., 2015) is more careful: it separates points that could expand S from points that could be optimal, and proves that, under its assumptions, it never leaves the true safe set with high probability.</p>
+          </div>
+        </details>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://doi.org/10.1016/j.jprocont.2011.03.009">Darby, Nikolaou, Jones &amp; Nicholson, RTO: An overview and assessment of current practice, Journal of Process Control 21(6):874–884 (2011)</a>.</li>
+            <li><a href="https://doi.org/10.1016/j.compchemeng.2009.04.014">Chachuat, Srinivasan &amp; Bonvin, Adaptation strategies for real-time optimization, Computers &amp; Chemical Engineering 33(10):1557–1567 (2009)</a>.</li>
+            <li><a href="https://doi.org/10.3390/pr4040055">Marchetti, François, Faulwasser &amp; Bonvin, Modifier Adaptation for Real-Time Optimization: Methods and Applications, Processes 4(4):55 (2016)</a>. Open access.</li>
+            <li><a href="https://doi.org/10.1109/JPROC.2015.2494218">Shahriari et al., Taking the Human Out of the Loop: A Review of Bayesian Optimization, Proceedings of the IEEE 104(1):148–175 (2016)</a>.</li>
+            <li><a href="https://doi.org/10.1023/A:1008306431147">Jones, Schonlau &amp; Welch, Efficient Global Optimization of Expensive Black-Box Functions, Journal of Global Optimization 13(4):455–492 (1998)</a>. Where expected improvement comes from.</li>
+            <li><a href="https://arxiv.org/abs/1807.02811">Frazier, A Tutorial on Bayesian Optimization (2018)</a>.</li>
+            <li><a href="https://proceedings.mlr.press/v37/sui15.html">Sui, Gotovos, Burdick &amp; Krause, Safe Exploration for Optimization with Gaussian Processes, ICML 2015</a>. SafeOpt.</li>
+            <li><a href="https://web.stanford.edu/~boyd/cvxbook/">Boyd &amp; Vandenberghe, Convex Optimization</a>. Free PDF; chapter 5 on duality and multipliers.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Objective</strong></td><td>The one number to maximise or minimise.</td></tr>
+              <tr><td><strong>Decision variable</strong></td><td>What the optimiser chooses, such as a setpoint.</td></tr>
+              <tr><td><strong>Feasible region</strong></td><td>All settings that obey every limit.</td></tr>
+              <tr><td><strong>Constrained optimisation</strong></td><td>Optimising subject to limits.</td></tr>
+              <tr><td><strong>Active constraint</strong></td><td>A limit the best point sits right on.</td></tr>
+              <tr><td><strong>Shadow price</strong></td><td>Objective gained per unit a limit is relaxed (its Lagrange multiplier).</td></tr>
+              <tr><td><strong>RTO</strong></td><td>Re-solving the plant's economic optimum regularly, with a measurement-corrected model.</td></tr>
+              <tr><td><strong>Modifier adaptation</strong></td><td>Adding measured corrections to a model's limits and gradients.</td></tr>
+              <tr><td><strong>Back-off</strong></td><td>A deliberate margin from a limit to absorb noise and error.</td></tr>
+              <tr><td><strong>Bayesian optimisation</strong></td><td>Choosing the next trial from a probabilistic surrogate of the trials so far.</td></tr>
+              <tr><td><strong>Gaussian process</strong></td><td>A surrogate giving a best guess and an uncertainty everywhere.</td></tr>
+              <tr><td><strong>Expected improvement</strong></td><td>How much a trial is expected to beat the best so far.</td></tr>
+              <tr><td><strong>Safe BO</strong></td><td>BO that only tries points confidently inside the limits.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-19</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the process optimisation lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/optim-sim.js"></script>
+<script>
+(function () {
+  const PRESETS = {
+    close:  { method: "model", bias: 0, noise: 2, backoff: 0, spec: 265, trials: 12 },
+    biased: { method: "model", bias: 10, noise: 2, backoff: 0, spec: 265, trials: 12 },
+    rto:    { method: "rto", bias: 10, noise: 2, backoff: 3, spec: 265, trials: 12 },
+    bo:     { method: "bo", bias: 10, noise: 2, backoff: 0, spec: 265, trials: 12 },
+    safe:   { method: "safe", bias: 10, noise: 2, backoff: 0, spec: 265, trials: 12 },
+    noisy:  { method: "rto", bias: 10, noise: 6, backoff: 0, spec: 265, trials: 12 },
+  };
+  const NAMES = { model: "Optimising the model", rto: "RTO", bo: "Bayesian optimisation", safe: "Safe BO" };
+  const state = { ...PRESETS.rto };
+  const ids = { bias: "op-bias", noise: "op-noise", backoff: "op-backoff", spec: "op-spec", trials: "op-trials" };
+  const sliders = {}; Object.entries(ids).forEach(([k, id]) => (sliders[k] = document.getElementById(id)));
+  const pc = document.getElementById("op-profit"), hc = document.getElementById("op-hard");
+  const t = window.Learning.token, O = OptimSim;
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function frame(canvas, ratio, maxH) {
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = Math.round(Math.max(maxH * 0.6, Math.min(maxH, w * ratio)));
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
+    const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    ctx.font = `400 12px ${t("--font-sans")}`;
+    return { ctx, w, h };
+  }
+  function axes(ctx, w, h, pad, lo, hi, step, unit, x, y) {
+    ctx.strokeStyle = t("--border"); ctx.lineWidth = 1; ctx.fillStyle = t("--text-muted");
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke(); ctx.fillText(String(v), 4, y(v) + 4); }
+    for (let v = 550; v <= 700; v += (w < 500 ? 50 : 25)) ctx.fillText(v + (v === 550 ? " °C" : ""), Math.min(x(v), w - 28) - (v === 550 ? 0 : 10), h - 6);
+    ctx.fillText(unit, pad.l + 4, pad.t + 12);
+  }
+  function curve(ctx, pts, x, y, color, lw, dash) {
+    ctx.strokeStyle = t(color); ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(x(p[0]), y(p[1])) : ctx.moveTo(x(p[0]), y(p[1])))); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function band(ctx, r, key, x, y) {
+    if (!r.curves[0][key]) return;
+    ctx.fillStyle = t("--accent-500") + "2E"; ctx.beginPath();
+    r.curves.forEach((c, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, x(c.x), y(c[key].mu + 2 * c[key].sd)));
+    for (let i = r.curves.length - 1; i >= 0; i--) { const c = r.curves[i]; ctx.lineTo(x(c.x), y(c[key].mu - 2 * c[key].sd)); }
+    ctx.closePath(); ctx.fill();
+    curve(ctx, r.curves.map((c) => [c.x, c[key].mu]), x, y, "--accent-500", 1.25, [4, 3]);
+  }
+  function vline(ctx, xv, pad, h, color, dash) { ctx.strokeStyle = t(color); ctx.lineWidth = 1.5; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(xv + 0.5, pad.t); ctx.lineTo(xv + 0.5, h - pad.b); ctx.stroke(); ctx.setLineDash([]); }
+  function dots(ctx, r, x, y, key) {
+    const seen = {};
+    r.runs.forEach((q, i) => {
+      const off = O.hardTrue(q.x) < state.spec, px = x(q.x), py = y(q[key]);
+      ctx.fillStyle = t("--accent-500"); ctx.beginPath(); ctx.arc(px, py, 4, 0, 2 * Math.PI); ctx.fill();
+      if (off) { ctx.strokeStyle = t("--critical"); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, 7, 0, 2 * Math.PI); ctx.stroke(); }
+      const k = Math.round(q.x / 4);
+      if (i < 6 && !seen[k]) { seen[k] = 1; ctx.fillStyle = t("--text-secondary"); ctx.fillText(String(i + 1), px + 6, py - 8); }
+    });
+  }
+  function drawProfit(r) {
+    const { ctx, w, h } = frame(pc, 0.5, 260), pad = { l: 44, r: 10, t: 8, b: 24 };
+    const lo = 900, hi = 1800;
+    const x = (v) => pad.l + ((v - O.XMIN) / (O.XMAX - O.XMIN)) * (w - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (h - pad.t - pad.b);
+    axes(ctx, w, h, pad, lo, hi, 300, "profit €/h", x, y);
+    band(ctx, r, "gp", x, y);
+    curve(ctx, r.curves.map((c) => [c.x, c.p]), x, y, "--chart-muted", 2);
+    vline(ctx, x(r.xOpt), pad, h, "--success");
+    dots(ctx, r, x, y, "profit");
+  }
+  function drawHard(r) {
+    const { ctx, w, h } = frame(hc, 0.5, 260), pad = { l: 44, r: 10, t: 8, b: 24 };
+    const lo = 230, hi = 350;
+    const x = (v) => pad.l + ((v - O.XMIN) / (O.XMAX - O.XMIN)) * (w - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (h - pad.t - pad.b);
+    const xb = r.curves.find((c) => c.h < state.spec);
+    if (xb) { ctx.fillStyle = t("--critical") + "1F"; ctx.fillRect(x(xb.x), pad.t, w - pad.r - x(xb.x), h - pad.t - pad.b); }
+    axes(ctx, w, h, pad, lo, hi, 40, "hardness HB", x, y);
+    band(ctx, r, "gh", x, y);
+    if (state.method === "model" || state.method === "rto") curve(ctx, r.curves.map((c) => [c.x, c.hm]), x, y, "--accent-500", 1.25, [4, 3]);
+    if (state.method === "rto") curve(ctx, r.curves.map((c) => [c.x, c.hmc]), x, y, "--accent-500", 1.5);
+    curve(ctx, r.curves.map((c) => [c.x, c.h]), x, y, "--chart-muted", 2);
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = t("--critical"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(pad.l, y(state.spec) + 0.5); ctx.lineTo(w - pad.r, y(state.spec) + 0.5); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = t("--critical-text"); ctx.font = `600 12px ${t("--font-sans")}`; const lab = "spec " + state.spec; ctx.fillText(lab, w - pad.r - ctx.measureText(lab).width, y(state.spec) - 6); ctx.font = `400 12px ${t("--font-sans")}`;
+    vline(ctx, x(r.xOpt), pad, h, "--success");
+    dots(ctx, r, x, y, "hard");
+    ctx.fillStyle = t("--text-muted");
+    const note = state.method === "rto" ? "dashed: model · solid blue: corrected model" : state.method === "model" ? "dashed: model" : "blue band: GP guess ± 2 sd";
+    ctx.fillText(note, pad.l + 4, h - pad.b - 6);
+  }
+  function kpi(label, value, meta, kind, word) {
+    const k = el("div", "ops-kpi"); k.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value));
+    const m = el("div", "ops-meta"); if (kind) m.append(tag(kind, word), " "); m.append(meta); k.append(m); return k;
+  }
+  function run() {
+    const r = O.run({ ...state, seed: 11 });
+    drawProfit(r); drawHard(r);
+    document.getElementById("op-bias-out").textContent = "+" + state.bias;
+    document.getElementById("op-noise-out").textContent = "± " + state.noise;
+    document.getElementById("op-backoff-out").textContent = state.backoff;
+    document.getElementById("op-spec-out").textContent = state.spec + " HB";
+    document.getElementById("op-trials-out").textContent = state.trials;
+    sliders.backoff.disabled = state.method === "bo";
+    let kind, word, text;
+    const gapPct = (r.gap * 100).toFixed(1);
+    if (!r.recFeasible) { kind = "critical"; word = "Ends off-spec"; text = ` ${NAMES[state.method]} ends at ${r.rec.toFixed(0)} °C, which is truly ${r.recHard.toFixed(1)} HB: below the ${state.spec} spec. ${r.offSpec} of ${state.trials} coils were off-spec.`; }
+    else if (r.offSpec > 0) { kind = "warning"; word = "Learned by breaking spec"; text = ` Ends in spec at ${r.rec.toFixed(0)} °C, ${gapPct}% below the best profit, but ${r.offSpec} of ${state.trials} coils were downgraded on the way.`; }
+    else { kind = "success"; word = "In spec throughout"; text = ` No off-spec coils. Ends at ${r.rec.toFixed(0)} °C (${r.recHard.toFixed(1)} HB), ${gapPct}% below the best profit at ${r.xOpt.toFixed(1)} °C.`; }
+    document.getElementById("op-readout").replaceChildren(tag(kind, word), el("span", "", text));
+    document.getElementById("op-kpis").replaceChildren(
+      kpi("Off-spec coils", `${r.offSpec} / ${state.trials}`, "downgraded", r.offSpec ? "critical" : "success", r.offSpec ? "Losses" : "None"),
+      kpi("Final setpoint", r.rec.toFixed(0) + " °C", `best is ${r.xOpt.toFixed(1)} °C`),
+      kpi("Profit gap", gapPct + "%", "below the best feasible", r.recFeasible ? (r.gap < 0.01 ? "success" : "warning") : "critical", r.recFeasible ? (r.gap < 0.01 ? "Close" : "Short") : "Off-spec"),
+      kpi("Campaign cost", Math.round(r.lost).toLocaleString("en-GB") + " €", "vs running at the best"));
+    document.querySelectorAll("[data-op-method]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.opMethod === state.method)));
+  }
+  function sync() { Object.entries(sliders).forEach(([k, s]) => (s.value = state[k])); }
+  function clearPresets() { document.querySelectorAll("[data-op-preset]").forEach((c) => c.setAttribute("aria-pressed", "false")); }
+  let pending = false;
+  function schedule() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; run(); }); } }
+  document.querySelectorAll("[data-op-preset]").forEach((c) => c.addEventListener("click", () => {
+    Object.assign(state, PRESETS[c.dataset.opPreset]); sync();
+    document.querySelectorAll("[data-op-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === c)));
+    run();
+  }));
+  document.querySelectorAll("[data-op-method]").forEach((c) => c.addEventListener("click", () => { state.method = c.dataset.opMethod; clearPresets(); run(); }));
+  Object.entries(sliders).forEach(([k, s]) => s.addEventListener("input", () => { state[k] = Number(s.value); clearPresets(); schedule(); }));
+  window.addEventListener("resize", schedule);
+  document.fonts.ready.then(run);
+  document.querySelector('[data-op-preset="rto"]').click();
+})();
+</script>
+</body>
+</html>

@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/process-optimisation",
+    title: "Process optimisation: finding the best setpoint without breaking the spec",
+    area: "manufacturing",
+    summary: "The best setpoint sits on a limit. Shadow prices, real-time optimisation that corrects a wrong model, and Bayesian optimisation that learns from trials, safely or not.",
+    tags: ["optimisation", "RTO", "Bayesian optimisation"],
+    learned: "2026-10-19",
+    interactive: true,
+  },
+  {
     id: "software/ot-protocols",
     title: "OT protocols: how plant data actually leaves the machine",
     area: "software",

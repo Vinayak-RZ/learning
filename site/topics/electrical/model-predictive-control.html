@@ -102,7 +102,7 @@ flowchart TB
     class M accent
             </pre>
           </figure>
-          <p class="lesson-caption">Where MPC usually sits. It rarely drives a valve directly. It writes setpoints to fast PID loops underneath, and takes its own targets from a slower optimiser above that decides what the best operating point is.</p>
+          <p class="lesson-caption">Where MPC usually sits. It rarely drives a valve directly. It writes setpoints to fast PID loops underneath, and takes its own targets from a slower optimiser above that decides what the best operating point is: see the <a href="../manufacturing/process-optimisation.html">process optimisation lesson</a>.</p>
         </section>
 
         <section class="ops-section lesson-widget" aria-labelledby="sim-title">
@@ -200,7 +200,7 @@ flowchart TB
           </div>
           <p><strong>Refineries and chemical plants.</strong> MPC grew up there from the late 1970s; Qin &amp; Badgwell's survey of the commercial packages traces how it spread to distillation columns, crackers and whole units with dozens of inputs and outputs.</p>
           <p><strong>Reheating furnaces.</strong> Slabs move through zones on their way to the rolling mill. The thing that matters (the slab's inside temperature) can't be measured, so a model estimates it and MPC sets zone temperatures to hit the discharge target with the least fuel. Steinboeck, Wild &amp; Kugi (2013) describe such a nonlinear MPC for a continuous slab furnace.</p>
-          <p><strong>Above PID loops in any plant.</strong> In a heat-treatment line, MPC can coordinate several zone setpoints and the line speed against a quality limit, while PID loops underneath handle each burner. The optimiser above it decides which setpoints are worth aiming for.</p>
+          <p><strong>Above PID loops in any plant.</strong> In a heat-treatment line, MPC can coordinate several zone setpoints and the line speed against a quality limit, while PID loops underneath handle each burner. The <a href="../manufacturing/process-optimisation.html">optimiser above it</a> decides which setpoints are worth aiming for.</p>
         </section>
 
         <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
