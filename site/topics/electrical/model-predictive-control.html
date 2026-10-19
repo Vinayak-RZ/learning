@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Model predictive control · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="electrical/model-predictive-control">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=electrical">Electrical</a><span class="sep">/</span>
+      <span aria-current="page">Model predictive control</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Electrical engineering · Lesson</div>
+        <h1 class="ops-display">Model predictive control: steering by looking ahead</h1>
+        <div class="ops-meta">How a controller that plans the next half hour, obeys limits and then replans every minute beats PID on slow, constrained loops like furnace zones, and when it doesn't · About 14 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-2">Electrical engineering</span>
+          <span class="ops-tag">control</span>
+          <span class="ops-tag">optimisation</span>
+          <span class="ops-tag">furnaces</span>
+          <span class="ops-tag">manufacturing</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Model predictive control uses a model of the process to try out many future input plans, picks the one that best tracks the target without breaking any limit, applies only its first move, and then plans again a minute later from what the sensors actually say.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A driver on a winding road. A <a href="pid-controller.html">PID controller</a> steers by looking at how far the car is from the centre line right now. A good driver looks a few hundred metres ahead, sees the bend and the speed limit, plans "brake a little now, turn in there", starts that plan, and keeps re-looking every second. She never drives the whole plan blind. If the road is icier than she thought, the next look corrects it.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Take one zone of a reheating furnace. The controller sets the burner (or heater) power, from 0 to 100%. The zone temperature follows, slowly: it takes about 20 minutes to get most of the way to a new value, and nothing at all happens for the first 3 minutes. We want to go from 820 °C to 850 °C and never pass 853 °C, because hotter than that scales the steel.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Write down how the zone responds.</strong> Do a step test: move the heater by a few percent, watch the temperature. Fit three numbers: how many degrees you get per percent in the end (the <span class="term" data-def="How far the output finally moves per unit of input. Here: 12 °C of zone temperature per 1% of heater power, once everything has settled.">gain</span>), how long it takes to get there (the <span class="term" data-def="How long the output takes to cover about 63% of its final change after a step. Here 20 minutes. Big furnaces have time constants of tens of minutes to hours.">time constant</span>) and how long before anything moves at all (the <span class="term" data-def="The delay between changing the input and the first sign of it in the output. Here 3 minutes: heat has to travel through refractory and gas before the thermocouple sees it.">dead time</span>). That small equation is the <span class="term" data-def="Equations that say how the output will move for any future input plan, starting from the state the process is in now.">prediction model</span>.</li>
+            <li><span class="ops-label">Step 2</span><strong>Look ahead a fixed distance.</strong> Pick how many minutes to predict, the <span class="term" data-def="How far ahead the controller predicts, in steps. Here N steps of 1 minute. It should be longer than the dead time, or the controller can't see its own moves take effect.">prediction horizon</span> N, here 30. For any proposed plan of heater moves, the model says what the temperature will do over those 30 minutes.</li>
+            <li><span class="ops-label">Step 3</span><strong>Score each plan.</strong> Add up three things: how far the predicted temperature is from the target, squared, at every minute; a penalty for every minute it is predicted above 853 °C; and a small charge for every change of the heater, the <span class="term" data-def="The weight λ on the size of each heater change. Large λ: gentle, slow moves. Small λ: aggressive moves. It is MPC's main tuning dial.">move penalty</span> λ. The total is the <span class="term" data-def="One number that says how bad a plan is. MPC searches for the plan with the lowest cost.">cost</span>.</li>
+            <li><span class="ops-label">Step 4</span><strong>Respect the hard limits.</strong> The heater cannot go below 0% or above 100%. These are <span class="term" data-def="Rules the plan must obey: limits on inputs (0–100% heater), on how fast they move, and on outputs (zone below 853 °C).">constraints</span>. A limit you can't physically break (the heater range) is enforced exactly; a limit you'd rather not break (the temperature cap) is usually a steep penalty, a <span class="term" data-def="A limit written as a large cost for going over rather than as an absolute rule, so the solver always has an answer even when a disturbance makes the limit impossible to keep.">soft constraint</span>, so the controller still has an answer when a disturbance makes the limit impossible.</li>
+            <li><span class="ops-label">Step 5</span><strong>Find the best plan.</strong> With a straight-line model and squared costs, "find the cheapest plan that obeys the limits" is a <span class="term" data-def="Quadratic program: minimise a bowl-shaped (quadratic) cost subject to straight-line (linear) limits. It has one best answer and fast, reliable solvers.">quadratic program (QP)</span>. Solvers finish it in milliseconds, so it can run every minute.</li>
+            <li><span class="ops-label">Step 6</span><strong>Use only the first move, then replan.</strong> Apply the first minute of the best plan. Throw the rest away. Next minute, read the thermocouple, compare with what the model predicted, and solve again from the new starting point. That is the <span class="term" data-def="At every step, plan over the next N steps, apply only the first move, then shift the window forward by one step and plan again from the new measurement.">receding horizon</span>, and it is what turns a plan into feedback.</li>
+            <li><span class="ops-label">Step 7</span><strong>Learn the model's bias.</strong> The model is never exact. The gap between the predicted and measured temperature is treated as a slowly changing <span class="term" data-def="An unmeasured push on the process (heat loss, a door opening, a different steel grade) that the controller estimates from the gap between prediction and measurement and adds to its next predictions.">disturbance estimate</span> and added to the next predictions. This gives <span class="term" data-def="The controller ends exactly on target even when the model's gain is wrong, because it keeps correcting its predictions by the measured error. Without it, MPC can settle a few degrees off.">offset-free</span> tracking: no steady error left over, the same job the I in PID does.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">One minute of the loop</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    S["Read sensor"] --> E["Update bias"]
+    E --> P["Predict N minutes<br/>for a plan"]
+    P --> Q{"QP: cheapest plan<br/>within limits"}
+    Q --> A["Apply first move"]
+    A --> W["Wait one minute"]
+    W --> S
+    class Q accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The loop runs every sample. The "plan" lives for one minute; only its first move ever reaches the heater. Because the plan is rebuilt from a fresh measurement each time, model errors and disturbances get corrected, just later and less precisely than if the model were perfect.</p>
+          <figure class="lesson-diagram" style="margin-top: var(--space-5)">
+            <pre class="mermaid">
+flowchart TB
+    O["Plant optimiser<br/>(hourly): best setpoints"] --> M["MPC (every minute):<br/>moves within limits"]
+    M --> L["PID loops (every second):<br/>valves, burners"]
+    L --> F["Furnace"]
+    F -->|measurements| M
+    F -->|measurements| L
+    class M accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Where MPC usually sits. It rarely drives a valve directly. It writes setpoints to fast PID loops underneath, and takes its own targets from a slower optimiser above that decides what the best operating point is.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Made-up furnace zone</span><h2 class="ops-title" id="sim-title">Try it: PI vs MPC on a furnace zone</h2></div>
+          </div>
+          <p class="lesson-lead">The same zone, 240 minutes. At minute 5 the setpoint steps from 820 °C to 850 °C. At minute 140 a cold charge drops the zone by 25 °C in one minute. The grey line is a PI controller tuned by a standard rule (SIMC); the blue line is MPC. The dotted blue line is the plan MPC made at minute 5; watch how the real line departs from it as replanning kicks in. The red dashed line is the upper limit. Try the presets in order, then move the dials.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-mpc-preset="loose">1 · Loose limit</button>
+            <button type="button" class="ops-chip" data-mpc-preset="tight">2 · Tight limit 853 °C</button>
+            <button type="button" class="ops-chip" data-mpc-preset="short">3 · Short horizon</button>
+            <button type="button" class="ops-chip" data-mpc-preset="dead">4 · Longer dead time than modelled</button>
+            <button type="button" class="ops-chip" data-mpc-preset="gain">5 · Model gain 20% low</button>
+          </div>
+          <canvas class="lesson-chart" id="mpc-temp" role="img" aria-label="Zone temperature over 240 minutes under PI and MPC, with setpoint, upper limit and MPC's first plan"></canvas>
+          <canvas class="lesson-chart" id="mpc-heat" role="img" aria-label="Heater power over 240 minutes under PI and MPC" style="margin-top: var(--space-3)"></canvas>
+          <div class="lesson-readout" id="mpc-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="mpc-kpis"></div>
+          <div class="lesson-slider">
+            <label for="mpc-n">Horizon N (min)</label>
+            <input id="mpc-n" type="range" min="3" max="40" step="1" value="30">
+            <output for="mpc-n" id="mpc-n-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="mpc-lam">Move penalty λ</label>
+            <input id="mpc-lam" type="range" min="0.5" max="30" step="0.5" value="5">
+            <output for="mpc-lam" id="mpc-lam-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="mpc-tmax">Upper limit</label>
+            <input id="mpc-tmax" type="range" min="851" max="870" step="1" value="853">
+            <output for="mpc-tmax" id="mpc-tmax-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="mpc-rho">Limit weight ρ</label>
+            <input id="mpc-rho" type="range" min="0" max="300" step="10" value="30">
+            <output for="mpc-rho" id="mpc-rho-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="mpc-gain">Model gain error</label>
+            <input id="mpc-gain" type="range" min="-30" max="40" step="5" value="0">
+            <output for="mpc-gain" id="mpc-gain-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="mpc-theta">True dead time (min)</label>
+            <input id="mpc-theta" type="range" min="2" max="7" step="1" value="3">
+            <output for="mpc-theta" id="mpc-theta-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Loose limit:</strong> both reach 850 °C. PI overshoots to 855.9 °C and takes 17 minutes to settle within 2 °C; MPC peaks at 851.1 °C and settles in 8. After the cold charge, PI recovers in 21 minutes, MPC in 9, with slightly less total heater movement (42 vs 45 percentage points).</li>
+              <li><strong>Tight limit 853 °C:</strong> same runs, now judged against the cap. PI spends 17 minutes above it (peak 859.6 °C, on the way back up after the cold charge); MPC spends none. Honest note: in this case MPC stays under mostly because it predicts well, not because of the limit term. Set ρ to 0 and it still doesn't cross.</li>
+              <li><strong>Short horizon (N = 4):</strong> MPC now sees only one minute past the dead time. It is over the cap for 7 minutes and settles in 25. Set ρ to 0 here and it is over for 24 minutes: with a short view, the limit term is doing real work. Drag N to 3 (equal to the dead time) and MPC freezes: nothing it does shows up inside its window.</li>
+              <li><strong>Longer dead time than modelled:</strong> the real delay is 5 minutes, the model says 3. Both controllers ring. MPC is over the cap for 20 minutes, PI for 39. Push the true dead time to 7 and both oscillate for the whole run.</li>
+              <li><strong>Model gain 20% low:</strong> the model thinks the heater is weaker than it is, so MPC pushes too hard. It peaks at 881.9 °C and is over the cap for 34 minutes, twice as long as PI. A wrong model hurts MPC more than it hurts PI, which never trusted a model to begin with. Raising λ to 30 does not save it here (885 °C, 36 minutes); fixing the model does.</li>
+              <li>Move λ from 5 to 0.5: faster (settle 7 minutes) but 60 points of heater travel. At 30: settle 11 minutes, 27 points. That is the speed vs wear trade.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Compare</span><h2 class="ops-title">MPC vs PID, honestly</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Question</th><th scope="col">PID</th><th scope="col">MPC</th></tr></thead>
+            <tbody>
+              <tr><td>What it uses</td><td>The error now, its history, its slope</td><td>A model plus the current measurement</td></tr>
+              <tr><td>Limits</td><td>Only by clamping the output afterwards (anti-windup)</td><td>Part of the plan: inputs, rates and outputs</td></tr>
+              <tr><td>Dead time</td><td>Must be detuned to stay stable</td><td>Planned around, if the model knows it</td></tr>
+              <tr><td>Several inputs and outputs that interact</td><td>One loop per pair, fighting each other</td><td>One plan for all of them together</td></tr>
+              <tr><td>Wrong model</td><td>Barely matters</td><td>Can make it worse than PID (preset 5)</td></tr>
+              <tr><td>Cost to build and keep</td><td>Three numbers; any technician can retune</td><td>Step tests, model upkeep, a solver, an engineer who owns it</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <p>The rule of thumb that falls out: keep PID for fast, single loops (a gas valve, a fan). Reach for MPC when the loop is slow with dead time, when limits are tight and costly, or when several heaters and zones interact, as in a multi-zone furnace where heating one zone warms its neighbours.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Tuning</span><h2 class="ops-title">The four dials an engineer actually sets</h2></div>
+          </div>
+          <p><strong>Sample time.</strong> Small compared with the time constant, so the plan is detailed enough; here 1 minute against 20. Not so small that the horizon needs hundreds of steps.</p>
+          <p><strong>Horizon N.</strong> Long enough to see the process settle after a move: dead time plus a few time constants is the usual guide. Too short and the controller is short-sighted (preset 3); longer costs computation but rarely hurts.</p>
+          <p><strong>Move penalty λ and the number of moves.</strong> λ sets aggressiveness. Planning only a handful of moves (here 6, then held) keeps the QP small and the plan smooth.</p>
+          <p><strong>Limit weights.</strong> Hard for physics (valve 0–100%), soft with a large weight for quality limits. And the dial people forget: <strong>the model itself</strong>. Re-run step tests when the furnace changes (new burners, relined refractory). Most MPC that has gone bad in a plant has a stale model, not bad weights.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Refineries and chemical plants.</strong> MPC grew up there from the late 1970s; Qin &amp; Badgwell's survey of the commercial packages traces how it spread to distillation columns, crackers and whole units with dozens of inputs and outputs.</p>
+          <p><strong>Reheating furnaces.</strong> Slabs move through zones on their way to the rolling mill. The thing that matters (the slab's inside temperature) can't be measured, so a model estimates it and MPC sets zone temperatures to hit the discharge target with the least fuel. Steinboeck, Wild &amp; Kugi (2013) describe such a nonlinear MPC for a continuous slab furnace.</p>
+          <p><strong>Above PID loops in any plant.</strong> In a heat-treatment line, MPC can coordinate several zone setpoints and the line speed against a quality limit, while PID loops underneath handle each burner. The optimiser above it decides which setpoints are worth aiming for.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the driver picture breaks
+          </div>
+          <ul>
+            <li>The driver sees the road. MPC sees only its model of the road. If the model's gain or dead time is wrong, the plan is confidently wrong, and MPC can do worse than a plain PID (presets 4 and 5).</li>
+            <li>Unforeseen events are still surprises. MPC doesn't know the cold charge is coming unless someone tells it (a <span class="term" data-def="Feeding a measured or scheduled disturbance, like the next charge's temperature, into the model so the controller acts before the error appears.">feedforward</span> signal from the charging schedule). Without that, it reacts after the fact like any feedback controller.</li>
+            <li>The limit is kept in the prediction, not in reality. A soft limit can still be crossed after a disturbance, and a hard limit on the output can make the QP impossible to solve. That is why plants soften output limits.</li>
+            <li>Stability isn't automatic. With a short horizon and no special terminal ingredients, a receding-horizon controller can be unstable; the theory (Mayne et al., 2000) adds a terminal cost or constraint to guarantee it. Industrial practice mostly uses long horizons instead.</li>
+            <li>A real furnace is nonlinear (radiation goes with temperature to the fourth power) and has many zones. This toy is one linear zone with one-minute steps.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A gas-flow loop responds in 2 seconds, has no dead time worth mentioning and no tight limit. A colleague wants to replace its PID with MPC. Good idea?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="MPC's advantages come from looking ahead past dead time and from handling limits and interactions. A fast, single, unconstrained loop gives it none of those to use, while adding a model to maintain.">Yes, MPC is always better</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Fast, single, unconstrained loops are where PID shines: cheap, robust to model error, easy to retune. Keep the PID and, if anything, let an MPC above it set this loop's setpoint.">No, keep PID there</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">After a burner refit, the furnace zone MPC started overshooting and ringing. The weights haven't changed. What is the first thing to check?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A bigger move penalty slows everything down and may hide the symptom, but it doesn't fix a model that now says the wrong thing. In preset 5, λ = 30 still left the zone 36 minutes over the cap.">Raise λ until it stops</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="New burners change the gain (degrees per percent) and maybe the dead time. If the model still has the old, lower gain, MPC pushes too hard, exactly preset 5. Re-run a step test and update the model.">Whether the model's gain and dead time still match the furnace</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A shorter horizon makes MPC more short-sighted, which in this sim makes overshoot worse, not better (preset 3).">Shorten the horizon</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">The dead time of a loop is 8 minutes. Someone set the MPC horizon to 6 minutes to save computation. What happens?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Every move it plans takes 8 minutes to show up, so inside a 6-minute window all plans look the same and the cheapest is 'do nothing'. Drag N to 3 in the widget (dead time 3) and MPC freezes. The horizon must be longer than the dead time, and in practice longer than the settling time.">It can't see any of its moves take effect, so it does nothing useful</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Speed isn't the issue. The issue is that a horizon shorter than the dead time contains none of the consequences of any move.">It's just slower to respond</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Solve one tiny MPC on paper</h2></div>
+          </div>
+          <p class="lesson-lead">A two-minute horizon, one move, no dead time. Small enough to do with a calculator, and it shows both why MPC works and why the horizon matters.</p>
+          <p><strong>The model.</strong> Each minute, the zone keeps 90% of its distance from ambient and the heater adds 1.2 °C per percent of change: T<sub>k+1</sub> = 0.9 T<sub>k</sub> + 0.1 (20 + 12 u<sub>k</sub>). At 820 °C the heater sits at 66.67% (check: 0.9 × 820 + 0.1 × (20 + 800) = 820). Target r = 850 °C.</p>
+          <p><strong>Predictions.</strong> Change the heater by Δu and hold it. After one minute T<sub>1</sub> = 820 + 1.2 Δu. After two, T<sub>2</sub> = 0.9 T<sub>1</sub> + 0.1 (20 + 12 u) = 820 + (0.9 × 1.2 + 1.2) Δu = 820 + 2.28 Δu.</p>
+          <p><strong>Cost.</strong> With move penalty λ = 1:</p>
+          <p class="lesson-formula">J(Δu) = (1.2 Δu − 30)² + (2.28 Δu − 30)² + λ Δu²</p>
+          <p><strong>Best move.</strong> Set the slope to zero: 2 × 1.2 (1.2 Δu − 30) + 2 × 2.28 (2.28 Δu − 30) + 2 λ Δu = 0, so</p>
+          <p class="lesson-formula">Δu* = 30 × (1.2 + 2.28) / (1.2² + 2.28² + λ) = 104.4 / 7.638 = 13.67 %</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Case</th><th scope="col" class="num">Δu*</th><th scope="col" class="num">Heater</th><th scope="col" class="num">Predicted T<sub>2</sub></th></tr></thead>
+              <tbody>
+                <tr><td>λ = 1</td><td class="num">13.67</td><td class="num">80.33%</td><td class="num">851.2 °C</td></tr>
+                <tr><td>λ = 0 (no move penalty)</td><td class="num">15.73</td><td class="num">82.39%</td><td class="num">855.9 °C</td></tr>
+                <tr><td>λ = 10 (gentle)</td><td class="num">6.27</td><td class="num">72.94%</td><td class="num">834.3 °C</td></tr>
+                <tr><td>λ = 1, heater capped at 75%</td><td class="num">8.33</td><td class="num">75.00%</td><td class="num">839.0 °C</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>The limit.</strong> With one decision and a bowl-shaped cost, a bound is easy: if the best move is past the cap, the best allowed move is the cap itself. With many moves and many limits that shortcut stops working, and you need a QP solver.</p>
+          <p><strong>The trap.</strong> Hold 80.33% forever and the zone settles at 20 + 12 × 80.33 = 984 °C. The two-minute plan can't see that; it only cares about the next two minutes. What saves it is step 6: one minute later the controller replans from the new temperature and starts easing off. A short horizon only works because of the replanning, and a longer one makes each plan honest about where it leads. The practice script prints these same numbers.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code>. It is the widget's furnace zone, PI loop and MPC (solved with a small accelerated projected-gradient QP solver, so you can read every line), plus the hand example above.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/mpc-exercise.py" download="mpc-exercise.py">Download mpc-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 mpc-exercise.py</code> · about 5 seconds</span>
+          </div>
+          <p>What it printed when this lesson was written (upper limit 853 °C unless the preset says otherwise):</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Preset</th><th scope="col">Controller</th><th scope="col" class="num">Minutes over</th><th scope="col" class="num">Peak after step</th><th scope="col" class="num">Peak after load</th><th scope="col" class="num">Heater travel</th></tr></thead>
+              <tbody>
+                <tr><td>1 loose limit 870</td><td>PI / MPC</td><td class="num">0 / 0</td><td class="num">855.9 / 851.1</td><td class="num">859.6 / 851.7</td><td class="num">45 / 42</td></tr>
+                <tr><td>2 tight limit 853</td><td>PI / MPC</td><td class="num">17 / 0</td><td class="num">855.9 / 851.1</td><td class="num">859.6 / 851.7</td><td class="num">45 / 42</td></tr>
+                <tr><td>3 short horizon N = 4</td><td>PI / MPC</td><td class="num">17 / 7</td><td class="num">855.9 / 854.3</td><td class="num">859.6 / 854.4</td><td class="num">45 / 46</td></tr>
+                <tr><td>4 true dead time 5 min</td><td>PI / MPC</td><td class="num">39 / 20</td><td class="num">867.5 / 861.1</td><td class="num">868.6 / 859.9</td><td class="num">84 / 81</td></tr>
+                <tr><td>5 model gain 20% low</td><td>PI / MPC</td><td class="num">17 / 34</td><td class="num">855.9 / 881.9</td><td class="num">859.6 / 854.0</td><td class="num">45 / 70</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The widget runs the same algorithm in JavaScript and shows the same numbers.</p>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find the receding horizon.</strong> In <code>MPC.step</code>, which line throws away all but the first move, and which line reuses the rest as a starting guess?
+              <details><summary>Answer</summary><p><code>return float(u[0])</code> applies only the first move. <code>np.r_[self.warm[1:], self.warm[-1]]</code> shifts last minute's plan by one step and uses it as the next starting point ("warm start"), which is why 250 solver iterations are plenty.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Run <code>run("mpc", N=3)</code>.</strong> The model's dead time is 3 minutes. Before running, say what the controller will do.
+              <details><summary>What you should see</summary><p>Nothing: 0 heater travel, the zone stays at 820 °C for the whole run. Every move lands after the horizon ends, so every plan predicts the same temperatures and the move penalty makes "don't move" the cheapest. With N = 10 it works again (0 minutes over, peak 851.2 °C).</p></details></li>
+            <li><span class="ops-label">Task 3 · Push</span><strong>Turn the limit term off and on.</strong> Change <code>rho=30.0</code> in <code>MPC.__init__</code> to 0, then to 1000, and run the nominal case.
+              <details><summary>What you should see</summary><p>ρ = 0: still 0 minutes over (peak 851.05 °C), because the nominal plan doesn't overshoot anyway. ρ = 1000: the peak drops to 850.0 °C, but heater travel falls to 18, settling slows from 8 to 18 minutes and recovery from 9 to 15, because any predicted excursion above 853 is now very expensive. Limits shape the plan only when the plan would otherwise break them.</p></details></li>
+            <li><span class="ops-label">Task 4 · Break it</span><strong>Run <code>run("mpc", gain_err=-0.2, lam=30)</code>.</strong> Does a gentler controller rescue a wrong model?
+              <details><summary>What you should see</summary><p>No: 36 minutes over, peak 885.1 °C (vs 34 and 881.9 at λ = 5). The move penalty slows the moves but the plan still aims for the wrong place, and the slow, clipped bias estimate takes a long time to catch up. Fix the model.</p></details></li>
+            <li><span class="ops-label">Task 5 · Hand check</span><strong>Call <code>hand_example(lam=0.0)</code> and <code>hand_example(lam=10.0)</code>.</strong> Check them against the worked-example table.
+              <details><summary>Answer</summary><p>Δu* = 15.73% (predicted T<sub>2</sub> 855.9 °C) and 6.27% (834.3 °C). A zero move penalty overshoots the 2-minute target because it tries to make both minutes as close as possible to 850 °C and minute 1 is far behind.</p></details></li>
+            <li><span class="ops-label">Task 6 · Build</span><strong>Add a rate limit.</strong> Real burners can't jump: limit each move to ±5% per minute. Add the projection in the solver loop.
+              <details><summary>Check yourself</summary><p>A simple way: after the bound clip, walk along the plan and clip each u<sub>j</sub> to [u<sub>j−1</sub> − 5, u<sub>j−1</sub> + 5] (a heuristic projection, fine for practice). Settle time gets longer; minutes over the cap should stay at 0. A production QP solver would treat it as a proper linear constraint.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Multi-zone furnace MPC: when heating one zone warms the next</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the model predictive control lesson: multi-zone furnaces and interacting loops">Copy prompt</button></li>
+            <li><span>Economic MPC: putting fuel cost straight into the objective</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the model predictive control lesson: economic MPC and fuel cost">Copy prompt</button></li>
+            <li><span>How to identify the model: step tests, FOPDT fits and when to redo them</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the model predictive control lesson: step tests and model identification">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>The model.</strong> Write the process as a <span class="term" data-def="A model of the form x(k+1) = A x(k) + B u(k), y(k) = C x(k): the state x summarises everything about the past that matters for the future.">state-space model</span>: x<sub>k+1</sub> = A x<sub>k</sub> + B u<sub>k</sub>, y<sub>k</sub> = C x<sub>k</sub>. For the zone here, x is the temperature plus the last few heater values (that is how dead time fits in), A holds the 0.951 = e<sup>−1/20</sup> "memory" per minute, and B the (1 − 0.951) × 12 °C per percent.</p>
+            <p><strong>Stack the predictions.</strong> Applying the model N times gives every future output as a straight line in the future inputs:</p>
+            <p class="lesson-formula">Y = Φ x<sub>k</sub> + Γ U + d̂</p>
+            <p>Y is the N predicted outputs, U the planned inputs, Φ x<sub>k</sub> the <em>free response</em> (what happens if the heater stays put), Γ the matrix of step-response coefficients, and d̂ the disturbance estimate.</p>
+            <p><strong>The cost.</strong> With R the targets, ΔU the moves, Q and λ the weights:</p>
+            <p class="lesson-formula">J(U) = ‖Y − R‖²<sub>Q</sub> + λ‖ΔU‖² + ρ‖max(0, Y − Y<sub>max</sub>)‖²</p>
+            <p><strong>The QP.</strong> Substitute Y, drop the terms that don't depend on U, and (ignoring the soft-limit term) you get min ½ Uᵀ H U + fᵀ U subject to U<sub>min</sub> ≤ U ≤ U<sub>max</sub>, with H = 2(ΓᵀQΓ + λDᵀD) and f collecting the free-response error. D is the differencing matrix that turns U into ΔU. H is positive definite when λ &gt; 0, so the bowl has one bottom. Without limits, U* = −H<sup>−1</sup>f: a fixed linear feedback, which is why unconstrained MPC behaves like a well-tuned linear controller. The limits are what make it different.</p>
+            <p><strong>Solving it.</strong> Industrial packages use active-set or interior-point methods; OSQP (Stellato et al., 2020) is a widely used open-source solver based on ADMM. The widget and script use projected gradient with Nesterov acceleration (FISTA): step downhill by the gradient divided by a Lipschitz bound L, clip to the box, and add momentum. That converges at rate 1/k², fine for 6 decisions.</p>
+            <p><strong>Offset-free.</strong> The disturbance estimate is d̂<sub>k</sub> = d̂<sub>k−1</sub> + 0.1 × clip(y<sub>k</sub> − ŷ<sub>k|k−1</sub>, ±3 °C). Any constant model error eventually lands in d̂, so the steady state predicted by the model equals the measured one and the target is reached exactly. The clip stops one sudden jump (the cold charge, already visible in the measurement) from being mistaken for a permanent change.</p>
+            <p><strong>Stability.</strong> Mayne et al. (2000) show that adding a terminal cost (an estimate of the cost-to-go after N) and a terminal set makes the optimal cost a <span class="term" data-def="A quantity that can only go down along the closed-loop trajectory, like energy in a damped system. If it exists, the system is stable.">Lyapunov function</span>, so the closed loop is stable whenever the QP is feasible. With a horizon much longer than the settling time, as here, the effect is similar without the extra terms.</p>
+          </div>
+        </details>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://doi.org/10.1016/S0967-0661(02)00186-7">Qin &amp; Badgwell, A survey of industrial model predictive control technology, Control Engineering Practice 11(7):733–764 (2003)</a>. The history and the commercial packages.</li>
+            <li><a href="https://doi.org/10.1016/S0005-1098(99)00214-9">Mayne, Rawlings, Rao &amp; Scokaert, Constrained model predictive control: Stability and optimality, Automatica 36(6):789–814 (2000)</a>. The terminal-cost stability argument.</li>
+            <li><a href="https://sites.engineering.ucsb.edu/~jbraw/mpc/">Rawlings, Mayne &amp; Diehl, Model Predictive Control: Theory, Computation, and Design</a>. The standard textbook; the authors host a free PDF.</li>
+            <li><a href="https://doi.org/10.1007/s12532-020-00179-2">Stellato et al., OSQP: an operator splitting solver for quadratic programs, Mathematical Programming Computation 12(4):637–672 (2020)</a>.</li>
+            <li><a href="https://doi.org/10.1016/j.conengprac.2012.11.012">Steinboeck, Wild &amp; Kugi, Nonlinear model predictive control of a continuous slab reheating furnace, Control Engineering Practice 21(4):495–508 (2013)</a>. A furnace example; cited here as an application, not for specific results.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Gain</strong></td><td>How far the output finally moves per unit of input.</td></tr>
+              <tr><td><strong>Time constant</strong></td><td>Time to cover about 63% of a step change.</td></tr>
+              <tr><td><strong>Dead time</strong></td><td>Delay before an input change shows in the output.</td></tr>
+              <tr><td><strong>Prediction model</strong></td><td>Equations that forecast the output for any future input plan.</td></tr>
+              <tr><td><strong>Prediction horizon</strong></td><td>How many steps ahead the controller predicts.</td></tr>
+              <tr><td><strong>Cost</strong></td><td>One number scoring a plan; MPC picks the lowest.</td></tr>
+              <tr><td><strong>Move penalty λ</strong></td><td>Charge for each input change; the main aggressiveness dial.</td></tr>
+              <tr><td><strong>Constraint</strong></td><td>A limit the plan must obey, on inputs, rates or outputs.</td></tr>
+              <tr><td><strong>Soft constraint</strong></td><td>A limit written as a steep cost, so a plan always exists.</td></tr>
+              <tr><td><strong>Quadratic program (QP)</strong></td><td>Minimise a bowl-shaped cost under straight-line limits.</td></tr>
+              <tr><td><strong>Receding horizon</strong></td><td>Plan N steps, apply one, shift and replan.</td></tr>
+              <tr><td><strong>Disturbance estimate</strong></td><td>The learned gap between model and plant, added to predictions.</td></tr>
+              <tr><td><strong>Offset-free</strong></td><td>Ends exactly on target despite model error.</td></tr>
+              <tr><td><strong>Feedforward</strong></td><td>Acting on a known disturbance before it shows up as error.</td></tr>
+              <tr><td><strong>State-space model</strong></td><td>x(k+1) = A x(k) + B u(k); the state carries the past.</td></tr>
+              <tr><td><strong>Lyapunov function</strong></td><td>A quantity that only decreases along the trajectory, proving stability.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-19</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the model predictive control lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/mpc-sim.js"></script>
+<script>
+(function () {
+  const PRESETS = {
+    loose: { N: 30, lam: 5, Tmax: 870, rho: 30, gain: 0, theta: 3 },
+    tight: { N: 30, lam: 5, Tmax: 853, rho: 30, gain: 0, theta: 3 },
+    short: { N: 4, lam: 5, Tmax: 853, rho: 30, gain: 0, theta: 3 },
+    dead:  { N: 30, lam: 5, Tmax: 853, rho: 30, gain: 0, theta: 5 },
+    gain:  { N: 30, lam: 5, Tmax: 853, rho: 30, gain: -20, theta: 3 },
+  };
+  const state = { ...PRESETS.tight };
+  const ids = { N: "mpc-n", lam: "mpc-lam", Tmax: "mpc-tmax", rho: "mpc-rho", gain: "mpc-gain", theta: "mpc-theta" };
+  const sliders = {}; Object.entries(ids).forEach(([k, id]) => (sliders[k] = document.getElementById(id)));
+  const tempC = document.getElementById("mpc-temp"), heatC = document.getElementById("mpc-heat");
+  const t = window.Learning.token;
+  const B = MpcSim.BASE;
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function frame(canvas, ratio, maxH) {
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = Math.round(Math.max(maxH * 0.6, Math.min(maxH, w * ratio)));
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
+    const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    ctx.font = `400 12px ${t("--font-sans")}`;
+    return { ctx, w, h };
+  }
+  function path(ctx, arr, x, y, color, width, dash, x0) {
+    ctx.strokeStyle = t(color); ctx.lineWidth = width; ctx.lineJoin = "round"; ctx.setLineDash(dash || []);
+    ctx.beginPath(); arr.forEach((v, i) => (i ? ctx.lineTo(x(i + (x0 || 0)), y(v)) : ctx.moveTo(x(i + (x0 || 0)), y(v)))); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function xAxis(ctx, x, w, h, pad) {
+    ctx.fillStyle = t("--text-muted");
+    for (let s = 0; s <= B.steps; s += (w < 500 ? 80 : 40)) ctx.fillText(s + (s === 0 ? " min" : ""), Math.min(x(s), w - 26) - (s ? 8 : 0), h - 6);
+    ctx.strokeStyle = t("--border"); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x(B.loadAt) + 0.5, pad.t); ctx.lineTo(x(B.loadAt) + 0.5, h - pad.b); ctx.stroke();
+  }
+  function legend(ctx, items, x0, y0, w) {
+    let x = x0, y = y0;
+    ctx.font = `400 12px ${t("--font-sans")}`;
+    items.forEach(([label, color, dash]) => {
+      const lw = 18 + 6 + ctx.measureText(label).width + 14;
+      if (x + lw > w) { x = x0; y += 16; }
+      ctx.strokeStyle = t(color); ctx.lineWidth = 2; ctx.setLineDash(dash || []);
+      ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 18, y - 4); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = t("--text-secondary"); ctx.fillText(label, x + 24, y);
+      x += lw;
+    });
+    return y;
+  }
+  function drawTemp(r) {
+    const { ctx, w, h } = frame(tempC, 0.5, 340), pad = { l: 44, r: 8, t: 8, b: 26 };
+    const top = legend(ctx, [["PI", "--chart-muted"], ["MPC", "--accent-500"], ["MPC plan at min 5", "--accent-500", [2, 3]], ["Limit", "--critical", [5, 4]]], pad.l, 16, w - pad.r);
+    pad.t = top + 10;
+    const all = r.pi.T.concat(r.mpc.T).filter((v) => v > B.r0 + 1 || true);
+    const lo = 815, hi = Math.min(910, Math.max(862, state.Tmax + 5, ...all.slice().map((v) => v + 2)));
+    const x = (i) => pad.l + (i / (B.steps - 1)) * (w - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (h - pad.t - pad.b);
+    ctx.strokeStyle = t("--border"); ctx.lineWidth = 1; ctx.fillStyle = t("--text-muted");
+    const stepV = hi - lo > 60 ? 20 : 10;
+    for (let v = Math.ceil(lo / stepV) * stepV; v <= hi; v += stepV) { ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke(); ctx.fillText(v + "°", 4, y(v) + 4); }
+    xAxis(ctx, x, w, h, pad);
+    ctx.fillStyle = t("--text-muted"); ctx.fillText("cold charge", x(B.loadAt) + 4, h - pad.b - 6);
+    path(ctx, r.pi.R, x, y, "--text-secondary", 1, [2, 4]);
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = t("--critical"); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(pad.l, y(state.Tmax) + 0.5); ctx.lineTo(w - pad.r, y(state.Tmax) + 0.5); ctx.stroke(); ctx.setLineDash([]);
+    path(ctx, r.pi.T, x, y, "--chart-muted", 2);
+    if (r.mpc.plan) path(ctx, r.mpc.plan.pred, x, y, "--accent-500", 1.5, [2, 3], r.mpc.plan.at + 1);
+    path(ctx, r.mpc.T, x, y, "--accent-500", 2);
+  }
+  function drawHeat(r) {
+    const { ctx, w, h } = frame(heatC, 0.22, 160), pad = { l: 44, r: 8, t: 8, b: 24 };
+    const x = (i) => pad.l + (i / (B.steps - 1)) * (w - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - v / 100) * (h - pad.t - pad.b);
+    ctx.strokeStyle = t("--border"); ctx.lineWidth = 1; ctx.fillStyle = t("--text-muted");
+    for (let v = 0; v <= 100; v += 50) { ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke(); ctx.fillText(v + "%", 4, y(v) + 4); }
+    ctx.fillText("heater", pad.l + 4, pad.t + 12);
+    xAxis(ctx, x, w, h, pad);
+    path(ctx, r.pi.U, x, y, "--chart-muted", 1.5);
+    path(ctx, r.mpc.U, x, y, "--accent-500", 1.5);
+  }
+  function kpi(label, value, meta, kind, word) {
+    const k = el("div", "ops-kpi"); k.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value));
+    const m = el("div", "ops-meta"); if (kind) m.append(tag(kind, word), " "); m.append(meta); k.append(m); return k;
+  }
+  const mins = (v) => (v === null ? "never" : v + " min");
+  function run() {
+    const r = MpcSim.run({ N: state.N, lam: state.lam, Tmax: state.Tmax, rho: state.rho, gainErr: state.gain / 100, thetaTrue: state.theta });
+    drawTemp(r); drawHeat(r);
+    document.getElementById("mpc-n-out").textContent = state.N;
+    document.getElementById("mpc-lam-out").textContent = state.lam.toFixed(1);
+    document.getElementById("mpc-tmax-out").textContent = state.Tmax + " °C";
+    document.getElementById("mpc-rho-out").textContent = state.rho;
+    document.getElementById("mpc-gain-out").textContent = (state.gain > 0 ? "+" : "") + state.gain + "%";
+    document.getElementById("mpc-theta-out").textContent = state.theta;
+    const p = r.pi, m = r.mpc;
+    let kind, word, text;
+    if (m.moves < 0.5) { kind = "critical"; word = "MPC is blind"; text = ` The horizon (${state.N} min) is no longer than the dead time the model assumes (3 min), so no plan changes any prediction and MPC never moves the heater.`; }
+    else if (m.minutesOver > p.minutesOver) { kind = "critical"; word = "MPC worse than PI"; text = ` MPC is above ${state.Tmax} °C for ${m.minutesOver} minutes, PI for ${p.minutesOver}. A model this wrong makes the look-ahead a liability.`; }
+    else if (m.minutesOver === 0 && p.minutesOver === 0) { kind = "success"; word = "Both under the limit"; text = ` Neither crosses ${state.Tmax} °C. MPC peaks at ${Math.max(m.peakStep, m.peakLoad).toFixed(1)} °C, PI at ${Math.max(p.peakStep, p.peakLoad).toFixed(1)} °C; compare how fast each settles below.`; }
+    else if (m.minutesOver === 0) { kind = "success"; word = "MPC holds the limit"; text = ` MPC never crosses ${state.Tmax} °C (peak ${Math.max(m.peakStep, m.peakLoad).toFixed(1)} °C); PI is above it for ${p.minutesOver} minutes (peak ${Math.max(p.peakStep, p.peakLoad).toFixed(1)} °C).`; }
+    else { kind = "warning"; word = "Both cross"; text = ` MPC is above ${state.Tmax} °C for ${m.minutesOver} minutes, PI for ${p.minutesOver}. MPC is better here, but its model or horizon is not good enough to keep the limit.`; }
+    document.getElementById("mpc-readout").replaceChildren(tag(kind, word), el("span", "", text));
+    document.getElementById("mpc-kpis").replaceChildren(
+      kpi("Minutes over limit", `${p.minutesOver} / ${m.minutesOver}`, "PI / MPC", m.minutesOver === 0 ? "success" : m.minutesOver > p.minutesOver ? "critical" : "warning", m.minutesOver === 0 ? "MPC clear" : "MPC over"),
+      kpi("Settle after step", `${mins(p.settle)} / ${mins(m.settle)}`, "PI / MPC, within 2 °C"),
+      kpi("Recover after charge", `${mins(p.recover)} / ${mins(m.recover)}`, "PI / MPC, within 2 °C"),
+      kpi("Heater travel", `${p.moves.toFixed(0)} / ${m.moves.toFixed(0)}`, "PI / MPC, total % moved"));
+  }
+  function sync() { Object.entries(sliders).forEach(([k, s]) => (s.value = state[k])); }
+  function clearPresets() { document.querySelectorAll("[data-mpc-preset]").forEach((c) => c.setAttribute("aria-pressed", "false")); }
+  let pending = false;
+  function schedule() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; run(); }); } }
+  document.querySelectorAll("[data-mpc-preset]").forEach((c) => c.addEventListener("click", () => {
+    Object.assign(state, PRESETS[c.dataset.mpcPreset]); sync();
+    document.querySelectorAll("[data-mpc-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === c)));
+    run();
+  }));
+  Object.entries(sliders).forEach(([k, s]) => s.addEventListener("input", () => { state[k] = Number(s.value); clearPresets(); schedule(); }));
+  window.addEventListener("resize", schedule);
+  document.fonts.ready.then(run);
+  document.querySelector('[data-mpc-preset="tight"]').click();
+})();
+</script>
+</body>
+</html>

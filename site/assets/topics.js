@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "electrical/model-predictive-control",
+    title: "Model predictive control: steering by looking ahead",
+    area: "electrical",
+    summary: "Plan the next half hour with a model, obey the limits, apply one move, replan. Where it beats PID on a furnace zone, and where a wrong model makes it worse.",
+    tags: ["control", "optimisation", "furnaces"],
+    learned: "2026-10-19",
+    interactive: true,
+  },
+  {
     id: "software/e-graphs-equality-saturation",
     title: "E-graphs and equality saturation: keep every rewrite, choose later",
     area: "software",
