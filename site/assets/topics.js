@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "ai/causal-inference-for-plants",
+    title: "Causal inference for plant data: what happens if I turn the knob?",
+    area: "ai",
+    summary: "Historian data records choices made because of conditions. Step tests, diff-in-diff, back-door adjustment and double ML, and when each one lies.",
+    tags: ["causal inference", "confounding", "step tests"],
+    learned: "2026-10-19",
+    interactive: true,
+  },
+  {
     id: "electrical/model-predictive-control",
     title: "Model predictive control: steering by looking ahead",
     area: "electrical",

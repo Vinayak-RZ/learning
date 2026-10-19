@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Causal inference for plant data: what happens if I turn the knob? · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="ai/causal-inference-for-plants">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=ai">AI</a><span class="sep">/</span>
+      <span aria-current="page">Causal inference for plants</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">AI · Lesson</div>
+        <h1 class="ops-display">Causal inference for plant data: what happens if I turn the knob?</h1>
+        <div class="ops-meta">Why historian data so often gives the wrong answer about a setpoint, and the honest ways to get the right one · About 25 min · Interactive · Worked examples · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-5">AI</span>
+          <span class="ops-tag">causal inference</span>
+          <span class="ops-tag">confounding</span>
+          <span class="ops-tag">step tests</span>
+          <span class="ops-tag">root cause</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Plant data records what operators and controllers <strong>chose to do</strong> in the conditions they faced, so a knob and an outcome can move together for reasons that have nothing to do with the knob; to learn what the knob itself does you must either <strong>move it yourself</strong> (a step test), find a fair comparison (diff-in-diff), or name and remove every shared cause (adjustment).</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Umbrellas and wet streets. On days when many people carry umbrellas, the streets are wetter. Nobody thinks umbrellas wet the street: rain causes both. Now swap in a plant: on days when the cooling valve is wide open, the product comes out <em>hotter</em>. Nobody opened the valve to heat the product. Hot weather made the operators open it, and hot weather also heats the product. The valve is the umbrella. Causal inference is the discipline of not blaming the umbrella.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">One example runs through the whole page: a water-cooled section after a furnace or extruder. The question is always the one a process engineer asks: "if I open the cooling valve 10% more, how much colder does the product come out?"</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Two different questions.</strong> "When the valve was open, what was the temperature?" is a question about <span class="term" data-def="Watching what happened without changing anything. Historian data is observational: it records what people and controllers chose to do.">observation</span>. "If I open the valve, what will the temperature be?" is a question about an <span class="term" data-def="Setting a variable yourself, from outside, regardless of what would normally have set it. Written do(X = x). A step test is an intervention.">intervention</span>. The first is answered by any correlation. The second is the one that pays: it is what a setpoint change, an RCA fix or an optimiser actually does.</li>
+            <li><span class="ops-label">Step 2</span><strong>Shared causes make them differ.</strong> Hot days make operators open the valve, and hot days also heat the product. A variable that pushes on both the knob and the outcome is a <span class="term" data-def="A shared cause of the knob (treatment) and the outcome. It creates a correlation between them even if the knob does nothing. Ambient temperature and load are the classic plant confounders.">confounder</span>. In plants the usual suspects are ambient temperature, load or throughput, feed quality, the shift, and the season.</li>
+            <li><span class="ops-label">Step 3</span><strong>Draw who pushes whom.</strong> Before any maths, sketch a <span class="term" data-def="Directed acyclic graph: boxes for variables, arrows for 'directly causes'. No loops allowed. It is your assumptions made visible, not something learned from the data.">causal graph (DAG)</span>: an arrow from A to B means "changing A directly changes B". The graph is your engineering knowledge written down. It is the step people skip, and it decides everything after.</li>
+            <li><span class="ops-label">Step 4</span><strong>Block the back doors.</strong> Every path from the knob to the outcome that starts with an arrow <em>into</em> the knob (valve ← ambient → temperature) is a <span class="term" data-def="A non-causal path between treatment and outcome that starts with an arrow pointing into the treatment. Open back-door paths create spurious correlation.">back-door path</span>. Comparing like with like on the confounders (same ambient, same load, same water temperature) closes those paths. That is <span class="term" data-def="Estimating the effect of X on Y by comparing units with the same values of a set of confounders, then averaging over how common each value is. Valid when the set blocks every back-door path and contains no descendant of X.">back-door adjustment</span>. In regression terms: put the confounders in as controls.</li>
+            <li><span class="ops-label">Step 5</span><strong>Don't control for the road the effect travels.</strong> The valve cools the product by removing heat. "Heat removed" sits <em>on</em> the causal path: it is a <span class="term" data-def="A variable on the causal path from treatment to outcome (X → M → Y). Controlling for it removes the very effect you want to measure.">mediator</span>. Control for it and the effect vanishes, because you've asked "what does the valve do if heat removed stays the same?". Nothing. More controls is not always safer.</li>
+            <li><span class="ops-label">Step 6</span><strong>Or remove the confounders by design.</strong> If you move the valve yourself, on a schedule set by a coin flip, the weather can't have chosen the valve position. That is a <span class="term" data-def="Deliberately moving an input by a known amount at a known time (often randomised or in a pseudo-random pattern) and measuring the response. The plant's version of a randomised experiment.">step test</span>. When you can't move it, look for a <span class="term" data-def="Difference-in-differences: compare the before/after change on the unit that got a change with the before/after change on a similar unit that didn't, over the same period. Removes anything that hit both equally, like the season.">diff-in-diff</span> comparison: a twin line that didn't get the change, over the same months.</li>
+            <li><span class="ops-label">Step 7</span><strong>Let flexible models do the bookkeeping, not the thinking.</strong> When confounders act in curved ways (operators open the valve much more on very hot days), a straight-line adjustment leaves bias. <span class="term" data-def="Double (debiased) machine learning: predict the knob from the confounders and the outcome from the confounders with flexible models, using cross-fitting, then regress the outcome's leftovers on the knob's leftovers.">Double ML</span> predicts the valve and the temperature from the confounders with any flexible model, then asks how the leftovers move together. It still needs the right confounders. No algorithm finds a confounder you never logged.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">The cooling section as a causal graph</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    A["Ambient"] --> V["Valve %"]
+    L["Load"] --> V
+    W["Water temp"] --> V
+    A --> Y["Exit temp"]
+    L --> Y
+    W --> Y
+    V --> H["Heat removed"]
+    H --> Y
+    class V accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Ambient, load and water temperature each push on both the valve (operators react to them) and the exit temperature (they heat the product). Those are three back doors. The valve's real effect travels only through heat removed. To measure it from logs, condition on the three confounders and leave heat removed alone.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Made-up cooling section</span><h2 class="ops-title" id="sim-title">Try it: estimate the valve's effect from plant logs</h2></div>
+          </div>
+          <p class="lesson-lead">180 days of logs. The true effect is fixed at <strong>−0.30 °C per % of valve</strong> (open 10% more, product 3 °C colder). Each preset is a method someone might really use. Watch the estimate, not the fit: a tight line around the wrong number is the usual failure. Points are days (copper = hotter than usual, teal = cooler), after removing whatever the method controls for.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-ci-preset="naive">1 · Naive slope</button>
+            <button type="button" class="ops-chip" data-ci-preset="ambient">2 · Adjust for ambient</button>
+            <button type="button" class="ops-chip" data-ci-preset="all">3 · Ambient + load + water</button>
+            <button type="button" class="ops-chip" data-ci-preset="mediator">4 · Also heat removed</button>
+            <button type="button" class="ops-chip" data-ci-preset="hidden">5 · Water temp not logged</button>
+            <button type="button" class="ops-chip" data-ci-preset="step">6 · Step test</button>
+            <button type="button" class="ops-chip" data-ci-preset="curved">7 · Curved ambient, straight fit</button>
+            <button type="button" class="ops-chip" data-ci-preset="dml">8 · Curved ambient, double ML</button>
+            <button type="button" class="ops-chip" data-ci-preset="did">9 · New nozzle: diff-in-diff</button>
+            <button type="button" class="ops-chip" data-ci-preset="broken">10 · Twin line not a twin</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Method</div>
+            <div class="ops-actions" role="group" aria-label="Method">
+              <button type="button" class="ops-chip" data-method="naive">Naive</button>
+              <button type="button" class="ops-chip" data-method="adjust">Adjust (linear)</button>
+              <button type="button" class="ops-chip" data-method="dml">Double ML</button>
+              <button type="button" class="ops-chip" data-method="step">Step test</button>
+              <button type="button" class="ops-chip" data-method="before">Before/after</button>
+              <button type="button" class="ops-chip" data-method="did">Diff-in-diff</button>
+            </div>
+            <div class="ops-label">Control for</div>
+            <div class="ops-actions" role="group" aria-label="Controls">
+              <button type="button" class="ops-chip" data-ctl="ambient">Ambient</button>
+              <button type="button" class="ops-chip" data-ctl="load">Load</button>
+              <button type="button" class="ops-chip" data-ctl="water">Water temp</button>
+              <button type="button" class="ops-chip" data-ctl="heat">Heat removed</button>
+            </div>
+            <div class="ops-label">World</div>
+            <div class="ops-actions" role="group" aria-label="World">
+              <button type="button" class="ops-chip" data-flag="nonlinear">Curved ambient effect</button>
+              <button type="button" class="ops-chip" data-flag="parallel">Twin line reacts the same</button>
+            </div>
+          </div>
+          <canvas class="lesson-chart" id="ci-canvas" role="img" aria-label="Scatter of valve against exit temperature after adjustment, with fitted and true slopes; or, for diff-in-diff, weekly temperatures of two lines"></canvas>
+          <div class="lesson-readout" id="ci-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="ci-kpis"></div>
+          <div class="lesson-slider">
+            <label for="c">Operator reaction c</label>
+            <input id="c" type="range" min="0" max="2" step="0.25" value="1">
+            <output for="c" id="c-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="days">Days of data</label>
+            <input id="days" type="range" min="60" max="720" step="30" value="180">
+            <output for="days" id="days-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="noise">Sensor noise (°C)</label>
+            <input id="noise" type="range" min="0.5" max="3" step="0.5" value="1">
+            <output for="noise" id="noise-out"></output>
+          </div>
+          <div class="ops-actions" style="margin-top: var(--space-2)">
+            <button type="button" class="ops-btn ops-btn--secondary" id="ci-new">New data</button>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Naive slope:</strong> +0.43 °C per %. Opening the cooling valve appears to <em>heat</em> the product. Wrong sign, with a tight interval (±0.06). Hot days pile up on the right (copper), cool days on the left.</li>
+              <li><strong>Adjust for ambient:</strong> +0.06. Better, still the wrong sign: load and water temperature are still open back doors.</li>
+              <li><strong>Ambient + load + water:</strong> −0.31 ± 0.04. All three back doors closed; the truth (−0.30) is inside the interval.</li>
+              <li><strong>Also heat removed:</strong> 0.00. Controlling for the mediator erases the effect, because heat removed <em>is</em> how the valve works.</li>
+              <li><strong>Water temp not logged:</strong> −0.07. One missing confounder and the estimate is a quarter of the truth, with an interval that looks confident.</li>
+              <li><strong>Step test:</strong> −0.23 ± 0.15, no controls at all. A coin chose ±5% each day, so the weather can't be behind it. The interval is wider because the test only moves the valve a little; 720 days of testing tightens it to ±0.08.</li>
+              <li><strong>Curved ambient, straight fit:</strong> +0.16. All the right confounders, but a straight line can't follow how operators react to heat waves, so bias leaks back in.</li>
+              <li><strong>Double ML:</strong> −0.31 on the same data. Flexible models for "valve from conditions" and "temperature from conditions", fitted out of fold, then the leftovers compared.</li>
+              <li><strong>Diff-in-diff:</strong> line 1 gets a new nozzle at day 90 (true effect −2.0 °C) while summer arrives. Before/after on line 1 says +2.95 °C (the nozzle "made it worse"); diff-in-diff against line 2 says −2.25 ± 0.42.</li>
+              <li><strong>Twin line not a twin:</strong> line 2 is less sensitive to ambient, so the trends aren't parallel. Diff-in-diff now says +0.89. The method is only as good as its comparison.</li>
+              <li>Slide <em>operator reaction</em> to 0 (operators ignore conditions) and even the naive slope comes out near the truth: −0.39 on this data, noisy because the valve then barely moves.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The key distinction</span><h2 class="ops-title">Seeing versus doing</h2></div>
+          </div>
+          <p>Judea Pearl writes the two questions differently. <strong>P(temperature | valve = 60%)</strong> is "among the days the valve happened to be at 60%, what was the temperature?". <strong>P(temperature | do(valve = 60%))</strong> is "if we <em>set</em> it to 60%, what would happen?". The <span class="term" data-def="Pearl's notation for an intervention: do(X = x) means X is set to x from outside, cutting every arrow that normally points into X.">do-operator</span> means: cut every arrow into the valve, because you're now the one choosing it.</p>
+          <p>They match only when nothing pushes on both. Plants are built so that something always does: operators, controllers and schedulers react to conditions all day. That is their job. It also means the historian is full of decisions taken <em>because</em> of the conditions, which is exactly what confounding is.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Path shape</th><th scope="col">Name</th><th scope="col">Condition on it?</th><th scope="col">Plant example</th></tr></thead>
+              <tbody>
+                <tr><td>X ← C → Y</td><td>Fork (confounder)</td><td><strong>Yes</strong>: closes the back door</td><td>Ambient drives valve and exit temperature</td></tr>
+                <tr><td>X → M → Y</td><td>Chain (mediator)</td><td><strong>No</strong>: blocks the effect itself</td><td>Valve → heat removed → exit temperature</td></tr>
+                <tr><td>X → K ← Y</td><td>Collider</td><td><strong>No</strong>: opens a fake path</td><td>Analysing only events that tripped an alarm that fires on valve <em>or</em> temperature</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The collider row surprises people. Suppose an alarm fires when the valve is saturated <em>or</em> the product is too hot. Look only at alarm events and, among them, a low valve "explains" the hot product and vice versa, so a negative correlation appears from nothing. Filtering data to "interesting events" is conditioning on a <span class="term" data-def="A variable caused by both the treatment and the outcome (X → K ← Y). Conditioning or filtering on it creates a correlation between X and Y that isn't causal.">collider</span>, and incident-only datasets for RCA are full of it.</p>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Choosing a method</span><h2 class="ops-title">Which tool when</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart TD
+    Q{"Can you move it?"} -->|yes| S["Step test"]
+    Q -->|no| T{"Untouched twin?"}
+    T -->|yes| D["Diff-in-diff"]
+    T -->|no| C{"Confounders logged?"}
+    C -->|yes| R["Adjust / double ML"]
+    C -->|no| N["Say: can't tell"]
+    class Q accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Work down from the top. The higher you stop, the fewer assumptions you're making. Moving the knob yourself needs no list of confounders at all; adjustment needs a complete one. "We can't tell from these logs" is a real and useful answer.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The plant's own experiment</span><h2 class="ops-title">Step tests, done properly</h2></div>
+          </div>
+          <p>Control engineers have run step tests for decades to identify process models (the <a href="../electrical/pid-controller.html">PID lesson</a>'s tuning starts from one). For causal questions, three details matter.</p>
+          <ul>
+            <li><strong>Let a coin pick the timing.</strong> If you step the valve "when things are quiet", quiet is now a confounder. Randomised timing or a <span class="term" data-def="Pseudo-random binary sequence: a test signal that flips an input between two levels at pseudo-random times. Excites many frequencies at once and is uncorrelated with anything else in the plant.">PRBS</span> pattern breaks any link to conditions.</li>
+            <li><strong>Analyse by the coin, not by the valve.</strong> During the test, operators keep reacting, so the valve is "your step plus their choice". Regress temperature on the whole valve signal and the confounding comes back. Regress on <em>your step</em> (the offset) instead, then divide by how much the step moved the valve. That ratio is an <span class="term" data-def="Instrumental variable: something that moves the treatment but affects the outcome only through it, and is unrelated to the confounders. A randomised step offset is the cleanest one there is.">instrumental variable</span> estimate. In the practice set, regressing on the whole valve gives −0.19; by the coin, −0.28 (truth −0.30).</li>
+            <li><strong>Small, safe, long beats big and short.</strong> A ±5% step that operators barely notice, repeated over weeks, gives a better answer than one dramatic 30% move on a Tuesday. Pair it with the safety-filter idea: steps stay inside the validated window.</li>
+          </ul>
+          <p><strong>Closed loops lie hardest.</strong> If a controller holds exit temperature at 60 °C by moving the valve, then every time a disturbance heats the product the controller opens the valve. Logged data shows "valve high, temperature high": the controller's reaction, not the plant's response. The practice set's PI loop gives a slope of +0.05 for a plant whose true effect is −0.30. This is why system identification on closed-loop data needs external excitation, such as setpoint steps or a dither added to the controller output.</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    D["Disturbance"] --> T["Exit temp"]
+    T --> C["Controller"]
+    C --> V["Valve"]
+    V --> T
+    class C accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">A disturbance warms the product, the controller sees it and opens the valve, the valve cools the product. In logs, valve and temperature rise together because of the controller's arrow, which points the opposite way to the one you want to measure.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">When you can't move it</span><h2 class="ops-title">Diff-in-diff and its one assumption</h2></div>
+          </div>
+          <p>Someone fitted a new spray nozzle on line 1 in June. Was it worth it? Before/after on line 1 alone mixes the nozzle with everything else that changed between spring and summer. Line 2, same building, same weather, no new nozzle, tells you what line 1 would probably have done without it. Subtract line 2's change from line 1's change and the season cancels.</p>
+          <p>The single assumption is <span class="term" data-def="The assumption behind diff-in-diff: without the change, the treated unit's outcome would have moved by the same amount as the comparison unit's over the same period.">parallel trends</span>: without the nozzle, both lines would have moved by the same amount. You can't check it after the change, but you can check its plausibility before: plot both lines for months beforehand. If their gap wanders, find a better twin. Preset 10 shows what happens when line 2 feels the weather less than line 1.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Many confounders, curved effects</span><h2 class="ops-title">Double ML in words</h2></div>
+          </div>
+          <p>Write the plant as: temperature = θ × valve + (some unknown function of the conditions) + noise. You want θ. Double ML (Chernozhukov and colleagues, 2018) does it in three moves:</p>
+          <ol>
+            <li>Predict the valve from the conditions with any good model (boosted trees, splines). Keep the leftover: the part of the valve the conditions don't explain.</li>
+            <li>Predict the temperature from the conditions the same way. Keep its leftover.</li>
+            <li>Regress the temperature leftover on the valve leftover. The slope is θ.</li>
+          </ol>
+          <p>Two tricks make it honest. <span class="term" data-def="Fitting the prediction models on some folds of the data and computing leftovers only on the folds they didn't see, so overfitting can't leak into the estimate.">Cross-fitting</span>: each day's leftover comes from a model that never saw that day. And residualising <em>both</em> sides means small errors in the two prediction models only matter through their product, so the estimate is much less sensitive to them. That property is called <span class="term" data-def="An estimating equation is Neyman-orthogonal when small errors in the nuisance models (here the two prediction models) have no first-order effect on the estimate of θ.">Neyman orthogonality</span>.</p>
+          <p>What double ML does <em>not</em> do: choose the confounders. Feed it heat removed and it will erase the effect as confidently as ordinary regression. It is better bookkeeping, not better judgement.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">A tempting shortcut</span><h2 class="ops-title">Granger causality is about prediction</h2></div>
+          </div>
+          <p>A tag X <span class="term" data-def="X Granger-causes Y if X's past improves the prediction of Y beyond what Y's own past already gives. A statement about forecasting, not about what happens if you change X.">Granger-causes</span> Y if knowing X's past helps you forecast Y better than Y's own past does. It's cheap and runs on any historian, so it's popular in RCA tools. Three plant caveats:</p>
+          <ul>
+            <li><strong>A shared driver with different lags</strong> fools it. If ambient reaches tag A in one minute and tag B in four, A "Granger-causes" B. The practice set builds exactly that: A's past explains 86% of B's leftover forecast error, though A and B never touch.</li>
+            <li><strong>Sampling rate matters.</strong> Sample slower than the real delay and cause and effect look simultaneous, so the test sees nothing; aggregate the data and the apparent direction can even flip.</li>
+            <li><strong>Control loops run both ways.</strong> The valve forecasts the temperature and the temperature forecasts the valve. Both directions "pass".</li>
+          </ul>
+          <p>Use it as a lead for "what to look at next", the way the <a href="../manufacturing/evidence-grounded-rca-agents.html">evidence-grounded RCA lesson</a> treats contribution scores: evidence that ranks hypotheses, never proof of a cause.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Do the arithmetic once</h2></div>
+          </div>
+          <p class="lesson-lead">Made-up numbers, small enough for paper. Sixteen days, valve either "low" (30%) or "high" (50%), days either cool or hot.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Stratum</th><th scope="col" class="num">Low-valve days</th><th scope="col" class="num">Mean exit °C</th><th scope="col" class="num">High-valve days</th><th scope="col" class="num">Mean exit °C</th></tr></thead>
+              <tbody>
+                <tr><td>Cool days</td><td class="num">6</td><td class="num">52</td><td class="num">2</td><td class="num">46</td></tr>
+                <tr><td>Hot days</td><td class="num">2</td><td class="num">66</td><td class="num">6</td><td class="num">60</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Naive comparison.</strong> High-valve mean = (2 × 46 + 6 × 60) / 8 = 452 / 8 = <strong>56.5 °C</strong>. Low-valve mean = (6 × 52 + 2 × 66) / 8 = 444 / 8 = <strong>55.5 °C</strong>. High minus low = +1.0 °C for +20% valve, or <strong>+0.05 °C per %</strong>. The valve "heats" the product.</p>
+          <p><strong>Back-door adjustment.</strong> Compare within each stratum, then weight by how common the stratum is. Cool: 46 − 52 = −6. Hot: 60 − 66 = −6. Each stratum is 8 of 16 days, so the effect is 0.5 × (−6) + 0.5 × (−6) = <strong>−6 °C for +20%, so −0.30 °C per %</strong>. The sign flipped because high-valve days were mostly hot days. That reversal has a name, <span class="term" data-def="A trend that appears in every subgroup but reverses (or vanishes) when the groups are pooled, because the groups are mixed in different proportions. The usual cause is a confounder.">Simpson's paradox</span>.</p>
+          <p><strong>Diff-in-diff.</strong> Line 1 averaged 58.0 °C in spring and 58.5 °C in summer after its new nozzle. Line 2 (no nozzle) went from 56.0 to 58.5. Before/after on line 1: +0.5 °C. Line 2's change: +2.5 °C; that's the season. Diff-in-diff: 0.5 − 2.5 = <strong>−2.0 °C</strong>. The nozzle helped; summer hid it.</p>
+          <p><strong>Step test.</strong> Ten random days at +5%, ten at −5%. Mean exit temperatures 57.1 °C and 60.2 °C; the valve itself averaged 49.6% and 39.8% (operators kept reacting a little). Effect = (57.1 − 60.2) / (49.6 − 39.8) = −3.1 / 9.8 = <strong>−0.32 °C per %</strong>. Divide by how far the valve actually moved, not by the 10% you asked for.</p>
+          <p><strong>Omitted-variable bias, one line.</strong> In a straight-line world, naive slope = true effect + (confounder's effect on Y) × (slope of confounder on X). If ambient raises exit temperature 1.0 °C per °C, and each extra 1% of valve comes with 0.7 °C of extra ambient on average, the naive slope is −0.30 + 1.0 × 0.7 = <strong>+0.40</strong>. That is the arithmetic the first preset is doing, with more confounders.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>"Should we raise the setpoint?"</strong> Every energy, yield or quality optimisation built from historian data is a causal question in disguise. A model that predicts well can still recommend the umbrella. Before an optimiser acts on a learned relation, check it against a step test or a natural comparison.</p>
+          <p><strong>Root-cause analysis.</strong> RCA ranks candidate causes. Contribution plots and correlations say "this tag moved with the fault", which is a lead, not a cause. The <a href="../manufacturing/evidence-grounded-rca-agents.html">RCA agents lesson</a> builds the evidence layer; this lesson is the reasoning you apply to its output: is there a back door, was the data filtered on a collider, is the loop closed?</p>
+          <p><strong>Proving a change worked.</strong> "Energy per tonne fell 4% after the upgrade" is a before/after claim. The <a href="../manufacturing/safety-filter-and-causal-proof.html">safety filter and causal proof lesson</a> asks for the comparison that makes it believable: a twin line, a holdout period, or switching the change on and off on a schedule.</p>
+          <p><strong>Outside plants.</strong> The same tools run clinical trials (randomisation), policy evaluation (diff-in-diff was made famous by Card and Krueger's minimum-wage study of New Jersey and Pennsylvania fast-food restaurants) and online A/B tests.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the umbrella picture breaks
+          </div>
+          <ul>
+            <li><strong>Umbrellas really do nothing to streets; plant knobs really do something.</strong> In plants the knob has a real effect <em>and</em> confounding on top. The task is to separate them, not to show one is fake.</li>
+            <li><strong>Rain is easy to see; plant confounders often aren't.</strong> Feed moisture, a slowly fouling exchanger, which crew was on shift: if it was never logged, no method that relies on adjustment can fix it. Only moving the knob yourself survives unknown confounders.</li>
+            <li><strong>Plants move in time.</strong> The graph on this page is per day. Real loops have delays, feedback and drifting regimes, so a fair graph is drawn over time steps, and an effect can feed back into its own cause a minute later.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A model trained on two years of historian data says raising furnace zone 3 setpoint by 5 °C cuts scrap by 1%. The plant manager wants to roll it out on all shifts tomorrow. What do you say?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Accuracy on history says the relation is stable, not that it's causal. If operators raised zone 3 on days with better steel, the model learned the steel, and the setpoint change will do nothing (or harm).">Fine: the model's test accuracy is high, so the effect is real</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The logs show what happened when people chose to raise it, under the conditions that made them choose. A randomised schedule of small raises, analysed by the schedule, measures what the setpoint itself does, inside the safe window.">Run a small randomised step test first, analysed by the schedule</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Controlling for everything risks controlling for mediators (zone 3 temperature itself, downstream hardness) and colliders. Choose controls from the causal graph, not the tag list.">Re-fit with every one of the 400 tags as a control to be safe</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">You're estimating how cooling-water flow affects product hardness. Which of these should go in as a control?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Ambient pushes on both: operators raise the flow on hot days, and hot days change how fast parts cool. It's a confounder, so condition on it.">Ambient temperature</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Quench cooling rate sits between the flow and the hardness. Controlling for it asks 'what does flow do if cooling rate doesn't change?', which removes the effect you want.">Measured quench cooling rate</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Whether a part was sent for re-inspection depends on both the flow (alarms on it) and hardness (out of spec). Filtering on it is conditioning on a collider and can create correlation from nothing.">"Sent for re-inspection" flag</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Line A got a new burner in March. Gas per tonne on line A fell 6% from February to April. Line B, same building, fell 4% over the same months. What did the burner do?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That's the before/after number. It includes the spring warm-up that cut gas use on line B too.">Cut gas use by 6%</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Diff-in-diff: 6% − 4% = 2%, if line B is a fair twin. Check it by plotting both lines for the months before March: if their gap was steady, parallel trends is plausible.">About 2%, if the two lines tracked each other before March</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Line B didn't get a burner, so its 4% is the season and other shared changes. That's what you subtract, not what you report.">Nothing: both lines fell</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">An RCA tool reports "pressure P-201 Granger-causes the temperature excursion on T-305 (p &lt; 0.001)". Next step?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Granger says P-201's past helps forecast T-305. A shared upstream driver that reaches P-201 first gives exactly this result with no link between them.">Fix P-201: it's the root cause</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Treat it as a lead. Draw the physical paths: is there a pipe or control link from P-201 to T-305, or a common upstream feed both feel at different delays? Then look for an intervention or a natural experiment to confirm.">Check the process flow for a physical path or a shared upstream cause</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A smaller p-value only means the forecasting gain is unlikely to be chance. It says nothing about whether the gain is causal.">Lower the threshold to p &lt; 0.0001 to be sure</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Fool yourself, then don't, in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code>. It rebuilds the cooling section, tries every method on this page, and adds two traps the widget can't show: Granger on a shared driver, and a closed control loop. Its random numbers differ from the widget's, so values differ slightly.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/causal-exercise.py" download="causal-exercise.py">Download causal-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 causal-exercise.py</code> · under a second</span>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Predict, then run</span><strong>Before running Part 1, write down which control set gets closest to −0.30, and what adding heat removed will do.</strong>
+              <details><summary>What it printed</summary><p>Naive +0.455; ambient +0.066; ambient + load −0.081; ambient + load + water −0.331 (interval −0.375 to −0.286); adding heat removed −0.066 with an interval that crosses zero. Each confounder you add closes one back door; the mediator closes the front door.</p></details></li>
+            <li><span class="ops-label">Task 2 · The hidden confounder</span><strong>Part 2 repeats the "water temp not logged" analysis on 200 datasets. Is the bias bad luck?</strong>
+              <details><summary>What it printed</summary><p>Mean −0.084, spread (sd) only 0.027. It's systematic: every dataset is wrong in the same direction, and more data only makes you more confidently wrong. The random step test averages −0.312 with a spread of 0.125: right on average, noisier per test.</p></details></li>
+            <li><span class="ops-label">Task 3 · Analyse by the coin</span><strong>Compare the two step-test lines in Part 2.</strong>
+              <details><summary>What it printed</summary><p>Regressing on the whole valve signal (adjusting ambient and load): −0.190, biased again, because the operators' part of the valve still carries the water-temperature confounding. Using the random offset as an instrument: −0.275 (interval −0.333 to −0.217), covering the truth.</p></details></li>
+            <li><span class="ops-label">Task 4 · Curves</span><strong>Part 3: why does linear adjustment fail with the right controls?</strong>
+              <details><summary>What it printed</summary><p>Linear adjustment averages +0.192 over 100 datasets; double ML with cubic terms and 5-fold cross-fitting averages −0.298. The straight line leaves the curved part of "operators react to heat" in the valve's leftover and the curved part of "heat warms the product" in the temperature's leftover, and those two leftovers move together.</p></details></li>
+            <li><span class="ops-label">Task 5 · Twin lines</span><strong>Part 4: read the before/after and diff-in-diff numbers for both worlds.</strong>
+              <details><summary>What it printed</summary><p>Parallel: before/after +3.05, diff-in-diff −1.85 (truth −2.0). Not parallel: before/after +2.96, diff-in-diff +1.11. Same method, opposite conclusion, decided entirely by whether line 2 is a fair twin.</p></details></li>
+            <li><span class="ops-label">Task 6 · Two traps</span><strong>Parts 5 and 6.</strong>
+              <details><summary>What it printed</summary><p>Granger: A's past explains 86% of B's leftover forecast error and B's past explains 0% of A's, so the test confidently says "A causes B" for two tags that only share a driver. Closed loop: the slope of temperature on valve from loop data is +0.047; the plant's true effect is −0.30.</p></details></li>
+            <li><span class="ops-label">Task 7 · Build</span><strong>Fix the closed loop.</strong> Add a small random dither (±3%) to the controller output in Part 6, then estimate the effect from the dither: its effect on temperature divided by its effect on the valve.
+              <details><summary>What to look for</summary><p>The dither is your coin: the controller didn't choose it, so it carries no disturbance information. Mind the plant's lag (temperature moves 30% of the way each step), so compare the dither with the temperature over the following steps, not the same step. This one has no printed answer; build it.</p></details></li>
+          </ol>
+        </section>
+
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths, symbol by symbol</summary>
+          <div class="lesson-prose">
+            <p><strong>Potential outcomes.</strong> For each day, Y(x) is the exit temperature that <em>would</em> occur if the valve were set to x. You only ever see one of them, Y(X), for the X actually chosen. The quantity you want is the average effect of a change, E[Y(x + 1) − Y(x)]; in a linear plant that's the slope θ (here −0.30 °C per %).</p>
+            <p><strong>Back-door adjustment.</strong> If a set of variables Z blocks every back-door path from X to Y and contains no descendant of X (Pearl's back-door criterion), then</p>
+            <p class="lesson-formula">P(y | do(x)) = Σ<sub>z</sub> P(y | x, z) · P(z)</p>
+            <p>In words: compare within each value of Z, then average with Z's own frequencies, not its frequencies among high-valve days. The worked example is this formula with two strata.</p>
+            <p><strong>Omitted-variable bias.</strong> If the truth is Y = θX + γC + ε and you regress Y on X alone, the slope converges to</p>
+            <p class="lesson-formula">b<sub>naive</sub> = θ + γ · Cov(X, C) / Var(X)</p>
+            <p>γ is the confounder's effect on Y; Cov(X, C)/Var(X) is the slope of C on X. Both have to be non-zero for bias, and their product sets its size and sign.</p>
+            <p><strong>Adjustment as residual-on-residual (Frisch–Waugh–Lovell).</strong> The coefficient on X in a regression of Y on X and Z equals the slope of (Y − Ŷ<sub>Z</sub>) on (X − X̂<sub>Z</sub>), where Ŷ<sub>Z</sub> and X̂<sub>Z</sub> are linear predictions from Z. That is what the widget plots on its two axes.</p>
+            <p><strong>Double ML (partially linear model).</strong> Y = θX + g(Z) + ε and X = m(Z) + v, with g and m unknown. Estimate ℓ(Z) = E[Y | Z] and m(Z) = E[X | Z] with flexible models on K − 1 folds, form ṽ = X − m̂(Z) and ũ = Y − ℓ̂(Z) on the held-out fold, and set</p>
+            <p class="lesson-formula">θ̂ = Σ ṽ ũ / Σ ṽ²</p>
+            <p>The error in θ̂ depends on the <em>product</em> of the two nuisance errors, so each can converge slowly (as ML models do) while θ̂ still converges at the usual 1/√n rate. The widget's "flexible model" is cubic terms plus pairwise interactions, with 5 folds.</p>
+            <p><strong>Instrumental variable from a step test.</strong> With a random offset R that moves X but reaches Y only through X:</p>
+            <p class="lesson-formula">θ̂<sub>IV</sub> = Cov(Y, R) / Cov(X, R)</p>
+            <p>The numerator is the "reduced form" (effect of the coin on the outcome), the denominator the "first stage" (effect of the coin on the valve). For a ±δ offset this is (Ȳ<sub>+</sub> − Ȳ<sub>−</sub>) / (X̄<sub>+</sub> − X̄<sub>−</sub>), the step-test arithmetic in the worked example.</p>
+            <p><strong>Diff-in-diff.</strong> With group means Ȳ<sub>g,p</sub> for group g (T treated, C comparison) and period p (before, after):</p>
+            <p class="lesson-formula">τ̂ = (Ȳ<sub>T,after</sub> − Ȳ<sub>T,before</sub>) − (Ȳ<sub>C,after</sub> − Ȳ<sub>C,before</sub>)</p>
+            <p>It is unbiased if, without the change, the treated group's mean would have moved by the same amount as the comparison group's (parallel trends). In preset 10 the comparison line's ambient sensitivity is 0.4 instead of 1.0, and ambient rises about 5 °C between the two halves, so the bias is about (1.0 − 0.4) × 5 = +3 °C, turning −2 into about +1.</p>
+            <p><strong>Granger.</strong> Fit Y<sub>t</sub> on its own lags Y<sub>t−1</sub> … Y<sub>t−p</sub>, then add X<sub>t−1</sub> … X<sub>t−p</sub>. X Granger-causes Y if the added lags reduce the forecast error significantly (an F-test). It is a statement about E[Y<sub>t</sub> | the past], never about do(X).</p>
+          </div>
+        </details>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Causal graphs over time: delays, feedback and time-series DAGs for plant loops</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the causal inference for plants lesson: time-series causal graphs with delays and feedback">Copy prompt</button></li>
+            <li><span>Designing a safe step test or PRBS on a running line</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the causal inference for plants lesson: designing a safe step test or PRBS on a running line">Copy prompt</button></li>
+            <li><span>Synthetic control: when no single twin line is good enough</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the causal inference for plants lesson: synthetic control as an alternative to diff-in-diff">Copy prompt</button></li>
+            <li><span>Causal discovery (PC, NOTEARS): learning the graph from data, and why it's fragile</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the causal inference for plants lesson: causal discovery algorithms and their failure modes on plant data">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul>
+            <li><a href="https://doi.org/10.1214/09-SS057">Pearl, "Causal inference in statistics: An overview", Statistics Surveys 3, 2009</a>. Open access. The do-operator, the back-door criterion and DAGs in one long paper.</li>
+            <li><a href="https://miguelhernan.org/whatifbook">Hernán and Robins, <em>Causal Inference: What If</em></a>. Free book. Confounding, colliders and adjustment from first principles.</li>
+            <li><a href="https://www.bradyneal.com/causal-inference-course">Brady Neal, Introduction to Causal Inference</a>. Free course and notes; a clear short route through graphs and estimation.</li>
+            <li><a href="https://mixtape.scunning.com/">Cunningham, <em>Causal Inference: The Mixtape</em></a>. Free online; strong chapters on diff-in-diff and instrumental variables.</li>
+            <li><a href="https://arxiv.org/abs/1608.00060">Chernozhukov et al., "Double/Debiased Machine Learning for Treatment and Causal Parameters"</a> (arXiv 2016; Econometrics Journal 2018). The double ML paper.</li>
+            <li><a href="https://doi.org/10.2307/1912791">Granger, "Investigating Causal Relations by Econometric Models and Cross-spectral Methods", Econometrica, 1969</a>. The original test.</li>
+            <li><a href="https://www.nber.org/papers/w4509">Card and Krueger, "Minimum Wages and Employment: A Case Study of the Fast Food Industry in New Jersey and Pennsylvania" (NBER working paper 4509)</a>. The classic diff-in-diff study.</li>
+            <li><a href="https://doi.org/10.1016/S0005-1098(99)00022-9">Forssell and Ljung, "Closed-loop identification revisited", Automatica, 1999</a>. Why loop data misleads, and how excitation fixes it.</li>
+            <li><a href="https://www.itl.nist.gov/div898/handbook/pri/section1/pri11.htm">NIST/SEMATECH e-Handbook §5.1.1, What is experimental design?</a> Planned changes on a real process.</li>
+            <li><a href="https://github.com/py-why/dowhy">DoWhy (PyWhy)</a>. An open-source Python library that makes you write the graph first, then estimates and tries to refute.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Observation / intervention</strong></td><td>Watching what happened / setting a variable yourself, do(X = x).</td></tr>
+              <tr><td><strong>Confounder</strong></td><td>A shared cause of the knob and the outcome.</td></tr>
+              <tr><td><strong>Causal graph (DAG)</strong></td><td>Arrows for "directly causes": your assumptions, drawn.</td></tr>
+              <tr><td><strong>Back-door path / adjustment</strong></td><td>A non-causal path into the knob / closing it by comparing like with like.</td></tr>
+              <tr><td><strong>Mediator</strong></td><td>A variable on the causal path; don't control for it.</td></tr>
+              <tr><td><strong>Collider</strong></td><td>A variable caused by both; filtering on it creates fake correlation.</td></tr>
+              <tr><td><strong>Simpson's paradox</strong></td><td>A trend in every group that reverses when the groups are pooled.</td></tr>
+              <tr><td><strong>Step test / PRBS</strong></td><td>Moving an input yourself, ideally at random times.</td></tr>
+              <tr><td><strong>Instrumental variable</strong></td><td>Something that moves the knob, reaches the outcome only through it, and is unrelated to confounders.</td></tr>
+              <tr><td><strong>Diff-in-diff / parallel trends</strong></td><td>Treated change minus comparison change / the assumption that makes it fair.</td></tr>
+              <tr><td><strong>Double ML / cross-fitting</strong></td><td>Residualise knob and outcome with flexible models fitted out of fold, then compare leftovers.</td></tr>
+              <tr><td><strong>Neyman orthogonality</strong></td><td>Small errors in the helper models don't shift the estimate to first order.</td></tr>
+              <tr><td><strong>Granger causality</strong></td><td>X's past helps forecast Y. Prediction, not intervention.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-19</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the causal inference for plants lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/causal-sim.js"></script>
+<script src="../../assets/causal-page.js"></script>
+
+</body>
+</html>
