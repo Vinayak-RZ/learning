@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Edge runtimes for plants: keep working when the network doesn't · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="software/edge-runtimes-for-plants">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=software">Software</a><span class="sep">/</span>
+      <span aria-current="page">Edge runtimes</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Software · Lesson</div>
+        <h1 class="ops-display">Edge runtimes for plants: keep working when the network doesn't</h1>
+        <div class="ops-meta">Why compute sits next to the machine, store and forward, latency and bandwidth arithmetic, containers on industrial PCs, models at the edge, safe updates and watchdogs · About 30 min · Two interactives · Worked examples · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-3">Software</span>
+          <span class="ops-tag">edge computing</span>
+          <span class="ops-tag">store and forward</span>
+          <span class="ops-tag">deployment</span>
+          <span class="ops-tag">reliability</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">An edge runtime is a small computer beside the line that <strong>assumes the network will fail</strong>: it decides locally whatever can't wait for a round trip, <strong>keeps on disk</strong> whatever it can't send yet and sends it in a sensible order later, and can be <strong>updated from far away without ever being left unable to boot</strong>, because nobody wants to drive to the plant.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A research station in Antarctica. Its satellite link drops for hours at a time, so the station runs on its own. Instruments keep logging into notebooks, which fill up if the outage runs long, so someone decides which pages to keep. When the link comes back, urgent news goes first and the backlog of readings trickles out after it. Nobody sends home every raw reading, only the summaries headquarters actually uses. When headquarters sends a new procedure, one hut tries it first, the old manual stays on the shelf in case the new one is wrong, and someone checks every hour that the stove is still lit.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Follow the data from one line through a box in the electrical cabinet and out to the cloud.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1 · Why not just the cloud?</span><strong>Four reasons to compute at the line.</strong> <em>Latency</em>: a reject gate that must fire within 100 ms can't wait for a round trip over the internet. <em>Bandwidth</em>: a single 1 kHz vibration sensor makes 170 MB a day. <em>Autonomy</em>: the line must keep running, and keep its data, when the WAN is down. <em>Security</em>: the plant network should only ever connect outwards. An <span class="term" data-def="The software platform on a plant-floor computer that runs data collection, buffering, local logic and models, and manages their lifecycle (start, monitor, update, roll back). Examples: AWS IoT Greengrass, Azure IoT Edge, or plain Docker with your own supervisor.">edge runtime</span> is the software that does this on an <span class="term" data-def="Industrial PC: a ruggedised computer for cabinets and machines, often fanless, DIN-rail mounted, rated for wide temperature ranges, vibration and 24 V DC power, with industrial-grade storage.">industrial PC</span> next to the machine.</li>
+            <li><span class="ops-label">Step 2 · Collect</span><strong>Read the plant locally.</strong> Connectors speak the plant's protocols (Modbus, OPC UA, MQTT Sparkplug; see the <a href="ot-protocols.html">OT protocols lesson</a>) inside the cell, so nothing outside has to reach in. Each value gets its source timestamp and quality here, at the source, because this is the last place they're known for sure.</li>
+            <li><span class="ops-label">Step 3 · Buffer</span><strong>Write before you send.</strong> Every value goes to a queue on local disk first. That is <span class="term" data-def="Holding messages in durable local storage and forwarding them when the destination is reachable, in a defined order, so a network outage delays data instead of destroying it.">store and forward</span>. While the link is up the queue stays nearly empty; while it's down a <span class="term" data-def="The amount of data waiting in the local queue to be sent. It grows at the data rate during an outage and shrinks at (uplink − data rate) afterwards.">backlog</span> builds up, limited by disk size. When the disk fills, a <span class="term" data-def="The rule for what to throw away when the buffer is full: drop the oldest data (keep the most recent) or refuse the newest (keep the start of the outage). Either way some data is lost; the choice is which.">drop policy</span> decides which data to sacrifice.</li>
+            <li><span class="ops-label">Step 4 · Reduce</span><strong>Send what's needed, not everything.</strong> Deadbands and compression drop values that didn't really change. Further still, a model at the edge can turn a 1 kHz waveform into a few <span class="term" data-def="Summary numbers computed from raw data, such as RMS, peak, kurtosis or band energies of a vibration signal over 10 seconds. A few bytes that carry what the downstream model needs.">features</span> every few seconds, or a single "anomaly" flag. Less data means smaller backlogs and faster catch-up, at the price of not being able to re-analyse the raw signal later.</li>
+            <li><span class="ops-label">Step 5 · Decide locally</span><strong>Run the model where the answer is needed.</strong> A trained model, exported to a portable format such as <span class="term" data-def="Open Neural Network Exchange: a file format for trained models that many frameworks export to. ONNX Runtime executes it on CPUs, GPUs and accelerators, which makes it a common choice for edge inference.">ONNX</span>, runs on the box in milliseconds and acts within the line's timing (a reject gate, an alarm, a setpoint suggestion). The cloud keeps training, fleet-wide comparison and long history, which can all wait.</li>
+            <li><span class="ops-label">Step 6 · Package</span><strong>Ship each job as a container.</strong> A <span class="term" data-def="A packaged process with its own filesystem image, libraries and limits, isolated from others on the same host. Runs the same on a laptop and on a plant PC.">container</span> carries its own libraries, so the connector, the buffer and the model can be updated separately and won't break each other. A <span class="term" data-def="The container engine's rule for restarting a process that exits: no, on-failure (optionally with a retry limit), always, or unless-stopped.">restart policy</span> brings a crashed one back; a small orchestrator (Docker Compose, or <span class="term" data-def="A lightweight Kubernetes distribution packaged as a single binary, designed for edge and resource-constrained machines.">k3s</span> for bigger sites) keeps the whole set in the declared state.</li>
+            <li><span class="ops-label">Step 7 · Stay alive</span><strong>Watchdogs at every layer.</strong> A <span class="term" data-def="A timer that something must reset ('pet' or 'kick') regularly. If the reset stops, because the software hung, the watchdog takes action: restart the service or, for a hardware watchdog, reset the whole machine.">watchdog</span> is a timer that must be reset regularly or it restarts things. The container engine restarts a process that exits; systemd restarts a service that stops sending its "I'm alive" ping; a <span class="term" data-def="A timer in the chipset or a separate chip. Once armed, if the operating system stops writing to /dev/watchdog within the timeout, it resets the machine, even if the kernel itself has hung.">hardware watchdog</span> reboots the machine if even the operating system freezes.</li>
+            <li><span class="ops-label">Step 8 · Update safely</span><strong>Never leave a box unable to boot.</strong> An update is written to the inactive half of an <span class="term" data-def="Two copies of the system partition (A and B). The update is written to the inactive one; the bootloader tries it; if it doesn't confirm healthy within a set number of boot attempts, the bootloader falls back to the old one.">A/B partition</span> scheme while the old system keeps running. The box reboots into the new half on trial; if it doesn't report healthy, it falls back on its own. Updates go to a small <span class="term" data-def="A small first group of devices that gets an update before everyone else. If they stay healthy for a soak period, the rollout continues to bigger waves; if not, it stops.">canary</span> group first, and only spread when the canaries stay healthy.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">One edge box, end to end</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    PLC["PLCs, sensors"] --> C["Connectors"]
+    C --> Q["Disk queue"]
+    C --> M["Edge model"]
+    M --> A["Local action"]
+    M --> Q
+    Q --> U["Outbound uplink"]
+    U --> CL["Cloud"]
+    W["Watchdogs"] -.-> C
+    W -.-> M
+    class Q accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The highlighted disk queue sits between collection and the uplink, so a WAN outage only ever reaches the queue. The edge model acts locally without waiting for the cloud and sends its results through the same queue. Watchdogs supervise each process. Only the uplink crosses the plant firewall, and only outwards.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive 1 · Made-up line, one day</span><h2 class="ops-title" id="sim-title">Try it: ride out a WAN outage</h2></div>
+          </div>
+          <p class="lesson-lead">One edge box collecting 1,000 tags once a second (16 bytes per value) for 24 hours, sending to the cloud over an uplink. The blue area is the backlog on its disk; the dashed red line is the disk's limit; the red strip at the bottom marks measurements that were lost, placed at the time they were taken. Try the presets in order.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets for store and forward">
+            <button type="button" class="ops-chip" data-sf-preset="normal">1 · Normal day</button>
+            <button type="button" class="ops-chip" data-sf-preset="o2">2 · 2 h outage</button>
+            <button type="button" class="ops-chip" data-sf-preset="o12old">3 · 12 h, small disk, drop oldest</button>
+            <button type="button" class="ops-chip" data-sf-preset="o12new">4 · Same, drop newest</button>
+            <button type="button" class="ops-chip" data-sf-preset="thin">5 · Thin uplink</button>
+            <button type="button" class="ops-chip" data-sf-preset="fifo">6 · First in, first out</button>
+            <button type="button" class="ops-chip" data-sf-preset="dead">7 · Deadband at the edge</button>
+            <button type="button" class="ops-chip" data-sf-preset="feat">8 · Edge model, 10,000 tags</button>
+            <button type="button" class="ops-chip" data-sf-preset="over">9 · Uplink too small</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">When the disk is full</div>
+            <div class="ops-actions" role="group" aria-label="Drop policy">
+              <button type="button" class="ops-chip" data-sf-full="oldest">Drop oldest</button>
+              <button type="button" class="ops-chip" data-sf-full="newest">Drop newest</button>
+            </div>
+            <div class="ops-label">After reconnect</div>
+            <div class="ops-actions" role="group" aria-label="Send order">
+              <button type="button" class="ops-chip" data-sf-order="live">Live first, then backfill</button>
+              <button type="button" class="ops-chip" data-sf-order="fifo">First in, first out</button>
+            </div>
+            <div class="ops-label">What leaves the box</div>
+            <div class="ops-actions" role="group" aria-label="Edge reduction">
+              <button type="button" class="ops-chip" data-sf-reduce="raw">Raw samples</button>
+              <button type="button" class="ops-chip" data-sf-reduce="deadband">Deadband + compression (15%)</button>
+              <button type="button" class="ops-chip" data-sf-reduce="features">Edge model, features only (0.5%)</button>
+            </div>
+          </div>
+          <canvas class="lesson-chart" id="sf-canvas" role="img" aria-label="Backlog on the edge disk over one day, the disk limit, the outage period and any lost measurements"></canvas>
+          <div class="lesson-readout" id="sf-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="sf-kpis"></div>
+          <div class="lesson-slider">
+            <label for="sf-tags">Tags</label>
+            <input id="sf-tags" type="range" min="100" max="10000" step="100" value="1000">
+            <output for="sf-tags" id="sf-tags-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="sf-uplink">Uplink</label>
+            <input id="sf-uplink" type="range" min="64" max="4000" step="8" value="1000">
+            <output for="sf-uplink" id="sf-uplink-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="sf-outage">WAN outage</label>
+            <input id="sf-outage" type="range" min="0" max="16" step="0.5" value="0">
+            <output for="sf-outage" id="sf-outage-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="sf-buffer">Disk buffer</label>
+            <input id="sf-buffer" type="range" min="64" max="4096" step="64" value="1024">
+            <output for="sf-buffer" id="sf-buffer-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Normal day:</strong> 16 kB/s (128 kbit/s), 1.38 GB a day, using 13% of a 1 Mbit/s uplink. The backlog stays at zero.</li>
+              <li><strong>2 h outage:</strong> 115 MB piles up, well inside the 1 GB disk, and drains in 17 minutes at the spare 109 kB/s. Live data flows the moment the link is back. Nothing is lost.</li>
+              <li><strong>12 h outage, 256 MB disk, drop oldest:</strong> the disk holds 4.4 hours. It fills at 12:26, and from then on each new minute pushes out the oldest. You lose 7.6 hours of measurements, 08:00 to 15:34, and keep the most recent 4.4 hours of the outage.</li>
+              <li><strong>Drop newest:</strong> the same 7.6 hours lost, but now it's 12:26 to 20:00: you keep the start of the outage and lose the end, right up to the reconnect. Neither is "right"; it depends on whether the start of an incident or its latest state matters more to you.</li>
+              <li><strong>Thin uplink</strong> (160 kbit/s = 20 kB/s): the same 2 h outage, but the backlog drains at only 4 kB/s, so the cloud's history is incomplete for 8 hours afterwards. Catch-up time is backlog ÷ (uplink − live rate), and that difference is what matters.</li>
+              <li><strong>First in, first out:</strong> with a 1 Mbit/s uplink, an alarm raised 5 minutes after reconnect queues behind 82 MB of old readings and arrives 11 minutes late. With the thin uplink it's 95 minutes. Live-first sends it at once.</li>
+              <li><strong>Deadband at the edge:</strong> sending 15% of the raw volume, the full 12 h outage (104 MB) fits in the 256 MB disk with nothing lost, and drains in 14 minutes.</li>
+              <li><strong>Edge model, 10,000 tags:</strong> ten times the tags over the thin uplink, but sending only features and alerts (800 B/s). A 12 h outage leaves 35 MB, drained in 29 minutes.</li>
+              <li><strong>Uplink too small:</strong> 10,000 raw tags make 160 kB/s against a 125 kB/s uplink. No outage is needed: the backlog grows 2.1 MB every minute, fills the 1 GB disk shortly after 08:00, and from then on 22% of every minute is thrown away. A buffer only helps if the average uplink exceeds the average data rate.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Store and forward in detail</span><h2 class="ops-title">Four decisions every buffer makes</h2></div>
+          </div>
+          <p><strong>1. How big?</strong> The disk must hold the data rate times the longest outage you plan to survive, with headroom: 16 kB/s for a 72-hour weekend is 4.2 GB, so plan about 6 GB. Industrial PCs often have small eMMC or SSD storage with limited write endurance, so write in batches and size for the write volume, not only for capacity.</p>
+          <p><strong>2. What to drop when it's full?</strong> Drop-oldest keeps the most recent state, which suits monitoring. Drop-newest keeps the beginning of an incident, which suits investigations. Better than either: give data <span class="term" data-def="Labelling streams by importance (alarms, quality results, high-rate raw data) so the buffer drops low-priority data first and sends high-priority data first.">priority classes</span>, so raw high-rate data is sacrificed before alarms and quality results. AWS IoT Greengrass's stream manager, for example, lets each stream set its own storage type, size limit and retention, plus an export priority.</p>
+          <p><strong>3. In what order to send?</strong> Strict first-in-first-out is simple and preserves order, but it delays live data and alarms behind the whole backlog. Live-first sends current data immediately and backfills history with whatever bandwidth is left over. That needs the receiver to accept out-of-order data and to know which values are historical: Sparkplug B has an <code>is_historical</code> flag for exactly this, so a host doesn't mistake a backfilled reading for the current value.</p>
+          <p><strong>4. How to avoid duplicates?</strong> The box can crash after sending a batch and before marking it sent, and then send it again. Give every value a stable identity (tag, source timestamp, maybe a sequence number) and make the receiver <span class="term" data-def="An operation that gives the same result however many times it's applied. An idempotent write of 'tag X at time t = 7.2' stores one row whether it arrives once or three times.">idempotent</span>. "At least once, deduplicated at the receiver" is the realistic target; exactly-once across a flaky WAN is mostly a promise you'll pay for elsewhere.</p>
+          <p>Managed runtimes package these decisions. Azure IoT Edge's hub stores messages for upstream while offline, keeping them for a configurable time-to-live (default two hours), limited by disk. Both it and Greengrass let modules keep running while disconnected. Whichever you use, check the defaults against your own outage and data-rate numbers.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The arithmetic</span><h2 class="ops-title">Latency and bandwidth: what can wait, and what fits</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Job</th><th scope="col">Deadline</th><th scope="col">Where it runs</th><th scope="col">Why</th></tr></thead>
+              <tbody>
+                <tr><td>Interlocks, safety trips</td><td>Milliseconds, guaranteed</td><td>PLC / safety controller</td><td>Deterministic; must work with every computer off</td></tr>
+                <tr><td>Control loops (<a href="../electrical/pid-controller.html">PID</a>)</td><td>10–100 ms, every cycle</td><td>PLC or drive</td><td>A fixed cycle is the point</td></tr>
+                <tr><td>Vision reject gate, anomaly alarm</td><td>About 100 ms</td><td>Edge box</td><td>Too fast for the WAN's worst case</td></tr>
+                <tr><td>Setpoint suggestions to an operator</td><td>Seconds to minutes</td><td>Edge, or cloud with edge fallback</td><td>Must keep working offline</td></tr>
+                <tr><td>Dashboards, reports</td><td>Minutes</td><td>Cloud</td><td>Fleet-wide view</td></tr>
+                <tr><td>Training, fleet comparison, long history</td><td>Hours to days</td><td>Cloud</td><td>Needs lots of data and compute</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The test for latency isn't the average round trip, it's the tail. A cloud call with a 70 ms median sounds fine for a 100 ms deadline, until you count the 13% of calls that take longer, and the occasional reconnect that takes a whole second (the practice set simulates this). For bandwidth, compare the <em>average</em> data rate with the <em>guaranteed</em> uplink, then check that the headroom between them drains a worst-case backlog quickly enough.</p>
+          <p>Edge reduction moves you down that bandwidth curve. A deadband and compression typically cut volume several-fold on quiet tags. An edge model goes much further: a 1 kHz vibration channel is 2 kB/s raw (170 MB a day) but 24 features every 10 seconds is under 10 B/s, about 200 times less. The cost is permanent: whatever the edge didn't send can't be re-analysed later. Keep a short raw ring buffer on the box so you can pull the raw signal around an interesting event on demand.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Packaging</span><h2 class="ops-title">Containers on industrial PCs</h2></div>
+          </div>
+          <p>An industrial PC is a normal x86 or ARM computer in a tougher body: fanless, DIN-rail mounted, running from 24 V DC, rated for a hot cabinet and vibration. The software on it should be just as plain. A minimal Linux, a container engine, and a handful of containers, each doing one job:</p>
+          <ul>
+            <li><strong>Connectors</strong> that read the PLCs (one per protocol or per line, so one bad driver can't take down the rest).</li>
+            <li><strong>A local broker and the buffer</strong>, so every other container publishes locally and never talks to the WAN itself.</li>
+            <li><strong>Models and local logic</strong>, each with its own version.</li>
+            <li><strong>An agent</strong> that reports health and applies updates.</li>
+          </ul>
+          <p>Habits that matter more on a plant floor than in a data centre:</p>
+          <ul>
+            <li><strong>Restart policies on everything.</strong> Docker's <code>restart: unless-stopped</code> or <code>on-failure</code> brings a crashed container back. A restart loop is itself a signal, so report the restart count.</li>
+            <li><strong>Resource limits.</strong> A model that leaks memory must not starve the connector or the buffer. Set memory and CPU limits per container.</li>
+            <li><strong>Pinned images.</strong> Deploy by image digest, not by a <code>latest</code> tag, so every box runs exactly what you tested and a rollback means something.</li>
+            <li><strong>Read-only root filesystem, data on a separate volume.</strong> This survives power cuts better (no half-written system files) and makes the A/B update scheme possible.</li>
+            <li><strong>Correct time.</strong> Every timestamp the box adds depends on its clock. Run NTP (or PTP), and record when the box was not synchronised.</li>
+          </ul>
+          <p>When does a site need more than Docker Compose? When there are several boxes that should share work and fail over for each other, and someone to run it. A lightweight Kubernetes such as k3s gives you declarative deployments, health probes and rescheduling. On a single box per line it's often more machinery than it's worth.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Models at the edge</span><h2 class="ops-title">Deploying a model to a box you can't see</h2></div>
+          </div>
+          <p>A model trained in the cloud has to arrive as a file the box can run, with everything it depends on pinned down:</p>
+          <ol>
+            <li><strong>Export to a portable runtime.</strong> ONNX plus ONNX Runtime, or a framework's own lightweight runtime, so the box doesn't need the training stack. <span class="term" data-def="Storing a model's weights (and often its arithmetic) as 8-bit integers instead of 32-bit floats. Roughly 4× smaller and often faster on CPUs, at a small and measurable accuracy cost.">Quantisation</span> makes it smaller and faster on modest CPUs; check accuracy after.</li>
+            <li><strong>Version the model together with its input contract.</strong> Which tags, in which units, at what rate, in what order. A connector change that renames a tag or changes a scaling is a model change too.</li>
+            <li><strong>Start in <span class="term" data-def="Running a new model alongside the current one on live data, logging its outputs without acting on them, so you can compare before it takes over.">shadow mode</span>.</strong> The new model runs beside the old one, its outputs are logged, and nothing acts on them. Compare on real plant data before switching.</li>
+            <li><strong>Watch it after switching.</strong> Inputs outside the training range, prediction distribution shifts, and disagreement with the old model are all cheap to compute on the box and to send as a few numbers. The <a href="../ai/conformal-prediction-under-drift.html">conformal prediction under drift</a> lesson covers how to keep error bars honest when the plant changes.</li>
+            <li><strong>Keep the previous model on the box.</strong> Rolling back a model should be a configuration flip, not a download over a link that may be down.</li>
+          </ol>
+          <p>If a model can move a setpoint, it should go through the same <a href="../manufacturing/safety-filter-and-causal-proof.html">safety filter</a> as any other suggestion, and the box must have a safe behaviour when the model is missing or unhealthy: usually "do nothing, and say so".</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Updates</span><h2 class="ops-title">Update and rollback without a truck roll</h2></div>
+          </div>
+          <p>A <span class="term" data-def="Sending a person to a site to fix a device by hand. For remote plants this can mean days and thousands in cost, so update designs aim to make it unnecessary.">truck roll</span> to fix a box that won't boot can cost more than the box. So the operating system and the runtime are updated with a scheme that always keeps one known-good copy:</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+stateDiagram-v2
+    [*] --> RunA: running A
+    RunA --> WriteB: download, verify signature
+    WriteB --> TrialB: reboot into B, on trial
+    TrialB --> RunB: health check passes, commit B
+    TrialB --> RunA: no commit, boot count used up
+    RunB --> [*]
+            </pre>
+          </figure>
+          <p class="lesson-caption">The new system is written to the inactive partition while the old one keeps running. The bootloader boots the new one a limited number of times; only a passing health check makes it permanent. A crash, a hang caught by the hardware watchdog, or a failed check all lead back to A without anyone on site.</p>
+          <p>Open-source tools such as SWUpdate and Mender implement this pattern, with a <span class="term" data-def="A counter the bootloader decrements on each attempt to boot the new partition. If it reaches zero before the system confirms it is healthy, the bootloader switches back to the old partition.">boot counter</span> in the bootloader. Containers and models can be updated the same way at a smaller scale: keep the old image, start the new one, switch traffic on a passing health check, keep the old one until the new one has soaked.</p>
+          <p>Two more rules. <strong>Sign everything.</strong> A box that installs whatever its update server sends is a remote-control point into the plant. Frameworks such as The Update Framework (TUF) define how to sign and verify updates so that even a compromised server can't push a malicious or outdated one. <strong>Roll out in waves.</strong> Update a few boxes, let them soak, check health, then widen. The second simulator shows why each of these matters.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="fleet-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive 2 · Made-up fleet of 200 boxes</span><h2 class="ops-title" id="fleet-title">Try it: roll out an update with a hidden bug</h2></div>
+          </div>
+          <p class="lesson-lead">A new version fails on some of the boxes (say, one hardware revision). Each square is one box, in rollout order. Choose how to roll out, whether boxes have A/B partitions, what kind of fault it is, and what the health check tests.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets for rollout">
+            <button type="button" class="ops-chip" data-fl-preset="bang">1 · All at once, no A/B</button>
+            <button type="button" class="ops-chip" data-fl-preset="bangab">2 · All at once, A/B</button>
+            <button type="button" class="ops-chip" data-fl-preset="canary">3 · Canary, no A/B</button>
+            <button type="button" class="ops-chip" data-fl-preset="canaryab">4 · Canary, A/B</button>
+            <button type="button" class="ops-chip" data-fl-preset="rare">5 · Rare bug (1%)</button>
+            <button type="button" class="ops-chip" data-fl-preset="silent">6 · Silent bug, liveness check</button>
+            <button type="button" class="ops-chip" data-fl-preset="check">7 · Silent bug, output check</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Rollout</div>
+            <div class="ops-actions" role="group" aria-label="Rollout strategy">
+              <button type="button" class="ops-chip" data-fl-strategy="bigbang">All 200 at once</button>
+              <button type="button" class="ops-chip" data-fl-strategy="canary">Canary 10 → 50 → 200, 4 h soak</button>
+              <button type="button" class="ops-chip" data-fl-ab>A/B partitions</button>
+            </div>
+            <div class="ops-label">The fault</div>
+            <div class="ops-actions" role="group" aria-label="Fault type">
+              <button type="button" class="ops-chip" data-fl-fault="none">None</button>
+              <button type="button" class="ops-chip" data-fl-fault="crash">Crashes on boot</button>
+              <button type="button" class="ops-chip" data-fl-fault="silent">Runs, wrong outputs</button>
+            </div>
+            <div class="ops-label">Health check</div>
+            <div class="ops-actions" role="group" aria-label="Health check">
+              <button type="button" class="ops-chip" data-fl-health="liveness">Is it running?</button>
+              <button type="button" class="ops-chip" data-fl-health="output">Are its outputs sane?</button>
+            </div>
+          </div>
+          <canvas class="lesson-chart" id="fleet-canvas" role="img" aria-label="Grid of 200 edge boxes coloured by update outcome, in rollout order"></canvas>
+          <p class="ops-meta" style="margin: var(--space-2) 0">
+            <span style="display:inline-block;width:10px;height:10px;background:var(--accent-500);vertical-align:middle"></span> updated, fine ·
+            <span style="display:inline-block;width:10px;height:10px;background:var(--cat-3);vertical-align:middle"></span> rolled back ·
+            <span style="display:inline-block;width:10px;height:10px;background:var(--critical);vertical-align:middle"></span> stuck, needs a visit ·
+            <span style="display:inline-block;width:10px;height:10px;background:var(--cat-2);vertical-align:middle"></span> running, silently wrong ·
+            <span style="display:inline-block;width:10px;height:10px;background:var(--surface-subtle);border:1px solid var(--border);vertical-align:middle"></span> not updated (dot: would have failed)
+          </p>
+          <div class="lesson-readout" id="fl-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="fl-kpis"></div>
+          <div class="lesson-slider">
+            <label for="fl-share">Boxes the bug affects</label>
+            <input id="fl-share" type="range" min="0.01" max="0.5" step="0.01" value="0.1">
+            <output for="fl-share" id="fl-share-out"></output>
+          </div>
+          <div class="ops-actions" style="margin-top: var(--space-2)">
+            <button type="button" class="ops-btn ops-btn--secondary" id="fl-new">New fleet</button>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>All at once, no A/B:</strong> the bug hits 24 of the 200 boxes (about the 10% set by the slider), all within the same hour. 24 truck rolls.</li>
+              <li><strong>All at once, A/B:</strong> the same 24 boxes fail, but each one's bootloader falls back to the old partition on its own. No visits, but 24 lines restarted in the same hour, and you learn about the bug from the whole fleet at once.</li>
+              <li><strong>Canary, no A/B:</strong> the first 10 boxes include one affected box. Its failure halts the rollout: 1 truck roll instead of 24, and 190 boxes never see the bad version.</li>
+              <li><strong>Canary, A/B:</strong> the same early stop, and the one failed box recovers by itself. This is the combination to aim for.</li>
+              <li><strong>Rare bug (1%):</strong> only 2 boxes are affected. A 10-box canary has a 1 − 0.99¹⁰ ≈ 10% chance of containing one; this time neither the canary nor the 50-box wave did, and both failures turned up in the last wave. A/B saved them. Canaries catch common faults; rare ones need A/B as the backstop.</li>
+              <li><strong>Silent bug, liveness check:</strong> the new model loads and the service stays up, so every "is it running?" check passes and the watchdog is happy. All 24 affected boxes end up giving wrong answers, and the rollout completes.</li>
+              <li><strong>Silent bug, output check:</strong> a health check that runs the model on a known input and compares with the expected output (or with the old model in shadow) catches it in the canary. The health check decides what a rollout can catch.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Staying alive</span><h2 class="ops-title">Watchdogs, layer by layer</h2></div>
+          </div>
+          <p>Every layer can hang in a way the layer above won't notice unless it's told to look. Each one gets its own supervisor:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">What hangs</th><th scope="col">Who notices</th><th scope="col">How</th></tr></thead>
+              <tbody>
+                <tr><td>A container process exits</td><td>Container engine</td><td>Restart policy (<code>on-failure</code>, <code>unless-stopped</code>)</td></tr>
+                <tr><td>A process is up but stuck</td><td>Health check / systemd</td><td>Container health probe; systemd <code>WatchdogSec=</code> with the service sending <code>WATCHDOG=1</code> via <code>sd_notify</code></td></tr>
+                <tr><td>Process is up, outputs are wrong</td><td>Your own check</td><td>Known-input test, output range checks, comparison with the previous model</td></tr>
+                <tr><td>The OS or kernel freezes</td><td>Hardware watchdog</td><td>Something writes to <code>/dev/watchdog</code> regularly; if it stops, the chip resets the machine</td></tr>
+                <tr><td>The whole box is dead</td><td>The fleet server</td><td>No heartbeat for N minutes raises an alert (MQTT's Last Will does this for free)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The key rule: <strong>pet the watchdog only from code that proves the work is happening.</strong> A thread that kicks the watchdog on a timer, while the main loop is stuck, defeats the whole thing. Kick it from the end of each successful processing cycle instead. And cap restart loops: a service restarting every 30 seconds forever should raise an alarm, not hide.</p>
+          <p>One more failure only a fleet can have: the <strong>reconnect storm</strong>. After a site-wide outage, hundreds of boxes reconnect in the same second and retry together when they're refused, over and over. The fix is <span class="term" data-def="Waiting longer after each failed retry (1 s, 2 s, 4 s ... up to a cap), and randomising each wait ('jitter') so clients that failed together don't retry together.">exponential backoff with jitter</span>: each retry waits up to twice as long, at a random point within that window, so the herd spreads out. In the practice set, 500 boxes without jitter take 523 s to all connect; with full jitter, 30 s.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Size one box for one line</h2></div>
+          </div>
+          <p class="lesson-lead">1,000 tags at 1 Hz, 16 bytes per value, a 1 Mbit/s uplink, and a requirement to survive a 72-hour weekend outage.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Question</th><th scope="col">Working</th><th scope="col" class="num">Answer</th></tr></thead>
+              <tbody>
+                <tr><td>Data rate R</td><td>1,000 × 1 × 16 B/s</td><td class="num">16 kB/s</td></tr>
+                <tr><td>Uplink U</td><td>1,000 kbit/s ÷ 8</td><td class="num">125 kB/s</td></tr>
+                <tr><td>Utilisation ρ</td><td>16 ÷ 125</td><td class="num">12.8%</td></tr>
+                <tr><td>Buffer for 72 h</td><td>16 kB/s × 259,200 s</td><td class="num">4.15 GB</td></tr>
+                <tr><td>With 50% headroom</td><td>1.5 × 4.15</td><td class="num">6.2 GB</td></tr>
+                <tr><td>Catch-up after 2 h</td><td>115.2 MB ÷ (125 − 16) kB/s</td><td class="num">1,057 s ≈ 17.6 min</td></tr>
+                <tr><td>Catch-up after 72 h</td><td>4.15 GB ÷ 109 kB/s</td><td class="num">10.6 h</td></tr>
+                <tr><td>FIFO: alarm 5 min after reconnect (2 h outage)</td><td>(115.2 − 300 × 0.109) MB ÷ 125 kB/s</td><td class="num">660 s = 11 min late</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Two more by hand. <strong>Canary size:</strong> if a fault hits 5% of boxes and you want a 95% chance of seeing it in the canary, you need n with 1 − 0.95ⁿ ≥ 0.95, so n ≥ ln 0.05 ÷ ln 0.95 = 58.4: <strong>59 boxes</strong>. For a 1% fault it's 299, more than the whole fleet in the simulator. <strong>Watchdog timing:</strong> the service pings every 10 s and <code>WatchdogSec=30</code>. A hang just after a ping is noticed 30 s later; just before the next ping, 20 s later. Add an 8 s restart and the line is blind for 28 to 38 seconds. If that's too long, ping more often and shorten the timeout, but not below the slowest legitimate processing cycle, or the watchdog will kill healthy work.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Connecting a plant to a cloud product.</strong> The first box on site is usually a gateway that reads the PLCs or historian and publishes outwards. Within months it is also expected to buffer through outages, run a model, and be updated without a site visit. Designing it as an edge runtime from day one (containers, a disk queue, watchdogs, A/B updates) costs little; retrofitting it later is painful. The <a href="../manufacturing/one-connector-many-products.html">one connector, many products</a> lesson is about the same box seen from the product side, and the <a href="../manufacturing/always-on-plant-agent.html">always-on plant agent</a> lesson is about what runs on it.</p>
+          <p><strong>Managed platforms.</strong> AWS IoT Greengrass and Azure IoT Edge give you deployment, offline operation and stream buffering as a service. They save a lot of work and tie you to one cloud; check their buffering defaults against your numbers.</p>
+          <p><strong>Remote and mobile assets.</strong> Mines, wind farms, ships and pipelines work with satellite or cellular links that are slow, metered and often down for hours. There, edge reduction and a big buffer are the design, not an optimisation.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the research-station picture breaks
+          </div>
+          <ul>
+            <li><strong>The station has people; the box doesn't.</strong> Nobody on site will notice a full disk, a wrong clock or a restart loop. Everything a person would check has to be measured and reported, or it won't be known.</li>
+            <li><strong>The edge box is not the safety system.</strong> A research station might improvise; an edge computer must not. Interlocks and trips stay in the PLC and safety controller, which keep working with every computer switched off.</li>
+            <li><strong>Notebooks don't get hacked.</strong> A box in the plant that can download and run code is an attack path. Signed updates, outbound-only connections and least privilege aren't optional extras.</li>
+            <li><strong>Summaries can't be un-summarised.</strong> Sending only features is final for the data you dropped. Keep a raw ring buffer on the box, and decide deliberately what you will never be able to re-analyse.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">The line makes 40 kB/s of raw data and the site's uplink is 256 kbit/s. The supplier offers a 4 TB disk "so nothing is ever lost". Does it help?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="40 kB/s is 320 kbit/s, more than the 256 kbit/s uplink. The backlog grows by 8 kB/s forever, even with no outage, and 4 TB only delays the moment data starts being dropped (by about 16 years, but the cloud's data gets later and later all that time).">Yes, 4 TB will hold years of backlog</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The average data rate (320 kbit/s) exceeds the uplink (256 kbit/s), so the queue never drains and the delay grows without limit. Reduce at the edge (deadband, compression, features) or get more bandwidth; a buffer only bridges outages when the uplink has headroom.">No: the uplink is smaller than the data rate, so it never catches up</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The send order changes who waits, not how much fits through the pipe. The backlog grows at the same rate either way.">Yes, if it sends first-in-first-out</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">After a 4 h WAN outage nothing was lost, but new alarms reached the cloud 40 minutes late. Most likely cause?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Clock drift shifts the timestamps on the data; it doesn't make messages arrive later.">The edge box's clock drifted</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="With strict first-in-first-out, each new alarm joins the back of the 4 h backlog and waits until all of it has been sent. Send live data and alarms first and backfill history with the spare bandwidth, marking backfilled values as historical.">The forwarder sends first-in-first-out, so alarms queue behind the backlog</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A full disk would have caused data loss, and nothing was lost.">The buffer disk was full</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A model update passed a 10-box canary, then gave bad predictions on 40 of 200 boxes. The service never crashed. What was missing?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="With 20% of boxes affected, a 10-box canary almost certainly contained some: 1 − 0.8¹⁰ ≈ 89%. The canary had affected boxes; it just couldn't see the fault.">A bigger canary</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The health check only asked 'is it running?', and it was. A check that runs the model on known inputs, checks output ranges, or compares with the previous model in shadow would have failed on the affected canary boxes and stopped the rollout.">A health check that tests the outputs, not just liveness</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A hardware watchdog catches a frozen operating system. Nothing froze here.">A hardware watchdog</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A service sends its systemd watchdog ping from a separate timer thread every 5 s. Its main processing loop deadlocks. What happens?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="systemd only restarts the service if the pings stop. The timer thread keeps sending them.">systemd restarts it within WatchdogSec</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The operating system is fine and keeps writing to the hardware watchdog. Only one service is stuck.">The hardware watchdog reboots the box</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The pings prove only that the timer thread is alive. The service looks healthy while doing no work. Send the ping from the end of each successful processing cycle, so a stuck loop stops it.">Nothing: it looks healthy and does no work</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Size, simulate and stress an edge box in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code>. It sizes a buffer, computes catch-up and FIFO delays, replays a 12-hour outage minute by minute with both drop policies, compares edge and cloud latency tails, simulates a reconnect storm with and without jitter, and does the canary and watchdog arithmetic. Predict each answer before you run it.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/edge-exercise.py" download="edge-exercise.py">Download edge-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 edge-exercise.py</code> · under a second</span>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Sizing</span><strong>Parts 1 and 2: how long do 256 MB, 1 GB and 32 GB last?</strong>
+              <details><summary>What it printed</summary><p>16.0 kB/s = 128 kbit/s, 1.38 GB a day. 256 MB lasts 4.4 h, 1 GB 17.4 h, 32 GB 555.6 h (23 days). A 72 h weekend needs 4.15 GB, 6.22 GB with 50% headroom.</p></details></li>
+            <li><span class="ops-label">Task 2 · Catch-up</span><strong>Part 3: catch-up time and FIFO alarm delay at 160 kbit/s, 1 Mbit/s and 10 Mbit/s.</strong>
+              <details><summary>What it printed</summary><p>Catch-up 480.0, 17.6 and 1.6 minutes. A FIFO alarm 5 minutes after reconnect waits 95.0, 11.0 and 0.0 minutes; live-first about zero in every case. A 6× faster uplink makes catch-up 11× faster, because only the headroom above the live rate drains the backlog.</p></details></li>
+            <li><span class="ops-label">Task 3 · Drop policy</span><strong>Part 4: which hours does each policy lose?</strong>
+              <details><summary>What it printed</summary><p>Both lose 435.2 MB = 7.56 h. Drop oldest: measurements from 08:00 to 15:34. Drop newest: 12:26 to 20:00. Catch-up 39 minutes either way. Same amount, different hours: pick by what the data is for.</p></details></li>
+            <li><span class="ops-label">Task 4 · Tails</span><strong>Part 5: what fraction of cloud decisions miss a 100 ms deadline?</strong>
+              <details><summary>What it printed</summary><p>Cloud: median 69.9 ms, p99 156.8 ms, p99.9 1,067.7 ms, 13.01% late, about 112,393 missed gates a day at 10 parts per second. Edge: median 15.7 ms, p99.9 25.2 ms, 0.00% late. The median looked fine; the tail decides.</p></details></li>
+            <li><span class="ops-label">Task 5 · Storm</span><strong>Part 6: what does jitter change?</strong>
+              <details><summary>What it printed</summary><p>Without jitter the worst retry burst is 460 attempts in one second and everyone is connected after 523 s, because the refused boxes keep retrying in lockstep. With full jitter the worst burst is 301 and all 500 are in after 30 s. Try "equal jitter" (wait half the window plus a random half) and compare.</p></details></li>
+            <li><span class="ops-label">Task 6 · Canary</span><strong>Part 7: how many boxes for a 95% chance of catching a 1% fault?</strong>
+              <details><summary>What it printed</summary><p>p = 0.10: 0.65 at n = 10, 0.88 at 20, 0.99 at 50, 29 boxes for 95%. p = 0.05: 59 boxes. p = 0.01: 0.10 at n = 10 and 299 boxes for 95%, which is why rare faults need A/B rollback, not just a canary.</p></details></li>
+            <li><span class="ops-label">Task 7 · Watchdog</span><strong>Part 8: the blind window.</strong>
+              <details><summary>What it printed</summary><p>Detection 20.0 to 30.0 s after the hang; downtime median 33.0 s, worst 38.0 s. Halve the ping interval and the timeout and see both halve.</p></details></li>
+            <li><span class="ops-label">Task 8 · Reduction</span><strong>Part 9: raw versus features for one vibration channel.</strong>
+              <details><summary>What it printed</summary><p>Raw 2.0 kB/s = 0.17 GB a day; 24 features every 10 s = 9.6 B/s = 0.83 MB a day, 208× less.</p></details></li>
+            <li><span class="ops-label">Task 9 · Build</span><strong>Add priority classes to Part 4.</strong> Split the stream into alarms (1% of the bytes) and raw data, and change the drop rule so raw data is always dropped first.
+              <details><summary>What to look for</summary><p>With two queues and "drop from the low-priority queue first", a 12 h outage on a 256 MB disk loses the same total bytes but no alarms at all, as long as the alarms alone fit (12 h × 160 B/s ≈ 7 MB). Then make live-first apply only to alarms and check the alarm delay. This one has no printed answer; build it.</p></details></li>
+          </ol>
+        </section>
+
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths, symbol by symbol</summary>
+          <div class="lesson-prose">
+            <p><strong>Backlog and survivable outage.</strong> With data rate R (bytes per second) and an outage of length T, the backlog is B = R·T, up to the buffer capacity C. The longest outage with no loss is</p>
+            <p class="lesson-formula">T<sub>max</sub> = C / R</p>
+            <p>and an outage longer than that loses L = R·T − C bytes, whichever drop policy you choose. The policy only decides <em>which</em> L bytes.</p>
+            <p><strong>Catch-up.</strong> After reconnect, the backlog drains at the headroom U − R (uplink minus live rate). With utilisation ρ = R / U:</p>
+            <p class="lesson-formula">T<sub>catch-up</sub> = B / (U − R) = T · ρ / (1 − ρ)</p>
+            <p>So the ratio of catch-up time to outage time depends only on ρ. At ρ = 0.128 (preset 2) it's 0.147: a 2 h outage takes 17.6 min to recover. At ρ = 0.8 (the thin uplink) it's 4: the same outage takes 8 h. As ρ approaches 1 catch-up time goes to infinity, and above 1 the queue never drains (preset 9). Keep ρ well below 1, with the worst outage in mind.</p>
+            <p><strong>FIFO delay.</strong> An alarm raised τ seconds after reconnect, with strict first-in-first-out, waits behind what's left of the backlog:</p>
+            <p class="lesson-formula">D<sub>FIFO</sub> = max(0, B − τ(U − R)) / U</p>
+            <p>With live-first, D ≈ 0 as long as the live rate fits in U.</p>
+            <p><strong>Canary detection.</strong> If a fraction p of boxes is affected and the canary is a random n boxes, the chance it contains at least one is</p>
+            <p class="lesson-formula">P(catch) = 1 − (1 − p)<sup>n</sup>, so n<sub>95%</sub> = ln 0.05 / ln(1 − p) ≈ 3 / p</p>
+            <p>The "3/p" rule of thumb: to catch a 1-in-100 fault with 95% confidence you need about 300 boxes. And this assumes the health check can see the fault at all. Without A/B, the expected number of truck rolls is p × (boxes updated before you stop).</p>
+            <p><strong>Watchdog window.</strong> Pinging every P seconds with timeout W, a hang is detected between W − P and W seconds after it starts. Downtime is that plus the restart time. Choose W above the longest healthy cycle, and P well below W.</p>
+            <p><strong>Backoff with jitter.</strong> After the k-th failure, wait d<sub>k</sub> = min(cap, base · 2<sup>k</sup>). Full jitter waits a uniform random time in [0, d<sub>k</sub>]. Without jitter, all boxes refused together retry together, so the broker sees the same spike again and again. With jitter, retries spread over the window and admission keeps pace.</p>
+            <p><strong>Tail latency.</strong> With a deadline δ and decisions at rate λ per second, the expected misses per day are λ · 86,400 · P(latency &gt; δ). A 1% tail at 10 decisions per second is 8,640 misses a day. That's why the deadline is checked against p99.9, not the median.</p>
+          </div>
+        </details>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Exactly-once versus at-least-once delivery, and idempotent ingestion in practice</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the edge runtimes lesson: at-least-once delivery, deduplication and idempotent ingestion">Copy prompt</button></li>
+            <li><span>Model compression for edge CPUs: quantisation, pruning and distillation</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the edge runtimes lesson: quantisation, pruning and distillation for edge inference">Copy prompt</button></li>
+            <li><span>Securing an edge fleet: device identity, signed updates and TUF roles</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the edge runtimes lesson: device identity, signed updates and The Update Framework">Copy prompt</button></li>
+            <li><span>k3s versus Docker Compose on the plant floor: when orchestration pays off</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the edge runtimes lesson: when k3s pays off over Docker Compose on industrial PCs">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul>
+            <li><a href="https://docs.aws.amazon.com/greengrass/v2/developerguide/manage-data-streams.html">AWS IoT Greengrass: manage data streams</a>. Stream manager: per-stream storage, size and retention policies, export priorities, intermittent connectivity.</li>
+            <li><a href="https://learn.microsoft.com/en-us/azure/iot-edge/offline-capabilities">Azure IoT Edge: operate devices offline</a>. Offline operation and the message time-to-live (default 7,200 s).</li>
+            <li><a href="https://sparkplug.eclipse.org/specification/version/3.0/documents/sparkplug-specification-3.0.0.pdf">Eclipse Sparkplug 3.0 specification</a>. The <code>is_historical</code> flag for store-and-forward data.</li>
+            <li><a href="https://docs.docker.com/engine/containers/start-containers-automatically/">Docker: start containers automatically</a>. Restart policies.</li>
+            <li><a href="https://docs.k3s.io/">K3s documentation</a>. Lightweight Kubernetes for edge machines.</li>
+            <li><a href="https://onnxruntime.ai/">ONNX Runtime</a>. Portable model inference on CPUs, GPUs and accelerators.</li>
+            <li><a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html">systemd.service</a> and <a href="https://www.freedesktop.org/software/systemd/man/latest/sd_notify.html">sd_notify</a>. <code>WatchdogSec=</code>, <code>Restart=</code> and <code>WATCHDOG=1</code>.</li>
+            <li><a href="https://docs.kernel.org/watchdog/watchdog-api.html">The Linux Watchdog driver API</a>. <code>/dev/watchdog</code>, keep-alives and magic close.</li>
+            <li><a href="https://sbabic.github.io/swupdate/">SWUpdate documentation</a> and <a href="https://docs.mender.io/overview/introduction">Mender: introduction</a>. Double-copy (A/B) updates with bootloader fallback.</li>
+            <li><a href="https://theupdateframework.io/">The Update Framework (TUF)</a>. Signing and verifying software updates against a compromised repository.</li>
+            <li><a href="https://sre.google/workbook/canarying-releases/">Google SRE Workbook: canarying releases</a> and <a href="https://sre.google/sre-book/release-engineering/">SRE Book: release engineering</a>. Staged rollouts and what a canary can detect.</li>
+            <li><a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">AWS Architecture Blog: exponential backoff and jitter</a>. Why full jitter tames retry storms.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Edge runtime</strong></td><td>The software that collects, buffers, decides and updates itself on a plant-floor computer.</td></tr>
+              <tr><td><strong>Industrial PC</strong></td><td>A ruggedised computer for cabinets and machines.</td></tr>
+              <tr><td><strong>Store and forward</strong></td><td>Write to local disk first, send when the link allows.</td></tr>
+              <tr><td><strong>Backlog</strong></td><td>Data waiting on the edge disk to be sent.</td></tr>
+              <tr><td><strong>Drop policy</strong></td><td>What to throw away when the disk is full: oldest or newest.</td></tr>
+              <tr><td><strong>Priority classes</strong></td><td>Streams ranked so alarms are sent first and dropped last.</td></tr>
+              <tr><td><strong>Live-first / FIFO</strong></td><td>Send current data before the backlog, or strictly in arrival order.</td></tr>
+              <tr><td><strong>Idempotent</strong></td><td>Applying it twice gives the same result as once; makes duplicates harmless.</td></tr>
+              <tr><td><strong>Utilisation ρ</strong></td><td>Data rate ÷ uplink; sets catch-up time.</td></tr>
+              <tr><td><strong>Features</strong></td><td>Small summaries computed at the edge instead of raw samples.</td></tr>
+              <tr><td><strong>ONNX / quantisation</strong></td><td>A portable model format / storing weights as 8-bit integers.</td></tr>
+              <tr><td><strong>Shadow mode</strong></td><td>A new model runs beside the old one without acting.</td></tr>
+              <tr><td><strong>Container / restart policy</strong></td><td>A packaged, isolated process / the rule for restarting it.</td></tr>
+              <tr><td><strong>k3s</strong></td><td>A lightweight Kubernetes for edge machines.</td></tr>
+              <tr><td><strong>Watchdog</strong></td><td>A timer that restarts something unless it's reset regularly.</td></tr>
+              <tr><td><strong>Hardware watchdog</strong></td><td>A chip that resets the machine if the OS stops writing to it.</td></tr>
+              <tr><td><strong>A/B partitions / boot counter</strong></td><td>Two system copies; the bootloader falls back if the new one doesn't confirm.</td></tr>
+              <tr><td><strong>Canary</strong></td><td>A small first group that gets an update before everyone else.</td></tr>
+              <tr><td><strong>Truck roll</strong></td><td>Sending a person to fix a device on site.</td></tr>
+              <tr><td><strong>Backoff with jitter</strong></td><td>Growing, randomised waits between retries.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-19</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the edge runtimes lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/edge-sim.js"></script>
+<script src="../../assets/edge-page.js"></script>
+
+</body>
+</html>

@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "software/edge-runtimes-for-plants",
+    title: "Edge runtimes for plants: keep working when the network doesn't",
+    area: "software",
+    summary: "Store and forward, latency and bandwidth arithmetic, containers on industrial PCs, models at the edge, and updates that roll back on their own.",
+    tags: ["edge computing", "store and forward", "deployment"],
+    learned: "2026-10-19",
+    interactive: true,
+  },
+  {
     id: "manufacturing/process-optimisation",
     title: "Process optimisation: finding the best setpoint without breaking the spec",
     area: "manufacturing",
