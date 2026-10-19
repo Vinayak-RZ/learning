@@ -65,6 +65,15 @@ window.LEARNING_TOPICS = [
     interactive: true,
   },
   {
+    id: "ai/counterfactual-explanations-cards",
+    title: "Counterfactual explanations: how a card should disagree with you",
+    area: "ai",
+    summary: "\"If X had been different\" lines made people switch to an AI more often, in a study with no right answers. Compute the line from a Jacobian, clip it, score it on reliance.",
+    tags: ["explanations", "human review", "heat treatment"],
+    learned: "2026-10-19",
+    interactive: true,
+  },
+  {
     id: "software/e-graphs-equality-saturation",
     title: "E-graphs and equality saturation: keep every rewrite, choose later",
     area: "software",
