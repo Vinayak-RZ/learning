@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "ai/time-series-forecasting-for-plants",
+    title: "Time-series forecasting for plants: beat the baseline, honestly",
+    area: "ai",
+    summary: "Baselines, smoothing, lag models with the production plan, foundation models assessed honestly, and backtests that don't leak. Plus error bars that hold.",
+    tags: ["forecasting", "backtesting", "uncertainty"],
+    learned: "2026-10-19",
+    interactive: true,
+  },
+  {
     id: "ai/causal-inference-for-plants",
     title: "Causal inference for plant data: what happens if I turn the knob?",
     area: "ai",

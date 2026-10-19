@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Time-series forecasting for plants · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="ai/time-series-forecasting-for-plants">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=ai">AI</a><span class="sep">/</span>
+      <span aria-current="page">Time-series forecasting for plants</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">AI · Lesson</div>
+        <h1 class="ops-display">Time-series forecasting for plants: beat the baseline, honestly</h1>
+        <div class="ops-meta">From "same as last week" to gradient boosting and foundation models: how to forecast a plant signal, how to test the forecast without fooling yourself, and how to say how sure you are · About 15 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-5">AI</span>
+          <span class="ops-tag">forecasting</span>
+          <span class="ops-tag">backtesting</span>
+          <span class="ops-tag">uncertainty</span>
+          <span class="ops-tag">manufacturing</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">A forecast is only as good as its margin over a dumb baseline, measured by replaying the past one day at a time using only what was known on that day; most of the skill in a plant forecast comes from knowing what the plant is about to do (the production plan), not from a fancier model.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A shift supervisor guessing tomorrow's steam demand. The lazy guess is "same as this hour last week", and it is surprisingly good. A sharp supervisor beats it by reading the production plan: "line 2 runs a batch at 14:00, so add 12 tonnes". To prove she is sharp, you don't let her see tomorrow's logbook while she guesses. You hand her each past day's plan, cover everything after it, and score her day by day.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Take the hourly steam demand of a heat-treatment shop (tonnes per hour). It has a daily rhythm, it is lower at weekends, it jumps whenever a production line runs, and it has random wander on top. We want to forecast it 24 hours ahead, so the boiler house can plan which boilers to fire.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Name the horizon and the origin.</strong> A forecast is made at some moment (the <span class="term" data-def="The moment the forecast is made. Only data up to this moment may be used.">forecast origin</span>) for some time ahead (the <span class="term" data-def="How far ahead the forecast reaches: 1 hour, 24 hours, a week. Accuracy almost always falls as the horizon grows.">horizon</span> h). Everything that follows depends on both. A model that is brilliant one hour ahead can be useless a day ahead.</li>
+            <li><span class="ops-label">Step 2</span><strong>Start with baselines.</strong> The <span class="term" data-def="Forecast = the last value seen at the origin. Hard to beat for very short horizons.">naive forecast</span> says "same as now". The <span class="term" data-def="Forecast = the value at the same point of the last cycle: same hour last week here. It captures the daily and weekly rhythm for free.">seasonal naive</span> says "same hour last week". They cost nothing and set the bar: a model that can't beat them has no skill.</li>
+            <li><span class="ops-label">Step 3</span><strong>Smooth the past (ETS and ARIMA).</strong> <span class="term" data-def="Exponential smoothing (error, trend, season). Keeps a running level, trend and seasonal pattern, each updated as a weighted average where recent hours count more. Holt-Winters is the classic version.">ETS</span> keeps a running level, slope and daily pattern, each nudged toward every new reading, with recent hours weighted more. <span class="term" data-def="AutoRegressive Integrated Moving Average. Predicts the next value from the last few values and the last few forecast errors, after differencing the series to remove trends.">ARIMA</span> instead predicts the next value from the last few values and the last few errors. Both use only the series' own past.</li>
+            <li><span class="ops-label">Step 4</span><strong>Add what you know about the future.</strong> The production plan for tomorrow is known today. Put it in as an input, an <span class="term" data-def="An input that isn't the forecast target itself but helps predict it: the production plan, ambient temperature, the shift pattern. If it's known in advance, it is gold.">exogenous variable</span>, together with <span class="term" data-def="Past values of the target used as inputs: the value at the origin, the value 24 hours before the target, a week before.">lag features</span> and calendar features (hour of day, weekend). Then any regression works: a straight-line ridge regression, or <span class="term" data-def="Builds a forecast as a sum of many small decision trees, each one fitted to the errors left by the ones before. LightGBM is the common fast implementation; the M5 competition winner used it.">gradient boosting</span>.</li>
+            <li><span class="ops-label">Step 5</span><strong>Test by replaying the past.</strong> Pick an origin, train on data before it, forecast h ahead, score, move the origin forward a day, repeat. That is a <span class="term" data-def="Also called rolling-origin evaluation or time-series cross-validation: forecast from many successive origins, each using only data before it, and average the errors.">rolling-origin backtest</span>. Score with <span class="term" data-def="Mean absolute error: the average size of the miss, in the signal's own units (t/h here).">MAE</span> and <span class="term" data-def="Mean absolute scaled error: your MAE divided by the MAE of a seasonal naive forecast on the training data. Below 1 means you beat that baseline (Hyndman &amp; Koehler, 2006).">MASE</span>, which divides your error by the baseline's, so 0.3 means "less than a third of the baseline's error".</li>
+            <li><span class="ops-label">Step 6</span><strong>Hunt for leakage.</strong> If any input was computed using data from after the origin, the backtest is cheating. This is <span class="term" data-def="Information from the future sneaking into the inputs during testing: a centred moving average, a feature filled in later, a scaler fitted on all the data. The backtest looks great; the live forecast doesn't.">leakage</span>. The classic plant case: a smoothed signal computed with a centred window, which uses the next few hours.</li>
+            <li><span class="ops-label">Step 7</span><strong>Put an honest band round it.</strong> Take the backtest's misses at this horizon, find the size that 90% of them stay under, and draw ± that. That is a split-conformal <span class="term" data-def="A range that should contain the truth a stated share of the time, e.g. 90%. Here built from the backtest's own misses.">prediction interval</span>, the same trick as in the <a href="conformal-prediction-under-drift.html">conformal prediction lesson</a>. It holds as long as tomorrow's misses look like the backtest's.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">A rolling-origin backtest</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    O["Pick origin"] --> T["Train on data<br/>before origin"]
+    T --> F["Forecast h ahead"]
+    F --> S["Score against truth"]
+    S --> M["Move origin<br/>one day"]
+    M --> O
+    S --> R["Errors at h"]
+    R --> I["90% band<br/>for live use"]
+    class T accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The highlighted box is where leakage hides: "data before the origin" must mean every input, including smoothed signals, scalers and filled-in values. The errors collected along the way are both your accuracy score and the raw material for the prediction interval.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Made-up plant data</span><h2 class="ops-title" id="sim-title">Try it: forecast a shop's steam demand</h2></div>
+          </div>
+          <p class="lesson-lead">Eight weeks of hourly data. Weeks 1–2 are training, weeks 3–6 are a rolling-origin backtest, weeks 7–8 are "live": forecasts the backtest never saw. The top chart shows the last days of the backtest and the live weeks: the truth in grey, the chosen method's forecast in blue with its 90% band. The bars compare all four methods' errors in the backtest and live. Try the presets in order.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-fc-preset="base">1 · Baselines first</button>
+            <button type="button" class="ops-chip" data-fc-preset="plan">2 · Use the plan</button>
+            <button type="button" class="ops-chip" data-fc-preset="leak">3 · A leaky feature</button>
+            <button type="button" class="ops-chip" data-fc-preset="shift">4 · The plant changes</button>
+            <button type="button" class="ops-chip" data-fc-preset="hour">5 · Next hour only</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Method shown</div>
+            <div class="ops-actions" role="group" aria-label="Method shown">
+              <button type="button" class="ops-chip" data-fc-method="naive">Naive</button>
+              <button type="button" class="ops-chip" data-fc-method="snaive">Seasonal naive</button>
+              <button type="button" class="ops-chip" data-fc-method="ets">Holt-Winters</button>
+              <button type="button" class="ops-chip" data-fc-method="lag">Lag regression</button>
+            </div>
+            <div class="ops-label">Leaky feature in the lag model</div>
+            <div class="ops-actions" role="group" aria-label="Leaky feature">
+              <button type="button" class="ops-chip" data-fc-leak="false">Off</button>
+              <button type="button" class="ops-chip" data-fc-leak="true">On (centred 7-hour mean)</button>
+            </div>
+          </div>
+          <canvas class="lesson-chart" id="fc-canvas" role="img" aria-label="Steam demand over the last days of the backtest and two live weeks, with the forecast and its 90% band"></canvas>
+          <canvas class="lesson-chart" id="fc-bars" role="img" aria-label="Backtest and live mean absolute error for four methods" style="margin-top: var(--space-3)"></canvas>
+          <div class="lesson-readout" id="fc-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="fc-kpis"></div>
+          <div class="lesson-slider">
+            <label for="fc-h">Horizon h (hours)</label>
+            <input id="fc-h" type="range" min="1" max="48" step="1" value="24">
+            <output for="fc-h" id="fc-h-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="fc-plan">Effect of the plan</label>
+            <input id="fc-plan" type="range" min="0" max="1.5" step="0.25" value="1">
+            <output for="fc-plan" id="fc-plan-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="fc-shift">Plant change in week 7</label>
+            <input id="fc-shift" type="range" min="0" max="2" step="0.25" value="0">
+            <output for="fc-shift" id="fc-shift-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Baselines first:</strong> no production plan in the data. Seasonal naive gets a live MAE of 2.37 t/h. Holt-Winters, which only has a daily pattern, is worse (2.69): it can't see weekends. The lag regression (calendar plus lags) gets 1.62, MASE 0.59.</li>
+              <li><strong>Use the plan:</strong> now each running line adds 12 t/h. Every method that ignores the plan is stuck near MAE 7 (MASE about 1.1). The lag regression, given the plan as an input, gets 1.64 (MASE 0.25). The input did the work, not the model.</li>
+              <li><strong>A leaky feature:</strong> add a centred 7-hour mean of the signal. The backtest MAE improves from 1.91 to 1.46. Live, where the future hours don't exist yet, it jumps to 4.08, and the 90% band covers only 45%. The backtest lied.</li>
+              <li><strong>The plant changes:</strong> two days into week 7 the level, the plan's effect and the noise all go up. Live MAE for the lag model goes from 1.64 to 7.85 and its band covers 24%. The band was built from a past that no longer applies; see the conformal lesson for bands that adapt.</li>
+              <li><strong>Next hour only:</strong> at h = 1 the naive forecast is strong (MASE 0.37): the last reading carries most of the information. Seasonal naive is no better than at h = 24.</li>
+              <li>Drag the horizon from 1 to 48 with the plan on: the naive forecast's live MAE goes from about 2.4 at h = 1 to above 7 by h = 6 and stays there, while the lag model barely changes, because its skill comes from the plan, which is known whatever the horizon.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Evidence</span><h2 class="ops-title">What the big competitions found</h2></div>
+          </div>
+          <p><strong>M4 (2018, 100,000 series).</strong> Of the 17 most accurate methods, 12 were combinations of mostly statistical methods. The winner was a hybrid of exponential smoothing and a neural network. The six pure machine-learning entries did poorly: none beat the combination benchmark and only one beat a seasonal naive benchmark.</p>
+          <p><strong>M5 (2020, Walmart sales, with prices and calendar inputs).</strong> This time machine learning won: the winner averaged 220 LightGBM models and was about 22% more accurate than the best benchmark. But the benchmark to beat was a bottom-up exponential smoothing, and only a limited number of teams beat it. The difference from M4 is the setting: tens of thousands of related series that share patterns, and inputs (prices, promotions, calendar) that tell you about the future. A plant with a production plan looks more like M5.</p>
+          <p><strong>Foundation models (2024 onwards).</strong> Chronos (Ansari et al., 2024) turns values into tokens and trains a language-model architecture on a large collection of public series; TimesFM (Das et al., 2024) is a decoder-only model trained on patches of many real and synthetic series. Both forecast a new series with no training at all ("zero-shot"). Their own papers report zero-shot accuracy that is comparable to, and sometimes better than, models trained on each dataset. That is impressive, and it is also a statement about public benchmark sets, not your plant.</p>
+          <p><strong>Not every deep model earns its keep.</strong> Zeng et al. (2022) showed a one-layer linear model beating a series of Transformer forecasters on nine standard long-horizon benchmarks. The lesson isn't "deep learning is bad"; it is "run the simple baseline in the same backtest before believing a leaderboard".</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Honest assessment</span><h2 class="ops-title">Deep and foundation models on a plant</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Question</th><th scope="col">What to expect</th></tr></thead>
+            <tbody>
+              <tr><td>Few series, short history, a new line</td><td>Zero-shot foundation models are a strong, cheap first try. No training needed.</td></tr>
+              <tr><td>The plan drives the signal</td><td>The original Chronos and TimesFM forecast from the series' own past only. If the plan matters, a lag model with the plan as input will usually win. Chronos-2 (2025) adds covariates; test it in your backtest before trusting its benchmark claims.</td></tr>
+              <tr><td>Many related tags or units</td><td>One model across all of them (gradient boosting or a deep model) learns shared patterns, as in M5.</td></tr>
+              <tr><td>Hard real-time or offline sites</td><td>Big models need a GPU or a slow CPU run; a ridge model is microseconds.</td></tr>
+              <tr><td>Explaining a forecast to an operator</td><td>Lag regression: "the plan says line 2 runs". A foundation model: harder.</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <p>The practical rule: treat a foundation model as one more candidate in the same rolling-origin backtest, next to seasonal naive and a lag model with the plan. Keep whichever wins on your data, and keep the baselines in the report forever.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Utilities planning.</strong> Steam, compressed air and electricity demand a day ahead decide which boilers and compressors to start and what power to buy. The production plan is the best input you have.</p>
+          <p><strong>Feeding a controller.</strong> A forecast of the next charge's load is exactly the feedforward a <a href="../electrical/model-predictive-control.html">model predictive controller</a> needs to act before the error appears.</p>
+          <p><strong>Soft sensors and maintenance.</strong> Forecasting a slowly rising vibration or pressure-drop trend to estimate when it crosses a limit uses the same backtest discipline; the <a href="../manufacturing/soft-sensors-hidden-temperature.html">soft sensors lesson</a> covers estimating values you can't measure.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the supervisor picture breaks
+          </div>
+          <ul>
+            <li>The plan is not the future. Plans change: a batch is delayed, a line trips. A model that leans on the plan inherits its errors. Backtest with the plan as it was known at the origin, not the as-run log, or that is leakage too.</li>
+            <li>A backtest is a sample of the past. If the plant is about to change (a new product, a relined furnace), no backtest tells you how the forecast will do afterwards (preset 4).</li>
+            <li>A 90% band from the backtest is 90% only while the misses keep the same size. After a change it quietly shrinks in meaning; the <a href="conformal-prediction-under-drift.html">conformal under drift</a> methods fix that by re-checking.</li>
+            <li>Average error hides the hours that matter. A forecast with a great MAE can still miss every start-up peak, which is when the boiler house needs it. Score the hours you care about separately.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A vendor shows a deep model with MAE 3.1 t/h on your steam data. Nobody has computed seasonal naive. What do you ask for first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Without a baseline, 3.1 means nothing. If seasonal naive gets 3.0, the deep model has no skill. Ask for MASE, or the baselines in the same rolling-origin backtest.">The seasonal naive MAE on the same backtest</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Architecture details don't tell you whether it beats 'same hour last week'. Skill is always relative to a baseline.">The model's number of parameters</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A bigger test set makes the number more reliable, but a reliable number with no baseline still tells you nothing about skill.">A longer test period</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your backtest MAE is 1.4 t/h. In the first live week it is 4.0. The plant hasn't changed. What is the most likely cause?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Bad luck moves an error by a few percent, not nearly threefold, when the plant hasn't changed.">Bad luck in the first week</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="A big gap between backtest and live with no plant change is the signature of leakage: some input used information that isn't available at the origin in real time. Preset 3 shows exactly this: 1.46 in the backtest, 4.08 live. Check every feature's timestamps.">Leakage: an input in the backtest used future data</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Overfitting shows up inside a proper backtest too, because the backtest scores on data the model hasn't seen. A gap that appears only live points to the backtest itself being wrong.">The model overfits</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">You must forecast steam 1 hour ahead and 24 hours ahead, and you have the production plan. Which statement is right?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Horizon changes which inputs matter. The best one-hour model leans on the last reading; the best day-ahead model leans on the plan and the calendar. Backtest each horizon separately.">One model, scored once, is enough for both</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="At 1 hour the last reading is very informative (naive MASE 0.37 in preset 5); at 24 hours it is nearly useless and the plan carries the skill. Fit and score each horizon separately (the direct approach) and report both.">Score each horizon separately; the useful inputs differ</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Smooth, score and catch a leak</h2></div>
+          </div>
+          <p class="lesson-lead">Four hourly readings: 10, 12, 11, 15 t/h. Small enough for a pencil.</p>
+          <p><strong>Simple exponential smoothing, α = 0.5.</strong> The level ℓ starts at the first value. After each reading, the forecast for the next hour is the current level, and the new level is ℓ ← α × reading + (1 − α) × ℓ.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Hour</th><th scope="col" class="num">Reading</th><th scope="col" class="num">Forecast made before it</th><th scope="col" class="num">Miss</th><th scope="col" class="num">New level</th><th scope="col" class="num">Naive miss</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td class="num">10</td><td class="num">–</td><td class="num">–</td><td class="num">10</td><td class="num">–</td></tr>
+                <tr><td>2</td><td class="num">12</td><td class="num">10</td><td class="num">2</td><td class="num">11</td><td class="num">2</td></tr>
+                <tr><td>3</td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">11</td><td class="num">1</td></tr>
+                <tr><td>4</td><td class="num">15</td><td class="num">11</td><td class="num">4</td><td class="num">13</td><td class="num">4</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The forecast for hour 5 is 13. Smoothing MAE = (2 + 0 + 4) / 3 = 2.00. Naive ("same as last hour") MAE = (2 + 1 + 4) / 3 = 2.33. Scaled the MASE way:</p>
+          <p class="lesson-formula">MASE = 2.00 / 2.33 = 0.857</p>
+          <p>Below 1, so smoothing beat naive on these hours, by about 14%. (Proper MASE uses the naive error on the training data as the scale; with four numbers we use the same hours.)</p>
+          <p><strong>A leak.</strong> Suppose a "clean" feature is the centred 3-hour mean. At hour 3 it is (12 + 11 + 15) / 3 = 12.67. It contains hour 4's 15. Make the forecast for hour 4 at hour 3 using it and you've used hour 4 to predict hour 4. In real time, at hour 3 you only have (10 + 12 + 11) / 3 = 11 (a trailing mean). Same name, different number.</p>
+          <p><strong>A band.</strong> If a backtest gave nine sorted misses 0.5, 0.8, 1.0, 1.1, 1.4, 1.7, 2.0, 2.6, 4.1, the 90% split-conformal rank is ⌈(9 + 1) × 0.9⌉ = 9, so the band is ± 4.1: with nine misses, 90% means trusting the worst. The practice script prints the smoothing numbers above.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code>. The widget's steam data (its own seeded generator, so the numbers differ slightly), five forecasters including gradient-boosted stumps written from scratch, a rolling-origin backtest that refits daily (weekly for boosting), the leaky feature and 90% split-conformal bands checked on the live weeks.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/forecast-exercise.py" download="forecast-exercise.py">Download forecast-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 forecast-exercise.py</code> · about 20 seconds</span>
+          </div>
+          <p>What it printed when this lesson was written (h = 24 unless stated; MAE in t/h, coverage of the 90% band in the live weeks):</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Case</th><th scope="col">Method</th><th scope="col" class="num">MAE back</th><th scope="col" class="num">MAE live</th><th scope="col" class="num">MASE</th><th scope="col" class="num">90% cover</th></tr></thead>
+              <tbody>
+                <tr><td>1 no plan</td><td>seasonal naive</td><td class="num">2.72</td><td class="num">2.79</td><td class="num">1.19</td><td class="num">92.3%</td></tr>
+                <tr><td>1 no plan</td><td>ridge / boosting</td><td class="num">1.89 / 2.25</td><td class="num">1.99 / 1.98</td><td class="num">0.85 / 0.84</td><td class="num">88.7 / 94.9%</td></tr>
+                <tr><td>2 plan known</td><td>seasonal naive / Holt-Winters</td><td class="num">7.12 / 7.72</td><td class="num">7.59 / 6.80</td><td class="num">1.09 / 0.97</td><td class="num">83.3 / 88.1%</td></tr>
+                <tr><td>2 plan known</td><td>ridge / boosting</td><td class="num">1.90 / 2.01</td><td class="num">1.93 / 2.00</td><td class="num">0.28 / 0.29</td><td class="num">89.3 / 90.2%</td></tr>
+                <tr><td>3 leaky feature</td><td>ridge / boosting</td><td class="num">1.47 / 1.68</td><td class="num">3.95 / 5.09</td><td class="num">0.57 / 0.73</td><td class="num">44.9 / 41.7%</td></tr>
+                <tr><td>4 regime shift</td><td>ridge / boosting</td><td class="num">1.90 / 2.01</td><td class="num">8.40 / 8.73</td><td class="num">1.20 / 1.25</td><td class="num">28.0 / 28.9%</td></tr>
+                <tr><td>5 next hour</td><td>naive / ridge</td><td class="num">2.29 / 1.23</td><td class="num">2.52 / 1.37</td><td class="num">0.36 / 0.20</td><td class="num">84.5 / 90.8%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>MASE here is scaled by the seasonal naive's error on the training weeks, which is a little smaller than its live error, so seasonal naive itself scores slightly above 1.</p>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find the leak.</strong> In <code>features</code>, which line uses data after the origin, and how does the live branch differ?
+              <details><summary>Answer</summary><p><code>cma(y, t)</code> averages <code>y[t-3 .. t+3]</code>: it includes the target hour itself and three hours after it. The live branch uses <code>cma(y, o - 3)</code>, the last centred mean that is fully known at the origin. Same feature name, different information.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Boosting vs ridge.</strong> Before looking at case 2, guess whether 300 boosted stumps beat a straight-line ridge.
+              <details><summary>What you should see</summary><p>A tie: 2.00 vs 1.93 live. The made-up demand is a sum of straight-line effects, which ridge fits exactly, so boosting has nothing extra to find. Boosting earns its keep with thresholds, saturation and many related series (as in M5), not by default.</p></details></li>
+            <li><span class="ops-label">Task 3 · Push</span><strong>Make the band adapt.</strong> In case 4, recompute the 90% band every hour from the last 168 misses whose truth is known at the origin.
+              <details><summary>What you should see</summary><p>When this was written: coverage over the live weeks rose from 28.0% (fixed band) to 82.4%. Right after the change it is about 71%; by the last week it over-covers (97.6%), because the window still holds the big misses from the change. This is the rolling-residual method from the conformal lesson.</p></details></li>
+            <li><span class="ops-label">Task 4 · Break it</span><strong>Hide the plan.</strong> Set the two schedule features (<code>sched[t]</code> and <code>sched[t-1]</code>) to zero and rerun case 2 for ridge.
+              <details><summary>What you should see</summary><p>Live MAE goes from 1.93 to 6.29 (MASE 0.90): barely better than the baselines. The plan, not the regression, carried the skill.</p></details></li>
+            <li><span class="ops-label">Task 5 · Horizon</span><strong>Run <code>evaluate(h=48)</code></strong> for naive, seasonal naive and ridge.
+              <details><summary>What you should see</summary><p>Ridge 1.89 live (it doesn't care: the plan is known 48 hours out), seasonal naive 7.59 (unchanged: still "last week"), naive 8.92 (worse than at h = 24's 7.13).</p></details></li>
+            <li><span class="ops-label">Task 6 · Build</span><strong>Write a leakage guard.</strong> Write <code>check_inputs(feature_fn, t, h)</code> that perturbs <code>y[t-h+1:]</code> (everything after the origin) and asserts the features don't change.
+              <details><summary>Check yourself</summary><p>With <code>leak=False</code> it should pass; with <code>leak=True, live=False</code> it should fail on the last feature. Make this guard part of every backtest you write.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Running Chronos or TimesFM zero-shot inside this backtest</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the time-series forecasting for plants lesson: running a foundation model zero-shot inside a rolling-origin backtest">Copy prompt</button></li>
+            <li><span>Probabilistic forecasts: quantile loss and pinball scores</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the time-series forecasting for plants lesson: quantile forecasts and pinball loss">Copy prompt</button></li>
+            <li><span>Forecasting many tags at once: global models and hierarchies</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the time-series forecasting for plants lesson: global models across many related series">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Holt-Winters (additive).</strong> With level ℓ, slope b, seasonal term s and season length m (24 here):</p>
+            <p class="lesson-formula">ℓ<sub>t</sub> = α(y<sub>t</sub> − s<sub>t−m</sub>) + (1 − α)(ℓ<sub>t−1</sub> + b<sub>t−1</sub>)</p>
+            <p class="lesson-formula">b<sub>t</sub> = β(ℓ<sub>t</sub> − ℓ<sub>t−1</sub>) + (1 − β)b<sub>t−1</sub> ,  s<sub>t</sub> = γ(y<sub>t</sub> − ℓ<sub>t</sub>) + (1 − γ)s<sub>t−m</sub></p>
+            <p>and the forecast h ahead is ŷ<sub>t+h</sub> = ℓ<sub>t</sub> + h b<sub>t</sub> + s<sub>t+h−m</sub>. Unroll the level equation and each past reading's weight falls by (1 − α) per hour: that is the "exponential" in exponential smoothing. The widget fixes α = 0.25, β = 0.005, γ = 0.2; real use fits them by minimising one-step errors, and the ETS framework in Hyndman &amp; Athanasopoulos chooses among additive and multiplicative forms by likelihood.</p>
+            <p><strong>ARIMA in one line.</strong> After differencing d times, ARIMA(p, d, q) says y′<sub>t</sub> = c + φ<sub>1</sub>y′<sub>t−1</sub> + … + φ<sub>p</sub>y′<sub>t−p</sub> + ε<sub>t</sub> + θ<sub>1</sub>ε<sub>t−1</sub> + … + θ<sub>q</sub>ε<sub>t−q</sub>. Linear exponential smoothing models are special cases of ARIMA models.</p>
+            <p><strong>Direct lag regression.</strong> For each horizon h, fit ŷ<sub>t</sub> = wᵀx<sub>t,h</sub> where every entry of x<sub>t,h</sub> is known at the origin t − h: y<sub>t−h</sub>, y<sub>t−h−1</sub>, y at the same hour on the latest available day, y<sub>t−168</sub>, the plan at t, and calendar terms. Ridge regression solves w = (XᵀX + λI)<sup>−1</sup>Xᵀy. Gradient boosting replaces wᵀx by a sum of small trees, each fitted to the residuals of the sum so far, with a learning rate shrinking each step.</p>
+            <p><strong>MASE.</strong> With training data y<sub>1</sub> … y<sub>n</sub> and season m:</p>
+            <p class="lesson-formula">MASE = mean(|y<sub>t</sub> − ŷ<sub>t</sub>|) / [ (1 / (n − m)) Σ<sub>t=m+1..n</sub> |y<sub>t</sub> − y<sub>t−m</sub>| ]</p>
+            <p>It has no division by the signal (unlike percentage errors, which blow up near zero flow) and compares across series of different sizes.</p>
+            <p><strong>Rolling origin.</strong> For origins o = o<sub>1</sub>, o<sub>1</sub> + 24, …: fit on {1 … o}, forecast y<sub>o+h</sub>, record e<sub>o+h</sub>. Tashman (2000) reviews the design choices (fixed or expanding window, refit frequency). Bergmeir &amp; Benítez (2012) compare it with ordinary cross-validation for time series; blocked schemes that respect time order are the safe default.</p>
+            <p><strong>The band.</strong> With backtest errors e<sub>1</sub> … e<sub>n</sub> at horizon h, q̂ = the ⌈(n + 1)(0.9)⌉-th smallest |e|, and the live band is ŷ ± q̂. Its 90% promise needs the live errors to be exchangeable with the backtest's. Errors h steps apart overlap in time (h-step forecasts made an hour apart share most of their future), which is one more reason to treat the band as approximate.</p>
+          </div>
+        </details>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://otexts.com/fpp3/">Hyndman &amp; Athanasopoulos, Forecasting: Principles and Practice (3rd ed.)</a>. Free online; ETS, ARIMA, backtesting, MASE.</li>
+            <li><a href="https://doi.org/10.1016/j.ijforecast.2018.06.001">Makridakis, Spiliotis &amp; Assimakopoulos, The M4 Competition: Results, findings, conclusion and way forward, IJF 34(4):802–808 (2018)</a>.</li>
+            <li><a href="https://doi.org/10.1016/j.ijforecast.2021.11.013">Makridakis, Spiliotis &amp; Assimakopoulos, M5 accuracy competition: Results, findings, and conclusions, IJF 38(4):1346–1364 (2022)</a>.</li>
+            <li><a href="https://doi.org/10.1016/j.ijforecast.2006.03.001">Hyndman &amp; Koehler, Another look at measures of forecast accuracy, IJF 22(4):679–688 (2006)</a>. Where MASE comes from.</li>
+            <li><a href="https://doi.org/10.1016/S0169-2070(00)00065-0">Tashman, Out-of-sample tests of forecasting accuracy: an analysis and review, IJF 16(4):437–450 (2000)</a>.</li>
+            <li><a href="https://doi.org/10.1016/j.ins.2011.12.028">Bergmeir &amp; Benítez, On the use of cross-validation for time series predictor evaluation, Information Sciences 191:192–213 (2012)</a>.</li>
+            <li><a href="https://arxiv.org/abs/2403.07815">Ansari et al., Chronos: Learning the Language of Time Series (2024)</a> and <a href="https://arxiv.org/abs/2510.15821">Chronos-2 (2025)</a>; code at <a href="https://github.com/amazon-science/chronos-forecasting">amazon-science/chronos-forecasting</a>.</li>
+            <li><a href="https://arxiv.org/abs/2310.10688">Das, Kong, Sen &amp; Zhou, A decoder-only foundation model for time-series forecasting, ICML 2024</a>; code at <a href="https://github.com/google-research/timesfm">google-research/timesfm</a>.</li>
+            <li><a href="https://arxiv.org/abs/2205.13504">Zeng et al., Are Transformers Effective for Time Series Forecasting? (2022)</a>.</li>
+            <li><a href="https://arxiv.org/abs/2410.10393">Aksu et al., GIFT-Eval: A Benchmark for General Time Series Forecasting Model Evaluation (2024)</a>. A shared benchmark for comparing foundation models.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Forecast origin</strong></td><td>The moment a forecast is made; only data before it may be used.</td></tr>
+              <tr><td><strong>Horizon</strong></td><td>How far ahead the forecast reaches.</td></tr>
+              <tr><td><strong>Naive forecast</strong></td><td>"Same as the last value."</td></tr>
+              <tr><td><strong>Seasonal naive</strong></td><td>"Same as this point last cycle", e.g. same hour last week.</td></tr>
+              <tr><td><strong>ETS</strong></td><td>Exponential smoothing of level, trend and season.</td></tr>
+              <tr><td><strong>ARIMA</strong></td><td>Predicts from recent values and recent errors after differencing.</td></tr>
+              <tr><td><strong>Exogenous variable</strong></td><td>A helpful input that isn't the target, such as the production plan.</td></tr>
+              <tr><td><strong>Lag features</strong></td><td>Past values of the target used as inputs.</td></tr>
+              <tr><td><strong>Gradient boosting</strong></td><td>A sum of small trees, each fitted to the previous errors.</td></tr>
+              <tr><td><strong>Rolling-origin backtest</strong></td><td>Forecast from many successive origins using only earlier data.</td></tr>
+              <tr><td><strong>MAE</strong></td><td>Average size of the miss, in the signal's units.</td></tr>
+              <tr><td><strong>MASE</strong></td><td>MAE divided by the seasonal naive's MAE; below 1 beats it.</td></tr>
+              <tr><td><strong>Leakage</strong></td><td>Future information sneaking into the inputs during testing.</td></tr>
+              <tr><td><strong>Prediction interval</strong></td><td>A range that should hold the truth a stated share of the time.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-19</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the time-series forecasting for plants lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/forecast-sim.js"></script>
+<script>
+(function () {
+  const PRESETS = {
+    base:  { method: "snaive", leak: false, h: 24, plan: 0, shift: 0 },
+    plan:  { method: "lag", leak: false, h: 24, plan: 1, shift: 0 },
+    leak:  { method: "lag", leak: true, h: 24, plan: 1, shift: 0 },
+    shift: { method: "lag", leak: false, h: 24, plan: 1, shift: 1.5 },
+    hour:  { method: "naive", leak: false, h: 1, plan: 1, shift: 0 },
+  };
+  const NAMES = { naive: "Naive", snaive: "Seasonal naive", ets: "Holt-Winters", lag: "Lag regression" };
+  const state = { ...PRESETS.plan };
+  const sliders = { h: document.getElementById("fc-h"), plan: document.getElementById("fc-plan"), shift: document.getElementById("fc-shift") };
+  const cv = document.getElementById("fc-canvas"), bars = document.getElementById("fc-bars");
+  const t = window.Learning.token, F = ForecastSim;
+  const pct = (v) => Math.round(v * 100) + "%";
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function frame(canvas, ratio, maxH) {
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = Math.round(Math.max(maxH * 0.6, Math.min(maxH, w * ratio)));
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
+    const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    ctx.font = `400 12px ${t("--font-sans")}`;
+    return { ctx, w, h };
+  }
+  function drawSeries(r) {
+    const m = r.out[state.method], { ctx, w, h } = frame(cv, 0.45, 320), pad = { l: 36, r: 8, t: 22, b: 24 };
+    const a = F.LIVE_START - 96, b = F.N - 1;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = a; i <= b; i++) { lo = Math.min(lo, r.y[i], m.pred[i] - m.q); hi = Math.max(hi, r.y[i], m.pred[i] + m.q); }
+    lo = Math.floor(lo / 10) * 10; hi = Math.ceil(hi / 10) * 10;
+    const x = (i) => pad.l + ((i - a) / (b - a)) * (w - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (h - pad.t - pad.b);
+    ctx.fillStyle = t("--surface-sunken"); ctx.fillRect(pad.l, pad.t, x(F.LIVE_START) - pad.l, h - pad.t - pad.b);
+    ctx.strokeStyle = t("--border"); ctx.lineWidth = 1; ctx.fillStyle = t("--text-muted");
+    for (let v = lo; v <= hi; v += (hi - lo > 60 ? 20 : 10)) { ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke(); ctx.fillText(String(v), 4, y(v) + 4); }
+    ctx.fillText("backtest", pad.l + 4, pad.t - 8); ctx.fillText("live", x(F.LIVE_START) + 4, pad.t - 8);
+    for (let d = Math.ceil(a / 24) * 24; d <= b; d += 24 * (w < 500 ? 4 : 2)) ctx.fillText("day " + (d / 24 + 1), Math.min(x(d), w - 44), h - 6);
+    if (state.shift > 0) { ctx.strokeStyle = t("--critical"); ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(x(F.SHIFT_AT) + 0.5, pad.t); ctx.lineTo(x(F.SHIFT_AT) + 0.5, h - pad.b); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = t("--critical-text"); ctx.fillText("plant change", x(F.SHIFT_AT) + 4, pad.t + 12); }
+    ctx.fillStyle = t("--accent-500") + "33"; ctx.beginPath();
+    for (let i = a; i <= b; i++) (i === a ? ctx.moveTo : ctx.lineTo).call(ctx, x(i), y(m.pred[i] + m.q));
+    for (let i = b; i >= a; i--) ctx.lineTo(x(i), y(m.pred[i] - m.q));
+    ctx.closePath(); ctx.fill();
+    const line = (arr, color, lw) => { ctx.strokeStyle = t(color); ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.beginPath(); for (let i = a; i <= b; i++) (i === a ? ctx.moveTo : ctx.lineTo).call(ctx, x(i), y(arr[i])); ctx.stroke(); };
+    line(r.y, "--chart-muted", 1.25); line(m.pred, "--accent-500", 1.5);
+  }
+  function drawBars(r) {
+    const { ctx, w, h } = frame(bars, 0.5, 200), pad = { l: 104, r: 52, t: 22, b: 6 };
+    const ms = F.METHODS, rowH = (h - pad.t - pad.b) / ms.length;
+    const max = Math.max(...ms.map((k) => Math.max(r.out[k].maeBack, r.out[k].maeLive))) * 1.05;
+    const x = (v) => pad.l + (v / max) * (w - pad.l - pad.r);
+    ctx.fillStyle = t("--text-secondary");
+    ctx.fillStyle = t("--chart-muted"); ctx.fillRect(pad.l, 6, 12, 8); ctx.fillStyle = t("--text-secondary"); ctx.fillText("backtest MAE", pad.l + 16, 14);
+    const lx = pad.l + 30 + ctx.measureText("backtest MAE").width; ctx.fillStyle = t("--accent-500"); ctx.fillRect(lx, 6, 12, 8); ctx.fillStyle = t("--text-secondary"); ctx.fillText("live MAE", lx + 16, 14);
+    ms.forEach((k, i) => {
+      const y0 = pad.t + i * rowH, bh = Math.max(4, rowH / 2 - 4), o = r.out[k];
+      ctx.fillStyle = k === state.method ? t("--text-primary") : t("--text-muted");
+      ctx.font = `${k === state.method ? 600 : 400} 12px ${t("--font-sans")}`;
+      ctx.fillText(NAMES[k], 4, y0 + rowH / 2 + 4);
+      ctx.font = `400 12px ${t("--font-sans")}`;
+      ctx.fillStyle = t("--chart-muted"); ctx.fillRect(pad.l, y0 + 2, x(o.maeBack) - pad.l, bh);
+      ctx.fillStyle = t("--accent-500"); ctx.fillRect(pad.l, y0 + 4 + bh, x(o.maeLive) - pad.l, bh);
+      ctx.fillStyle = t("--text-muted"); ctx.fillText(o.maeBack.toFixed(2), x(o.maeBack) + 4, y0 + 2 + bh - 1); ctx.fillText(o.maeLive.toFixed(2), x(o.maeLive) + 4, y0 + 4 + 2 * bh - 1);
+    });
+  }
+  function kpi(label, value, meta, kind, word) {
+    const k = el("div", "ops-kpi"); k.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value));
+    const m = el("div", "ops-meta"); if (kind) m.append(tag(kind, word), " "); m.append(meta); k.append(m); return k;
+  }
+  function run() {
+    const r = F.run({ h: state.h, schedEffect: state.plan, shift: state.shift, leak: state.leak, seed: 7 });
+    const m = r.out[state.method];
+    drawSeries(r); drawBars(r);
+    document.getElementById("fc-h-out").textContent = state.h + " h";
+    document.getElementById("fc-plan-out").textContent = (state.plan * 12).toFixed(0) + " t/h";
+    document.getElementById("fc-shift-out").textContent = state.shift.toFixed(2);
+    const gap = m.maeLive / m.maeBack;
+    let kind, word, text;
+    if (state.method === "lag" && state.leak && gap > 1.6) { kind = "critical"; word = "The backtest lied"; text = ` Backtest MAE ${m.maeBack.toFixed(2)} t/h, live ${m.maeLive.toFixed(2)}. The centred mean used hours after the origin during testing; live, those hours don't exist yet.`; }
+    else if (m.coverLive < 0.8) { kind = "warning"; word = "Band broke"; text = ` The 90% band covered only ${pct(m.coverLive)} of the live hours. It was sized on backtest misses, and the live misses are bigger.`; }
+    else if (m.maseLive < 0.9) { kind = "success"; word = "Beats the baseline"; text = ` ${NAMES[state.method]} has live MAE ${m.maeLive.toFixed(2)} t/h, MASE ${m.maseLive.toFixed(2)}. Below 1 means it beats "same hour last week".`; }
+    else { kind = "warning"; word = "No real skill"; text = ` ${NAMES[state.method]} has MASE ${m.maseLive.toFixed(2)}: about as good as "same hour last week", or worse.`; }
+    document.getElementById("fc-readout").replaceChildren(tag(kind, word), el("span", "", text));
+    document.getElementById("fc-kpis").replaceChildren(
+      kpi("Backtest MAE", m.maeBack.toFixed(2), "t/h, weeks 3–6"),
+      kpi("Live MAE", m.maeLive.toFixed(2), "t/h, weeks 7–8", gap > 1.5 ? "critical" : "success", gap > 1.5 ? "Much worse" : "As tested"),
+      kpi("Live MASE", m.maseLive.toFixed(2), "below 1 beats seasonal naive"),
+      kpi("90% band covers", pct(m.coverLive), `± ${m.q.toFixed(1)} t/h`, Math.abs(m.coverLive - 0.9) <= 0.05 ? "success" : "warning", Math.abs(m.coverLive - 0.9) <= 0.05 ? "Honest" : "Off"));
+    document.querySelectorAll("[data-fc-method]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.fcMethod === state.method)));
+    document.querySelectorAll("[data-fc-leak]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.fcLeak === String(state.leak))));
+  }
+  function sync() { Object.entries(sliders).forEach(([k, s]) => (s.value = state[k])); }
+  function clearPresets() { document.querySelectorAll("[data-fc-preset]").forEach((c) => c.setAttribute("aria-pressed", "false")); }
+  let pending = false;
+  function schedule() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; run(); }); } }
+  document.querySelectorAll("[data-fc-preset]").forEach((c) => c.addEventListener("click", () => {
+    Object.assign(state, PRESETS[c.dataset.fcPreset]); sync();
+    document.querySelectorAll("[data-fc-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === c)));
+    run();
+  }));
+  document.querySelectorAll("[data-fc-method]").forEach((c) => c.addEventListener("click", () => { state.method = c.dataset.fcMethod; clearPresets(); run(); }));
+  document.querySelectorAll("[data-fc-leak]").forEach((c) => c.addEventListener("click", () => { state.leak = c.dataset.fcLeak === "true"; clearPresets(); run(); }));
+  Object.entries(sliders).forEach(([k, s]) => s.addEventListener("input", () => { state[k] = Number(s.value); clearPresets(); schedule(); }));
+  window.addEventListener("resize", schedule);
+  document.fonts.ready.then(run);
+  document.querySelector('[data-fc-preset="plan"]').click();
+})();
+</script>
+</body>
+</html>
