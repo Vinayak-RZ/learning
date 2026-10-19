@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "software/ot-protocols",
+    title: "OT protocols: how plant data actually leaves the machine",
+    area: "software",
+    summary: "Modbus, OPC UA and MQTT Sparkplug B: polling vs report by exception, the Purdue layers, and why every value needs its source timestamp and quality.",
+    tags: ["industrial protocols", "modbus", "opc ua", "mqtt"],
+    learned: "2026-10-19",
+    interactive: true,
+  },
+  {
     id: "ai/time-series-forecasting-for-plants",
     title: "Time-series forecasting for plants: beat the baseline, honestly",
     area: "ai",

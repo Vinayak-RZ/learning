@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>OT protocols: how plant data actually leaves the machine · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="software/ot-protocols">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=software">Software</a><span class="sep">/</span>
+      <span aria-current="page">OT protocols</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Software · Lesson</div>
+        <h1 class="ops-display">OT protocols: how plant data actually leaves the machine</h1>
+        <div class="ops-meta">Modbus, OPC UA and MQTT with Sparkplug B, the layers they connect, and the three things that quietly corrupt plant data: sampling, timestamps and quality · About 25 min · Interactive · Worked examples · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-3">Software</span>
+          <span class="ops-tag">industrial protocols</span>
+          <span class="ops-tag">modbus</span>
+          <span class="ops-tag">opc ua</span>
+          <span class="ops-tag">mqtt</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Every plant number reaches you by one of two habits, <strong>someone asks for it on a timer</strong> (polling: Modbus, an OPC UA read) or <strong>the source tells you when it changes</strong> (subscriptions and report-by-exception: OPC UA, MQTT Sparkplug B), and what you actually receive is a value plus <strong>when it was true</strong> and <strong>whether to trust it</strong>; lose either of those two and the data quietly lies.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Two ways to keep up with a friend in hospital. You can phone the ward every hour and ask "how is she?" (polling): you'll miss anything that happens and resolves between calls, and the nurse spends her day answering you. Or you can ask the nurse to text you when something changes (report by exception): fewer messages, nothing missed. But only if you also know two things. When did it happen, not when you read the text. And if the texts stop, is she fine, or did the nurse's phone die? A good hospital tells you "no news because the phone is broken". A bad one just goes quiet.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Follow one pressure reading from a pipe to a dashboard.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1 · The field</span><strong>A sensor makes a signal.</strong> A pressure transmitter on a hydraulic line turns 0 to 10 bar into 4 to 20 mA on a pair of wires. A <span class="term" data-def="Programmable logic controller: a rugged computer that reads inputs, runs control logic in a fixed scan cycle (often 10 to 100 ms) and drives outputs. The plant's real-time brain.">PLC</span> reads that current every scan, scales it to bar, and holds it in memory. Everything after this point is copying that number to somewhere else.</li>
+            <li><span class="ops-label">Step 2 · The oldest way out</span><strong>Ask for it: Modbus.</strong> A <span class="term" data-def="A 1979 request/response protocol from Modicon. A client asks a server for numbered 16-bit registers or 1-bit coils; the server replies. No names, no types, no timestamps, no security. Runs on serial lines (RTU) or TCP port 502.">Modbus</span> client sends "give me 10 registers starting at address 0"; the PLC replies with ten 16-bit numbers. That's all. No names, no units, no timestamp, no "is this good?". You need a separate <span class="term" data-def="A document (often a spreadsheet) saying which Modbus address holds which signal, its data type, scaling, units and word order. Without it the numbers mean nothing.">register map</span> to know that registers 0–1 are a float called "line pressure".</li>
+            <li><span class="ops-label">Step 3 · Names and meaning</span><strong>Browse it: OPC UA.</strong> An <span class="term" data-def="OPC Unified Architecture (IEC 62541): a platform-independent standard for industrial data. Servers expose a browsable address space of named, typed nodes with timestamps and status codes; clients read, write, call methods or subscribe. Built-in security with certificates.">OPC UA</span> server presents the plant as a tree of named <span class="term" data-def="A named item in an OPC UA address space (a variable, an object, a method, a type), identified by a NodeId. Variables carry a value, a data type and often engineering units.">nodes</span>: Line1 / Press / Pressure, type Double, unit bar. Every value comes back as a <span class="term" data-def="OPC UA's wrapper for a value: the value itself, a StatusCode (Good, Uncertain or Bad, with a reason), a SourceTimestamp (when it was true at the source) and a ServerTimestamp (when the server got it).">DataValue</span>: the number, a status code, and two timestamps. A client can read on demand, or <span class="term" data-def="An OPC UA client asks the server to watch items (MonitoredItems) at a sampling interval, with an optional deadband, and send changes in batches every publishing interval.">subscribe</span>: "sample this every second, tell me when it moves more than 0.05 bar, send me a batch every second".</li>
+            <li><span class="ops-label">Step 4 · Publish and forget</span><strong>Be told: MQTT and Sparkplug B.</strong> <span class="term" data-def="A lightweight publish/subscribe protocol (OASIS standard). Clients publish messages to named topics on a broker; other clients subscribe to topics. Publishers and subscribers never talk directly.">MQTT</span> flips the direction. An edge device publishes to a <span class="term" data-def="The MQTT server that receives every published message and forwards it to every client subscribed to that topic. Publishers and consumers only ever connect to it.">broker</span>, and anyone interested subscribes. Plain MQTT says nothing about what's inside a message, so <span class="term" data-def="An Eclipse Foundation specification (also ISO/IEC 20237) on top of MQTT: a fixed topic namespace, Protobuf payloads with typed, timestamped metrics, birth and death certificates, and report-by-exception. Makes MQTT plug-and-play for plant data.">Sparkplug B</span> adds a fixed topic layout, typed and timestamped metrics, and <span class="term" data-def="Sending a value only when it has changed by more than a deadband, instead of on a timer. Saves bandwidth when most values are quiet; needs a way to tell 'quiet' from 'dead'.">report by exception</span>.</li>
+            <li><span class="ops-label">Step 5 · When it was true</span><strong>Carry the timestamp from the source.</strong> A value read at 10:00:05 may describe the pipe at 10:00:03. The <span class="term" data-def="The time the value was true at its origin (the PLC or device). Different from the time a server, gateway or historian received it.">source timestamp</span> is the one that matters for cause and effect; anything added later only tells you when the copy arrived. Clocks on PLCs drift, so the plant needs time synchronisation (NTP, or PTP for sub-millisecond work).</li>
+            <li><span class="ops-label">Step 6 · Whether to trust it</span><strong>Carry the quality too.</strong> When a PLC stops answering, a careless gateway keeps serving the last value it had. The historian draws a perfectly flat line marked good. A careful one sends a <span class="term" data-def="A flag travelling with every value: Good, Uncertain or Bad in OPC UA (with a reason such as Bad_CommunicationError); STALE in Sparkplug after a death certificate. 'No value' and 'old value' must look different from 'value'.">quality</span> of Bad, and Sparkplug's <span class="term" data-def="NDEATH / DDEATH in Sparkplug: a message saying an edge node or device has gone offline. NDEATH is registered with the broker as the MQTT 'Will', so the broker publishes it even if the node dies without warning.">death certificate</span> marks every metric STALE the moment a node or device is lost.</li>
+            <li><span class="ops-label">Step 7 · Layers and walls</span><strong>Each protocol lives on a level.</strong> Plants are arranged in layers, from sensors to enterprise systems, often drawn as the <span class="term" data-def="A reference architecture from the 1990s (Purdue Enterprise Reference Architecture, later used in ISA-95/ISA-99) that stacks plant systems into levels: 0 process, 1 control, 2 supervisory, 3 site operations, 4–5 business and enterprise, with a DMZ between 3 and 4.">Purdue model</span>. Fieldbus and Modbus live near the bottom, OPC UA in the middle, MQTT on the way up and out. Firewalls between levels decide who may start a connection with whom, and that decides which protocol you can use where.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">The layers a reading climbs</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart TD
+    L0["L0 Sensors"] --> L1["L1 PLC"]
+    L1 --> L2["L2 SCADA / HMI"]
+    L2 --> L3["L3 Historian"]
+    L3 --> DMZ["L3.5 DMZ"]
+    DMZ --> L4["L4 ERP / cloud"]
+    L1 --> E["Edge gateway"]
+    E --> DMZ
+    class DMZ accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Levels 0–1: 4–20 mA wiring, fieldbuses, Modbus RTU. Level 2: SCADA polls PLCs (Modbus TCP, vendor protocols, OPC UA). Level 3: the historian stores every tag with its timestamp and quality. The highlighted DMZ is where traffic between plant and business networks is forced to stop and be inspected. An edge gateway that publishes MQTT <em>outwards</em> needs no inbound hole in the plant firewall.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Made-up pressure tag</span><h2 class="ops-title" id="sim-title">Try it: get one tag to the historian</h2></div>
+          </div>
+          <p class="lesson-lead">Ten minutes of hydraulic line pressure (grey: what the pipe really did). It drifts, spikes for 3 seconds at t = 150 s and steps up when a pump starts at t = 300 s. The blue line is what the historian ends up storing. Try the presets in order and ask each time: did the event survive, how late did it arrive, and what did it cost?</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-ot-preset="poll1">1 · Poll every 1 s</button>
+            <button type="button" class="ops-chip" data-ot-preset="poll10">2 · Poll every 10 s</button>
+            <button type="button" class="ops-chip" data-ot-preset="ua">3 · OPC UA subscription</button>
+            <button type="button" class="ops-chip" data-ot-preset="ua10">4 · Publish every 10 s</button>
+            <button type="button" class="ops-chip" data-ot-preset="sp">5 · Sparkplug, report by exception</button>
+            <button type="button" class="ops-chip" data-ot-preset="wide">6 · Deadband too wide</button>
+            <button type="button" class="ops-chip" data-ot-preset="lie">7 · PLC drops, quality ignored</button>
+            <button type="button" class="ops-chip" data-ot-preset="uabad">8 · PLC drops, OPC UA status</button>
+            <button type="button" class="ops-chip" data-ot-preset="spdeath">9 · PLC drops, Sparkplug death</button>
+            <button type="button" class="ops-chip" data-ot-preset="scale">10 · 10,000 tags</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Protocol</div>
+            <div class="ops-actions" role="group" aria-label="Protocol">
+              <button type="button" class="ops-chip" data-method="poll">Modbus polling</button>
+              <button type="button" class="ops-chip" data-method="opcua">OPC UA subscription</button>
+              <button type="button" class="ops-chip" data-method="sparkplug">MQTT Sparkplug B</button>
+            </div>
+            <div class="ops-label">Conditions</div>
+            <div class="ops-actions" role="group" aria-label="Conditions">
+              <button type="button" class="ops-chip" data-flag="outage">PLC link drops 380–460 s</button>
+              <button type="button" class="ops-chip" data-flag="quality">Quality flags honoured</button>
+            </div>
+          </div>
+          <canvas class="lesson-chart" id="ot-canvas" role="img" aria-label="True pressure against what the historian stores, with message arrival ticks and any Bad or stale periods"></canvas>
+          <div class="lesson-readout" id="ot-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="ot-kpis"></div>
+          <div class="lesson-slider">
+            <label for="interval">Poll / sampling interval</label>
+            <input id="interval" type="range" min="0.5" max="30" step="0.5" value="1">
+            <output for="interval" id="interval-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="deadband">Deadband</label>
+            <input id="deadband" type="range" min="0" max="1" step="0.01" value="0.05">
+            <output for="deadband" id="deadband-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="publish">OPC UA publishing interval</label>
+            <input id="publish" type="range" min="0.5" max="30" step="0.5" value="1">
+            <output for="publish" id="publish-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="tags">Tags on this link</label>
+            <input id="tags" type="range" min="100" max="20000" step="100" value="1000">
+            <output for="tags" id="tags-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="busy">Share of busy tags</label>
+            <input id="busy" type="range" min="0.05" max="1" step="0.05" value="0.2">
+            <output for="busy" id="busy-out"></output>
+          </div>
+          <div class="ops-actions" style="margin-top: var(--space-2)">
+            <button type="button" class="ops-btn ops-btn--secondary" id="ot-new">New data</button>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Poll every 1 s:</strong> 601 polls in 10 minutes. The spike shows up at 7.66 bar (true peak 7.97), because no poll landed exactly on the top. Values are up to 1 s late.</li>
+              <li><strong>Poll every 10 s:</strong> 61 polls, and the spike is gone: the highest stored reading in that window is 5.93 bar. A 3-second event between 10-second polls never happened, as far as the data knows.</li>
+              <li><strong>OPC UA subscription</strong> (sample 1 s, deadband 0.05 bar, publish 1 s): only 100 values are sent instead of 601, the spike is still there (7.66), and values are up to 2 s late (sampling plus publishing).</li>
+              <li><strong>Publish every 10 s:</strong> the same 100 values arrive in 48 batches, up to 11 s late. Nothing is lost, because the server queues changes between publishes. Late is not the same as missing.</li>
+              <li><strong>Sparkplug, report by exception</strong> (edge scans the PLC every 0.5 s, deadband 0.05): 149 messages, spike seen at 7.94, half a second late, and the lowest error of the lot (RMS 0.040 bar).</li>
+              <li><strong>Deadband too wide</strong> (0.5 bar): 7 messages in 10 minutes. Cheap, but the stored line can sit half a bar from the truth (RMS 0.19). The deadband is a promise about the worst error, so set it from what the data is for.</li>
+              <li><strong>PLC drops, quality ignored:</strong> the PLC stops answering for 80 s and the historian shows a flat line marked Good for all 80. This is the most common silent corruption in plant data.</li>
+              <li><strong>PLC drops, OPC UA status:</strong> the server returns a Bad status within about a second, so the gap is visible instead of invented.</li>
+              <li><strong>PLC drops, Sparkplug death:</strong> the edge publishes a device death (DDEATH), the host marks the tag STALE within about a second, and on recovery the edge re-sends every current value in a new birth (DBIRTH).</li>
+              <li><strong>10,000 tags</strong>, 20% of them busy: polling every tag every second costs about 61 kB/s whether anything changed or not; report by exception about 11 kB/s. Slide <em>share of busy tags</em> to 100% and the two come out nearly level (about 55 vs 61 kB/s). Report by exception saves bandwidth only because most plant tags are quiet most of the time.</li>
+              <li>Drop the deadband to 0.01 bar, below the sensor's noise, and Sparkplug sends 870 messages: more than polling every second, mostly noise. A deadband must sit above the noise floor.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The key distinction</span><h2 class="ops-title">Polling versus publish/subscribe</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col"></th><th scope="col">Polling (Modbus, OPC UA Read)</th><th scope="col">Subscribe / report by exception (OPC UA subscription, Sparkplug)</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Who starts</strong></td><td>The client, on a timer</td><td>The source, when something changes</td></tr>
+                <tr><td><strong>Cost</strong></td><td>Every tag, every cycle, changed or not</td><td>Only changes, plus small keep-alives</td></tr>
+                <tr><td><strong>Fast events</strong></td><td>Lost if shorter than the poll interval</td><td>Kept, if the source scans fast enough</td></tr>
+                <tr><td><strong>Silence means</strong></td><td>Nothing: you'll ask again</td><td>Ambiguous: "unchanged" or "dead"? Needs keep-alives and death messages</td></tr>
+                <tr><td><strong>Many consumers</strong></td><td>Each one polls the PLC again</td><td>One publish, the broker fans it out</td></tr>
+                <tr><td><strong>Network direction</strong></td><td>Consumer connects into the plant</td><td>Edge connects out to a broker (firewall-friendly)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Neither wins everywhere. Polling is simple, predictable and self-checking, which is why it still runs most PLC-to-SCADA links. Publish/subscribe wins when there are many tags, many consumers, a slow or metered link, or when the consumer sits outside the plant firewall. The thing that makes report by exception safe is not the deadband; it is the machinery that tells "quiet" from "dead".</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Protocol by protocol</span><h2 class="ops-title">Modbus: registers and nothing else</h2></div>
+          </div>
+          <p>Modbus has four tables, each numbered from 0: <strong>coils</strong> (1-bit, read/write: "pump on"), <strong>discrete inputs</strong> (1-bit, read-only: "door closed"), <strong>input registers</strong> (16-bit, read-only: measurements) and <strong>holding registers</strong> (16-bit, read/write: setpoints, and in practice measurements too). Old manuals write holding register 0 as "40001", which is a documentation convention, not an address on the wire.</p>
+          <p>A request is a function code plus addresses. Function 03 "read holding registers" asks for 1 to 125 registers in one go. On serial lines (<span class="term" data-def="Modbus RTU: binary Modbus over a serial line, usually RS-485 multi-drop. Frames are a slave address, the PDU and a CRC-16, separated by at least 3.5 character times of silence.">Modbus RTU</span>, usually on <span class="term" data-def="A two-wire differential serial bus that lets up to 32 standard loads (more with low-load transceivers) share one cable over hundreds of metres. Only one device may talk at a time.">RS-485</span>) the frame is the slave address, the request and a CRC; on Ethernet (<span class="term" data-def="Modbus TCP: the same request PDU carried over TCP port 502, with a 7-byte MBAP header (transaction id, protocol id, length, unit id) instead of an address and CRC.">Modbus TCP</span>, port 502) a 7-byte header replaces the address and CRC.</p>
+          <p>Three traps catch every integrator. <strong>Word order</strong>: a 32-bit float spans two registers and vendors disagree on which comes first; decode 123.456 the wrong way round and you get about −1.9 × 10²⁵ (the practice set does this). <strong>Scaling</strong>: many devices send integers, "temperature × 10", so 9302 means 930.2 °C, and the map is the only place that says so. <strong>One-based versus zero-based</strong> addresses: the same register is "40001" in one tool, "1" in another and "0" on the wire.</p>
+          <p>And Modbus has no security at all: anyone who can reach port 502 can read every register and write every coil. The <a href="https://www.modbus.org/file/secure/modbussecurityprotocol.pdf">Modbus/TCP Security</a> specification wraps it in TLS with certificates (port 802), but most installed devices don't support it, so the protection is network segmentation.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Protocol by protocol</span><h2 class="ops-title">OPC UA: a browsable, typed plant</h2></div>
+          </div>
+          <p>An OPC UA server publishes an <span class="term" data-def="The tree (really a graph) of nodes an OPC UA server exposes: objects, variables, methods and types, linked by references. Clients browse it to discover what exists.">address space</span> you can browse like folders. Each variable has a data type, often engineering units and ranges, and every read returns a DataValue: value, status code, source timestamp, server timestamp. Industry groups publish <span class="term" data-def="Standard OPC UA information models for a kind of equipment (e.g. machine tools, injection moulding machines, robotics), so the same machine type looks the same from any vendor.">companion specifications</span> so that, say, every injection moulding machine exposes the same structure.</p>
+          <p>Subscriptions have three knobs, and the simulator uses all three. The <strong>sampling interval</strong> is how often the server looks at the source (events shorter than this can still be missed). The <strong>filter</strong>, usually an absolute or percent deadband, decides which samples count as a change. The <strong>publishing interval</strong> is how often queued changes are sent. The queue between them means a slow publishing interval delays data but doesn't lose it, as long as the queue is big enough; when it overflows, the server sets an overflow bit in the status.</p>
+          <p>Security is built in: each application has an X.509 certificate, and each connection picks a security mode, None, Sign or SignAndEncrypt. Many sites still run "None" to avoid managing certificates, which leaves OPC UA no safer than Modbus. A newer part of the standard, OPC UA PubSub, carries the same information model over UDP or MQTT for one-to-many distribution.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Protocol by protocol</span><h2 class="ops-title">MQTT and Sparkplug B: births, deaths and sequence numbers</h2></div>
+          </div>
+          <p>MQTT gives you topics, a broker and three delivery levels (<span class="term" data-def="Quality of Service in MQTT: 0 at most once (fire and forget), 1 at least once (acknowledged, may duplicate), 2 exactly once (four-step handshake).">QoS</span> 0, 1, 2). It also gives you the <span class="term" data-def="A message a client registers with the broker when it connects. If the client disappears without a clean disconnect (missed keep-alives), the broker publishes it on the client's behalf.">Last Will</span>: a message the broker publishes for you if you vanish. Sparkplug B builds a state machine out of that.</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+sequenceDiagram
+    participant E as Edge node
+    participant B as Broker
+    participant H as Host app
+    E->>B: CONNECT (Will = NDEATH)
+    E->>B: NBIRTH, DBIRTH
+    B->>H: births: every metric + type
+    E->>B: DDATA on change
+    B->>H: DDATA
+    Note over E,B: link lost
+    B->>H: NDEATH (the Will)
+    H->>H: mark all STALE
+            </pre>
+          </figure>
+          <p class="lesson-caption">The edge node registers its own death certificate before it says anything else. Births list every metric with its type and current value; after that only changes are sent. If the node vanishes, the broker publishes the death for it, so the host never has to guess. A device behind the node gets the same treatment with DBIRTH and DDEATH.</p>
+          <p>Topics follow one pattern: <code style="overflow-wrap: anywhere">spBv1.0/group_id/message_type/edge_node_id/device_id</code>, for example <code style="overflow-wrap: anywhere">spBv1.0/Plant1/DDATA/Line3Edge/Press07</code>. Payloads are Protocol Buffers: each metric has a name (or a short numeric alias after the birth), a timestamp, a data type and a value. Every message carries a sequence number from 0 to 255 that wraps around; a gap means a message was lost, and the host asks for a fresh birth with a <code>Node Control/Rebirth</code> command. The spec publishes data at QoS 0 and relies on that sequence-and-rebirth logic, not on MQTT retries, to stay consistent.</p>
+          <p>Plain MQTT without Sparkplug is common too, often with JSON payloads and site-specific topic names. That works, but every consumer then needs to know each publisher's private conventions, and nothing marks data stale when a publisher dies. The "<span class="term" data-def="An architecture pattern where every system publishes its current state to a shared broker, organised in one topic tree for the whole enterprise, instead of point-to-point integrations. A pattern, not a standard.">unified namespace</span>" idea is the same broker-centred pattern applied to a whole company.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">What every value must carry</span><h2 class="ops-title">Tags, timestamps and quality</h2></div>
+          </div>
+          <p>A <span class="term" data-def="A named data point in a plant system: a name, a value, a data type, units, a timestamp and a quality. 'Line3.Press07.HydPressure' is a tag; register 40017 is just an address.">tag</span> is a named stream of values. Whatever the protocol, the historian should store four things per sample: value, source timestamp, quality, and the tag's metadata (units, scaling, range). Drop any one and later analysis inherits the error.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">What goes wrong</th><th scope="col">What you see</th><th scope="col">The fix</th></tr></thead>
+              <tbody>
+                <tr><td>Gateway holds the last value when the PLC is lost</td><td>Perfectly flat line marked Good</td><td>Propagate Bad / STALE; alarm on "no change for too long"</td></tr>
+                <tr><td>Arrival time stored instead of source time</td><td>Events look seconds apart or out of order</td><td>Store the source timestamp; record the server time separately</td></tr>
+                <tr><td>PLC clocks drift</td><td>Cause appears after effect across machines</td><td>NTP for seconds, PTP (IEEE 1588) for sub-millisecond</td></tr>
+                <tr><td>Poll interval longer than the event</td><td>Short spikes missing</td><td>Sample at the edge faster than the shortest event you care about</td></tr>
+                <tr><td>Deadband below the noise</td><td>Message storm of noise</td><td>Set the deadband above sensor noise, from the use case</td></tr>
+                <tr><td>Historian compression with a wide setting</td><td>Smooth-looking data with detail gone</td><td>Know the compression deviation per tag; keep raw data for analysis tags</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>That last row matters for anyone doing analytics on historian data: many historians compress on write (deadband plus slope-based "swinging door" compression), so the "raw" data you export may already be thinned. A <a href="../manufacturing/soft-sensors-hidden-temperature.html">soft sensor</a> or a <a href="../manufacturing/multivariate-spc.html">multivariate SPC</a> model trained on it inherits whatever was thrown away.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Security</span><h2 class="ops-title">Zones, conduits and who connects to whom</h2></div>
+          </div>
+          <p>Industrial protocols were designed for closed networks, and many still trust anyone who can reach them. The standard answer, from the <a href="https://www.isa.org/standards-and-publications/isa-standards/isa-iec-62443-series-of-standards">ISA/IEC 62443</a> series and NIST's OT security guide, is to group systems into <span class="term" data-def="IEC 62443 terms: a zone is a group of assets with the same security requirements; a conduit is the controlled communication path between zones. Traffic between zones must go through a defined conduit.">zones and conduits</span> and to control every path between them.</p>
+          <ul>
+            <li><strong>Never expose Modbus or unsecured OPC UA beyond the cell.</strong> Put a gateway in front that reads locally and publishes upward.</li>
+            <li><strong>Prefer outbound-only connections.</strong> An edge node that connects <em>out</em> to an MQTT broker over TLS (port 8883), with its own credentials and topic permissions, needs no inbound firewall rule into the plant.</li>
+            <li><strong>Separate reading from writing.</strong> Most analytics only need to read. Command paths (Modbus writes, OPC UA writes, Sparkplug NCMD/DCMD) deserve their own conduit, their own permissions, and ideally a safety filter on the values.</li>
+            <li><strong>Turn on the security the protocol has.</strong> OPC UA with SignAndEncrypt and managed certificates; MQTT with TLS and per-client topic permissions.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Do the arithmetic once</h2></div>
+          </div>
+          <p class="lesson-lead">Three calculations that come up in every plant connectivity project.</p>
+          <p><strong>1. One Modbus RTU frame.</strong> "Slave 1, read 10 holding registers from address 0" is the bytes <code>01 03 00 00 00 0A</code>, followed by a CRC-16 sent low byte first: <code>C5 CD</code>. The reply carries 1 (address) + 1 (function) + 1 (byte count) + 20 (data) + 2 (CRC) = <strong>25 bytes</strong>. The same request over Modbus TCP is <code style="overflow-wrap: anywhere">00 01 00 00 00 06 01 03 00 00 00 0A</code>: transaction 1, protocol 0, 6 bytes follow, unit 1, then the same five bytes of request. No CRC, because TCP already checks.</p>
+          <p><strong>2. How long one sweep of an RS-485 bus takes.</strong> 30 slaves, 20 registers each, 19,200 baud, 8 data bits with even parity (11 bits per character on the wire).</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Piece</th><th scope="col">Working</th><th scope="col" class="num">Time</th></tr></thead>
+              <tbody>
+                <tr><td>One character</td><td>11 bits ÷ 19,200 bit/s</td><td class="num">0.573 ms</td></tr>
+                <tr><td>Request</td><td>8 bytes × 0.573</td><td class="num">4.58 ms</td></tr>
+                <tr><td>Reply</td><td>(5 + 2 × 20) = 45 bytes × 0.573</td><td class="num">25.78 ms</td></tr>
+                <tr><td>Silent gaps</td><td>2 × 3.5 characters × 0.573</td><td class="num">4.01 ms</td></tr>
+                <tr><td>Slave turnaround</td><td>assumed</td><td class="num">10.00 ms</td></tr>
+                <tr><td><strong>One transaction</strong></td><td></td><td class="num"><strong>44.4 ms</strong></td></tr>
+                <tr><td><strong>Whole bus</strong></td><td>30 × 44.4 ms</td><td class="num"><strong>1.33 s</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>So nobody on that bus can be polled faster than every 1.33 s, however keen the SCADA. At 9,600 baud it's 2.36 s. That's why serial plants are slow, and why a fast edge gateway per bus helps.</p>
+          <p><strong>3. Polling 1,000 tags over Modbus TCP every second.</strong> Each tag is a 32-bit float, so 2,000 registers. At most 125 registers per read, so ⌈2,000 / 125⌉ = <strong>16 reads</strong> per second. Each read costs a 12-byte request and a 9-byte reply header, each wrapped in about 54 bytes of Ethernet, IP and TCP headers: 16 × (66 + 63) = 2,064 bytes, plus the data itself, 2,000 × 2 = 4,000 bytes. Total <strong>about 6.1 kB/s</strong>, whether any value changed or not. Report by exception sends roughly 22 bytes per changed metric plus about 100 bytes of framing per message, so if only a fifth of the tags are busy it costs a fraction of that, which is the simulator's last preset.</p>
+          <p><strong>4. Reading a float from two registers.</strong> 123.456 as an IEEE 754 float is the four bytes <code>42 F6 E9 79</code>, so the registers are <code>0x42F6</code> and <code>0xE979</code>. Read high word first and you get 123.456. Swap the words and you get <code>E9 79 42 F6</code>, which decodes to about −1.88 × 10²⁵. If a value looks absurd, check the word order first.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Connecting a plant-data product.</strong> The first question in any plant is "what talks what?". Older lines: Modbus RTU or TCP from PLCs and meters, plus vendor protocols (Siemens S7, Rockwell EtherNet/IP) through a gateway. Newer lines and machine builders: an OPC UA server on the PLC or HMI. The site historian (often with its own interface) already holds years of tags, and is usually the easiest place to start reading. An edge gateway that speaks all of these on the plant side and publishes MQTT or HTTPS outward is the usual bridge.</p>
+          <p><strong>Utilities and energy.</strong> Water, oil and gas, and power use the same ideas with their own protocols (DNP3 and IEC 60870-5-104 in SCADA, IEC 61850 in substations), which add timestamps and quality at the source because they were designed for remote outstations.</p>
+          <p><strong>Downstream analytics.</strong> Every lesson on this site that uses plant data, from <a href="../manufacturing/statistical-process-control.html">SPC</a> to <a href="../ai/causal-inference-for-plants.html">causal inference</a>, assumes the timestamps are right and that missing data looks missing. Checking that is the first step of any analysis.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the hospital picture breaks
+          </div>
+          <ul>
+            <li><strong>The nurse decides what's worth a text; a deadband is a fixed rule.</strong> Report by exception can't tell an important small change from noise. A 0.04 bar drift that matters is invisible under a 0.05 bar deadband.</li>
+            <li><strong>Phoning is not always worse.</strong> For control loops and safety systems, a fixed, predictable cycle is a feature: you know exactly how stale the data can be. That's why real-time fieldbuses (PROFINET, EtherCAT) are cyclic, not event-driven.</li>
+            <li><strong>One hospital, many protocols.</strong> A real plant has all of these at once, plus vendor protocols, stitched together by gateways. Each translation can drop a timestamp or a quality flag, so check the whole path, not just one hop.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Historian data shows a furnace temperature perfectly constant at 931.2 °C for 47 minutes, quality Good. What's your first suspicion?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Real furnace thermocouples wobble by tenths of a degree every few seconds. Perfectly constant to one decimal for 47 minutes is not what a healthy sensor looks like.">The furnace was very stable</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="A gateway or driver held the last value when the PLC (or the link) stopped answering, and stamped it Good. Check the comms logs and the gateway's 'hold last value' setting, and add a 'no change for too long' alarm.">The link dropped and something held the last value</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Compression stores fewer points, but it interpolates between real changes. It doesn't invent a perfectly flat line for 47 minutes on a tag that normally moves.">Historian compression</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A quench pump trip causes a pressure dip that lasts about 2 s. The SCADA polls the pump's PLC every 5 s. You want the dip in your analytics. What do you change?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Faster SCADA polling of every tag multiplies load on the PLC and network, and on a serial bus may be impossible (the bus cycle time sets the floor).">Make SCADA poll every tag every 0.5 s</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Sample close to the source, fast, and send only changes: an edge gateway or an OPC UA subscription with a 0.5 s sampling interval and a sensible deadband catches a 2 s dip without loading everything else. Or have the PLC latch the minimum since last read.">Sample it fast at the edge and report by exception</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Interpolating between 5 s polls can't recover an event that happened between them. Missing data isn't recoverable by smoothing.">Interpolate the historian data</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A new Modbus meter reports power as 2.3 × 10⁻⁴¹ kW. The wiring and address are right. Most likely cause?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="A float split across two registers read in the wrong word order gives absurdly tiny or huge numbers. Swap the words (CDAB vs ABCD) and check against the meter's display.">Word order of the two registers is swapped</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A bad CRC makes the master discard the frame entirely; you'd see timeouts, not a weird value.">CRC errors on the line</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Scaling errors give values off by a factor like 10 or 100, not by 40 orders of magnitude.">Wrong scaling factor</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">You need plant data in a cloud service. IT will not open any inbound port into the plant network. Which design fits?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That needs an inbound path from the internet to port 502, and Modbus has no authentication. It's exactly what zones and conduits forbid.">The cloud service polls the PLCs over Modbus TCP</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The edge reads locally (Modbus/OPC UA inside the cell), then opens an outbound TLS connection to a broker or endpoint. No inbound rule is needed, and the plant side never faces the internet.">An edge gateway reads locally and publishes outbound over TLS</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A VPN into the control network still creates an inbound path, and puts the cloud on the same network as the PLCs.">A site-to-site VPN straight into the control network</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Speak the protocols in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code> (plus the standard library). It builds real Modbus frames, computes their CRC, decodes floats both ways, times a serial bus, compares polling with report by exception, and checks Sparkplug sequence numbers and clock skew. No network or devices needed. Its random pressure data differs from the widget's, so the spike numbers differ slightly.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/ot-exercise.py" download="ot-exercise.py">Download ot-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 ot-exercise.py</code> · under a second</span>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Frames</span><strong>Run Parts 1 and 2. Which bytes are the CRC, and what replaces it on TCP?</strong>
+              <details><summary>What it printed</summary><p>RTU: <code style="overflow-wrap: anywhere">01 03 00 00 00 0A C5 CD</code>, CRC 0xCDC5 sent low byte first; flipping one bit gives a CRC mismatch and the frame is discarded. TCP: <code style="overflow-wrap: anywhere">00 01 00 00 00 06 01 03 00 00 00 0A</code>, a 7-byte MBAP header and a 5-byte PDU, no CRC.</p></details></li>
+            <li><span class="ops-label">Task 2 · Word order</span><strong>Part 2 encodes 123.456. What does the wrong word order give?</strong>
+              <details><summary>What it printed</summary><p>Registers 0x42F6 0xE979. High word first: 123.456. Low word first: −1.88337 × 10²⁵.</p></details></li>
+            <li><span class="ops-label">Task 3 · Bus time</span><strong>Predict the 9,600 baud cycle before running Part 3.</strong>
+              <details><summary>What it printed</summary><p>9,600 baud: 78.8 ms per transaction, 2.36 s per sweep of 30 slaves. 19,200: 44.4 ms and 1.33 s. 115,200: 18.6 ms and 0.56 s, where the 10 ms turnaround now dominates.</p></details></li>
+            <li><span class="ops-label">Task 4 · Aliasing and chatter</span><strong>Part 4: which poll intervals keep the 3 s spike, and what does a 0.01 bar deadband cost?</strong>
+              <details><summary>What it printed</summary><p>Peak seen 8.04 at 0.5 s polling (true 8.04), 7.78 at 1 s, 5.99 at 5 s and 10 s (spike gone). Report by exception: 870 messages at 0.01 bar (more than polling every second), 133 at 0.05, 7 at 0.5.</p></details></li>
+            <li><span class="ops-label">Task 5 · Scale</span><strong>Part 5: bandwidth for 10,000 tags.</strong>
+              <details><summary>What it printed</summary><p>Polling: 160 reads per cycle, 60.6 kB/s. Report by exception: 513 changes per second, 11.5 kB/s. Change <code>busy</code> to 1.0 and rerun: the advantage mostly disappears.</p></details></li>
+            <li><span class="ops-label">Task 6 · Sequence and time</span><strong>Parts 6 and 7.</strong>
+              <details><summary>What it printed</summary><p>The gap is after seq 0 (expected 1, got 2), across the 255 → 0 wrap, so the host should request a rebirth. With PLC A's clock 2 s fast, sorting by source timestamp puts "pressure low" before "pump trip", the wrong way round.</p></details></li>
+            <li><span class="ops-label">Task 7 · Build</span><strong>Write a "hold last value" detector.</strong> Given a tag's samples, flag any run where the value is bit-for-bit identical for longer than <em>k</em> times its normal change interval.
+              <details><summary>What to look for</summary><p>Estimate the normal interval between changes from healthy data (the median gap between distinct values), then flag runs longer than, say, 20 times that. Test it by freezing a stretch of Part 4's series. It catches preset 7's flat line, and it's a check worth running on any historian export. This one has no printed answer; build it.</p></details></li>
+          </ol>
+        </section>
+
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths, symbol by symbol</summary>
+          <div class="lesson-prose">
+            <p><strong>Catching a short event by polling.</strong> An event lasting <em>d</em> seconds, polled every <em>T</em> seconds at a random phase, is sampled at least once with probability</p>
+            <p class="lesson-formula">P(caught) = min(1, d / T)</p>
+            <p>For the 3 s spike: 1 at T = 1 s, 0.3 at T = 10 s. Seeing its <em>peak</em> needs far more: the sampled maximum of a smooth bump of height A and width d undershoots by roughly A(1 − cos(πT/2d)) in the worst case, so polling every 1 s can read a 3 s spike about 13% low in the worst case (the widget saw 7.66 bar against a true 7.97).</p>
+            <p><strong>Worst-case delay.</strong> Polling: T (plus the request round trip). OPC UA subscription: sampling interval S plus publishing interval P, so S + P. Report by exception at the edge: the edge scan interval plus network time. The simulator's "worst delay" KPI is exactly these sums.</p>
+            <p><strong>Deadband error and message rate.</strong> With deadband D, the stored value is never more than D away from the last sample (plus noise), so D is a promise about error. For a signal that wanders like a random walk with step size σ per scan, the expected number of scans to move by D is about (D/σ)², so the message rate is roughly 1 / (scan × (D/σ)²): halve the deadband and messages go up about fourfold. With the deadband near or below the noise, the rate approaches one message per scan: the 0.01 bar case sends 870 messages from 1,200 scans.</p>
+            <p><strong>Serial bus cycle time.</strong> With baud rate <em>b</em>, <em>c</em> bits per character (11 for RTU), request and response lengths <em>q</em> and <em>r</em> bytes, turnaround τ and <em>n</em> slaves:</p>
+            <p class="lesson-formula">T<sub>cycle</sub> = n · [ (q + r + 7) · c / b + τ ]</p>
+            <p>The "+ 7" is the two 3.5-character silences (for b above 19,200 the spec fixes the silence at 1.75 ms instead).</p>
+            <p><strong>Polling bandwidth.</strong> For N float tags (2 registers each), with h ≈ 54 bytes of Ethernet/IP/TCP headers per frame:</p>
+            <p class="lesson-formula">B<sub>poll</sub> ≈ [ ⌈2N / 125⌉ · (12 + 9 + 2h) + 4N ] / T</p>
+            <p>Report by exception, with change rate λ per tag, m bytes per metric and f bytes of framing per message: B<sub>RBE</sub> ≈ Nλm + (messages per second) · f. Polling scales with N/T whatever happens; report by exception scales with how much is actually changing, Nλ.</p>
+            <p><strong>Detecting a dead publisher.</strong> MQTT clients agree a keep-alive K with the broker; if the broker hears nothing for 1.5 K it drops the client and publishes its Will (in Sparkplug, the NDEATH). So with K = 30 s, a host learns of a silent edge failure within 45 s at worst. A device lost <em>behind</em> a healthy edge node is reported faster, by the node's own DDEATH, as in preset 9.</p>
+            <p><strong>Clock skew.</strong> If two sources have clock offsets ε₁ and ε₂, two events Δ seconds apart appear Δ + (ε₁ − ε₂) apart. Ordering is wrong whenever |ε₁ − ε₂| exceeds Δ. Cause-and-effect analysis across machines needs |ε₁ − ε₂| well below the shortest delay you care about.</p>
+          </div>
+        </details>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>OPC UA information models and companion specifications</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the OT protocols lesson: OPC UA information models and companion specifications">Copy prompt</button></li>
+            <li><span>Historian compression: deadband and swinging door, and what it does to analytics</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the OT protocols lesson: historian compression (swinging door) and its effect on analytics">Copy prompt</button></li>
+            <li><span>Real-time fieldbuses: PROFINET, EtherCAT and time-sensitive networking</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the OT protocols lesson: real-time fieldbuses and time-sensitive networking">Copy prompt</button></li>
+            <li><span>Securing a plant connection with IEC 62443 zones and conduits, step by step</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the OT protocols lesson: designing IEC 62443 zones and conduits for a plant data connection">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul>
+            <li><a href="https://www.modbus.org/file/secure/modbusprotocolspecification.pdf">Modbus Application Protocol Specification V1.1b3</a>. The data model, function codes and the 125-register limit.</li>
+            <li><a href="https://www.modbus.org/file/secure/modbusoverserial.pdf">Modbus over Serial Line V1.02</a>. RTU framing, 11-bit characters, the 3.5-character silence and CRC.</li>
+            <li><a href="https://www.modbus.org/file/secure/messagingimplementationguide.pdf">Modbus Messaging on TCP/IP Implementation Guide V1.0b</a>. The MBAP header and port 502.</li>
+            <li><a href="https://www.modbus.org/file/secure/modbussecurityprotocol.pdf">Modbus/TCP Security Protocol Specification</a>. TLS and certificates on port 802.</li>
+            <li><a href="https://reference.opcfoundation.org/Core/Part1/v105/docs/">OPC UA Part 1: Overview and Concepts</a> and <a href="https://reference.opcfoundation.org/Core/Part4/v105/docs/5.13">Part 4 §5.13, MonitoredItem services</a>. Sampling interval, filters, queues and publishing.</li>
+            <li><a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html">MQTT Version 5.0 (OASIS standard)</a>. Topics, QoS, keep-alive and the Will message.</li>
+            <li><a href="https://sparkplug.eclipse.org/specification/">Eclipse Sparkplug specification</a> (<a href="https://sparkplug.eclipse.org/specification/version/3.0/documents/sparkplug-specification-3.0.0.pdf">version 3.0 PDF</a>). Topic namespace, births and deaths, sequence numbers, STALE.</li>
+            <li><a href="https://csrc.nist.gov/pubs/sp/800/82/r3/final">NIST SP 800-82 Rev. 3, Guide to Operational Technology Security</a>. OT architectures, segmentation and defence in depth.</li>
+            <li><a href="https://www.isa.org/standards-and-publications/isa-standards/isa-iec-62443-series-of-standards">ISA/IEC 62443 series overview</a>. Zones, conduits and security levels.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>PLC</strong></td><td>The rugged controller that scans inputs and drives outputs.</td></tr>
+              <tr><td><strong>Modbus RTU / TCP</strong></td><td>Register-based request/response over serial (with CRC) or TCP port 502 (with MBAP header).</td></tr>
+              <tr><td><strong>Register map</strong></td><td>The document that says what each Modbus address means.</td></tr>
+              <tr><td><strong>RS-485</strong></td><td>A shared two-wire serial bus; one talker at a time.</td></tr>
+              <tr><td><strong>OPC UA</strong></td><td>Typed, browsable, secured industrial data with timestamps and status codes.</td></tr>
+              <tr><td><strong>Node / address space</strong></td><td>One named item / the whole browsable tree.</td></tr>
+              <tr><td><strong>DataValue</strong></td><td>Value + status code + source and server timestamps.</td></tr>
+              <tr><td><strong>Subscription</strong></td><td>Sampling interval, deadband filter and publishing interval for watched items.</td></tr>
+              <tr><td><strong>MQTT / broker</strong></td><td>Publish/subscribe through a central server.</td></tr>
+              <tr><td><strong>QoS</strong></td><td>MQTT delivery level: at most once, at least once, exactly once.</td></tr>
+              <tr><td><strong>Last Will</strong></td><td>A message the broker publishes if a client vanishes.</td></tr>
+              <tr><td><strong>Sparkplug B</strong></td><td>Topic layout, typed metrics, births, deaths and sequence numbers on top of MQTT.</td></tr>
+              <tr><td><strong>Report by exception</strong></td><td>Send only changes bigger than a deadband.</td></tr>
+              <tr><td><strong>Death certificate</strong></td><td>NDEATH / DDEATH: marks a node's or device's data STALE.</td></tr>
+              <tr><td><strong>Tag</strong></td><td>A named stream of values with units, timestamps and quality.</td></tr>
+              <tr><td><strong>Source timestamp</strong></td><td>When the value was true at the device.</td></tr>
+              <tr><td><strong>Quality</strong></td><td>Good / Uncertain / Bad / STALE: whether to trust the value.</td></tr>
+              <tr><td><strong>Companion specification</strong></td><td>A standard OPC UA model for one kind of machine.</td></tr>
+              <tr><td><strong>Unified namespace</strong></td><td>One broker-centred topic tree for a whole company's live data.</td></tr>
+              <tr><td><strong>Purdue model</strong></td><td>The levels from sensors (0) to enterprise (5), with a DMZ between 3 and 4.</td></tr>
+              <tr><td><strong>Zones and conduits</strong></td><td>IEC 62443: groups of assets, and the controlled paths between them.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-19</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the OT protocols lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/ot-sim.js"></script>
+<script src="../../assets/ot-page.js"></script>
+
+</body>
+</html>
