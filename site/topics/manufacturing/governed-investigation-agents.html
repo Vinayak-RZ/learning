@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Governed investigation agents: commit to the tests before you see the answers · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+  <style>
+    .lesson-prose a:not(.ops-btn), .lesson-tasks a:not(.ops-btn) { color: var(--accent-700); text-underline-offset: 2px; }
+  </style>
+</head>
+<body data-topic-id="manufacturing/governed-investigation-agents">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Governed investigation agents</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Governed investigation agents: commit to the tests before you see the answers</h1>
+        <div class="ops-meta">How to stop an evidence-citing agent from shopping for the result it wants · About 12 min · Engineer depth · Interactive · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">AI agents</span>
+          <span class="ops-tag">root cause</span>
+          <span class="ops-tag">evidence rules</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · SPC to root cause</div>
+          <ol>
+            <li><a href="statistical-process-control.html">1 · Statistical process control</a></li>
+            <li><a href="multivariate-spc.html">2 · Multivariate SPC: T², PCA, SPE</a></li>
+            <li><a href="evidence-grounded-rca-agents.html">3 · Root-cause agents on top of MSPC</a></li>
+            <li aria-current="step"><strong>4 · Governing how the agent uses evidence</strong> <span class="ops-meta">you are here</span></li>
+          </ol>
+        </nav>
+
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Let the agent choose <strong>what</strong> to measure, but make it name the open question and commit to the whole batch of tests <strong>before it sees any result</strong>. Then let a fixed program, not the agent's own confidence, decide which results count, and for which claims.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A detective and a court. The detective decides which forensic tests to order, but must file the full list with the court before any result comes back. The court then decides which reports are admissible, and for what. A fingerprint can put a suspect in the room. It cannot say why they were there. The detective builds the case; the court decides what it rests on.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Background</span><h2 class="ops-title">Receipts are not enough</h2></div>
+          </div>
+          <p class="lesson-lead">The <a href="evidence-grounded-rca-agents.html">previous lesson</a> built an agent that only ranks what the data proves. Deterministic tools measure shifts against the right regime's normal. The language model ranks causes. Every claim cites a tool output.</p>
+          <p>That rule, "every claim carries an evidence ID", is necessary. It is not sufficient. A citation proves the number came from a tool. It doesn't say how many tools were tried before that one, what the others said, or whether that tool is able to support that claim at all. An agent can obey the rule perfectly and still cherry-pick.</p>
+          <p>This lesson follows <strong>Agentic4PDM</strong> (Nguyen et al., arXiv 2610.17786, October 2026), a bearing and motor fault-diagnosis system. Its contribution is not a better model. It is a set of rules about evidence, enforced by plain code.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The problem</span><h2 class="ops-title">Two ways an honest-looking agent cherry-picks</h2></div>
+          </div>
+          <p><strong>1. Forking-paths tool use.</strong> The agent suspects probe drift. It calls a tool and the result is inconclusive. It tries a different window, then another tool, then a third, and it stops when one agrees. Every citation in the final answer is real. The answer is still mostly luck. If each weak tool wrongly agrees 10% of the time, the chance that at least one of <em>n</em> tries agrees is 1 − 0.9<sup>n</sup>. That is 27% after three tries and 65% after ten. The tools that disagreed were evidence too, and they vanished.</p>
+          <p>It doesn't even take deliberate fishing. Statisticians Andrew Gelman and Eric Loken called this the <span class="term" data-def="Gelman and Loken (2013): when each analysis choice depends on what the data has already shown, the results behave like many comparisons even if only one analysis is run, and even without any deliberate fishing.">garden of forking paths</span>. When each analysis choice depends on what the data has shown so far, you are effectively running many comparisons, even if you only ever run one and never meant to fish. An LLM choosing its next tool after reading the last result is exactly that.</p>
+          <p><strong>2. Self-confidence as judge.</strong> When tools disagree, someone has to decide which ones matter. If that someone is the same model that picked the tools and formed the hypothesis, there is no independent check. The paper names one prior agent that weighted channel results by the LLM's self-rated confidence. It cites work showing that LLMs struggle to correct their own reasoning without outside feedback (Huang et al., ICLR 2024). A related slip is <em>scope creep</em>: a residual tool shows that <em>something</em> is abnormal, and the agent reads that as support for <em>its</em> fault.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Borrowed from statistics</span><h2 class="ops-title">Pre-registration, one round at a time</h2></div>
+          </div>
+          <p>Science's answer to forking paths is <span class="term" data-def="Writing down the hypothesis, the data to collect and the analysis to run before seeing the outcome data, so the analysis cannot bend to the results.">pre-registration</span>: write down the question and the analysis before you see the outcome data (Nosek et al., PNAS 2018). Results then can't steer the analysis that judges them.</p>
+          <p>Agentic4PDM applies this per round. Before any result arrives, the agent must state which signal properties are still unresolved and commit to the whole batch of tools that measure them. Once a property has been measured it is closed, and a later round cannot ask about it again. The agent can still adapt between rounds: round two can look at something new because of round one. So this is closer to a sequential design than to a single pre-registered study. What it rules out is re-asking the same question until the answer changes.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">The host, step by step</h2></div>
+          </div>
+          <p class="lesson-lead">Two kinds of part. LLM agents (a 27B open model) read the signal and investigate. The final reasoner is called the <strong>Judge</strong>. The <span class="term" data-def="In Agentic4PDM, a deterministic software controller: it calls the agents, runs the tools, and enforces the rules about which tools may run and what each result may support. It never makes the diagnosis itself.">host</span> is ordinary deterministic code. Before the Judge starts, the host fetches the closest labelled example of every candidate class, so each class has a reference to compare against. Analyst agents compare the signal with those references and propose a candidate set. Then each round runs:</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Declare.</strong> The Judge names the signal properties still unresolved, picked from a registered list of 48 (things like periodic recurrence, burst repetition, amplitude distribution). It must cite the evidence behind the request.</li>
+            <li><span class="ops-label">Step 2</span><strong>Offer.</strong> The host searches a registry of 25 default tools and offers those that measure the declared properties. Each tool has a <span class="term" data-def="A fixed description of a tool: which properties it measures, what input it needs, what it outputs, its known limits, and in some cases which kind of question it may answer. It contains no labels or accuracy figures.">tool card</span> listing what it measures, its inputs, outputs and known limits. Parameters are fixed; the agent cannot tune them. Some cards limit the question: the residual-level tool may only answer "is there a fault?", never "which fault?".</li>
+            <li><span class="ops-label">Step 3</span><strong>Commit.</strong> The Judge picks one batch. The host checks three rules: only offered tools; together they cover every declared property; none of those properties was measured in an earlier round. Break a rule and the Judge must choose again. No result has been revealed yet.</li>
+            <li><span class="ops-label">Step 4</span><strong>Execute.</strong> The host runs each tool, comparing the signal with every class's reference on the highest-priority channels. A tool names a winning class only if all those channels agree. If they don't, or the tool fails, its result packet is <em>excluded</em>. The packet stays on record but supports nothing.</li>
+            <li><span class="ops-label">Step 5</span><strong>Admit or don't.</strong> A <span class="term" data-def="The host replays the same tool with each class's reference as a pretend query, whose label it knows. If the tool recovers every known label, its result on the real case may corroborate a class; one miss and it is only advisory.">reference preflight</span> sets each packet's role. The host replays the same tool, unchanged, on each class's reference sample as if it were the query, using a fresh reference set that excludes that sample. Recover every known label and the packet is <strong>corroborative</strong>: checked support for a class. Miss even one and it is <strong>advisory</strong>: it can shape hypotheses and add support, but it should not overturn another result by itself. There is no partial credit.</li>
+            <li><span class="ops-label">Step 6</span><strong>Finalise.</strong> The Judge files a round report and may stop or go on. The host refuses a stop while usable packets still disagree and tool budget remains. The Judge then proposes a class. The host admits it only if the class was in the candidate set before any measurement and at least one measurement round ran. The Judge has 10 steps. If nothing is admitted, the host reports the last class flagged <em>not admitted</em>. That flag means "review this", not a probability.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Who decides what</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+sequenceDiagram
+    participant J as Judge (LLM)
+    participant H as Host (code)
+    participant T as Tools
+    J->>H: Declare open properties
+    H-->>J: Offer matching cards
+    J->>H: Commit whole batch
+    Note over H: offered? covers? not repeated?
+    H->>T: Execute batch
+    T-->>H: Result packets
+    H->>T: Replay on references
+    T-->>H: Labels recovered?
+    Note over H: corroborative or advisory
+    H-->>J: Packets with roles
+    J->>H: Propose class
+    H-->>J: Admitted / not admitted
+            </pre>
+          </figure>
+          <p class="lesson-caption">One round. The Judge chooses what to look at and proposes the answer. Every decision about what counts sits with the host: which tools may run, what each result may support, and whether the answer is admitted. The commit happens before any arrow comes back from the tools.</p>
+          <p>The paper's own walk-through (its Appendix N) shows why step 5 matters. Three tools ran on one bearing sample. Two of them ran cleanly, had every top channel agree, and both named class 2. On the facts so far they were identical. In the replay, one recovered all three known references and became corroborative. The other recovered two of three and stayed advisory. The third tool's channels disagreed, so it was excluded and never reached the preflight. The case closed on class 2, the true class (inner-race fault).</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Made-up tools and rates</span><h2 class="ops-title" id="sim-title">Try it: shopping for a yes</h2></div>
+          </div>
+          <p class="lesson-lead">A batch failed on low case depth. The agent's claim: <em>"CP-probe drift caused it."</em> Eight evidence tools from the previous lesson's furnace are available, each with a made-up chance of agreeing with that claim. Pick whether the claim is really true, or whether the real cause was a quench delay, and how the agent investigates. Each rate comes from 4,000 simulated investigations. Start with presets 1 to 4.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-gv-preset="1">1 · Ask until one agrees</button>
+            <button type="button" class="ops-chip" data-gv-preset="2">2 · Commit to 3, then vote</button>
+            <button type="button" class="ops-chip" data-gv-preset="3">3 · Commit to 3, host decides</button>
+            <button type="button" class="ops-chip" data-gv-preset="4">4 · Same, but the claim is true</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">How the agent investigates</div>
+            <div class="ops-actions" role="group" aria-label="Strategy">
+              <button type="button" class="ops-chip" data-strategy="forking">Keep calling until one agrees</button>
+              <button type="button" class="ops-chip" data-strategy="vote">Pre-commit 3, majority vote</button>
+              <button type="button" class="ops-chip" data-strategy="host">Pre-commit 3, host roles</button>
+            </div>
+            <div class="ops-label">What really happened</div>
+            <div class="ops-actions" role="group" aria-label="Truth">
+              <button type="button" class="ops-chip" data-truth="quench">Quench delay (claim is false)</button>
+              <button type="button" class="ops-chip" data-truth="probe">Probe drift (claim is true)</button>
+            </div>
+          </div>
+          <div class="lesson-slider">
+            <label for="budget">Call budget (forking)</label>
+            <input id="budget" type="range" min="1" max="12" step="1" value="5">
+            <output for="budget" id="budget-out"></output>
+          </div>
+          <canvas class="lesson-chart" id="gv-canvas" style="margin-top: var(--space-3)" role="img" aria-label="Share of investigations that end with the claim confirmed, against the forking agent's tool budget, for the three strategies"></canvas>
+          <p class="ops-meta" style="display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-2)">
+            <span><span class="ops-dot" style="background: var(--accent-500)"></span> Keep calling until one agrees</span>
+            <span><span class="ops-dot" style="background: var(--cat-2)"></span> Pre-commit 3, majority vote</span>
+            <span><span class="ops-dot" style="background: var(--cat-5)"></span> Pre-commit 3, host roles</span>
+          </p>
+          <div class="lesson-readout" id="gv-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="gv-kpis"></div>
+          <div class="ops-label" style="margin-top: var(--space-4)">One example investigation</div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table" id="gv-table">
+            <thead><tr><th scope="col">#</th><th scope="col">Tool</th><th scope="col">Card allows</th><th scope="col">Role</th><th scope="col">Says</th><th scope="col">Counts as</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          </div>
+          <div class="ops-actions" style="margin-top: var(--space-3)">
+            <button type="button" class="ops-btn ops-btn--secondary" id="gv-new">New example case</button>
+          </div>
+          <div class="ops-inset" style="margin-top: var(--space-5)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Ask until one agrees:</strong> with 5 calls, about 91% of investigations "confirm" probe drift even though it was a quench delay. Most yeses come from T², SPE or the autoencoder, which only show that the cycle was abnormal, and a quench delay makes the cycle abnormal too.</li>
+              <li><strong>Commit, then vote:</strong> fixing the batch before looking cuts false confirmations to about 31%, while still confirming about 73% of true claims. But a vote still counts "something is wrong" as "it's the probe".</li>
+              <li><strong>Commit, host decides:</strong> the host offers only cards allowed to name a fault type, and only reference-checked packets can confirm. False confirmations drop to about 4–5%. Some cases go to review: the batch had no checked evidence, or the checked evidence disagreed.</li>
+              <li><strong>Same, claim true:</strong> the host confirms about 64% of real probe drifts, against nearly 100% for the forking agent. That looks worse until you read the last KPI: a forking "confirmed" turns up almost as often when the claim is false, so it carries almost no information. A host "confirmed" is about 14 times likelier when the claim is true (15× in the Python script, which runs more cases).</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The evidence</span><h2 class="ops-title">What the paper found</h2></div>
+          </div>
+          <p><strong>Setup.</strong> Three public benchmarks: Paderborn (PU) and Ottawa (UO) bearings, three classes each, and MCC5, a four-class induction-motor set. Plus <strong>Bel</strong>, a customer's bearing noise-and-vibration test data, binary normal/abnormal, 330 test samples, not public. The public sets keep 50 labelled windows per class. Running agents on whole datasets was too slow, so the authors built two test subsets. <em>GRS</em> is a broad sample of 906 / 763 / 1,152 windows (PU / UO / MCC5). <em>BFH</em> holds 100 hard windows per dataset that most baseline models got wrong. Every agent method ran on Qwen3.6-27B with greedy decoding.</p>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Comparison (macro-F1, %)</th><th scope="col">Agentic4PDM</th><th scope="col">Comparator</th></tr></thead>
+            <tbody>
+              <tr><td>Vs simple voting over the same evidence, MCC5 motors</td><td>54.09</td><td>48.26</td></tr>
+              <tr><td>Vs simple voting over the same evidence, PU bearings</td><td>37.90</td><td>28.45</td></tr>
+              <tr><td>Vs simple voting over the same evidence, UO bearings</td><td>87.38</td><td>85.00</td></tr>
+              <tr><td>Hard set (BFH), average of three datasets</td><td>47.47</td><td>34.84 (ZARA, best other)</td></tr>
+              <tr><td>Broad set (GRS), average of three datasets</td><td>59.20</td><td>51.71 (best baseline)</td></tr>
+              <tr><td>Customer data (Bel), full test set</td><td>73.95</td><td>60.89 (best baseline)</td></tr>
+              <tr><td>Ablation, PU (GRS): no request gate / no influence gate / neither</td><td>38.54 full</td><td>33.35 / 36.70 / 30.53</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <p>"Simple voting" pools the Analysts' candidate classes, the lookback result and two fitted classifiers (SVM, XGBoost) into one plurality vote. That is the evidence the Judge holds before it investigates. Scoring uses only the samples where the vote picks a winner: 78%, 84% and 90% of samples. <span class="term" data-def="The F1 score (balance of precision and recall) computed for each class separately, then averaged with equal weight, so rare classes count as much as common ones.">Macro-F1</span> averages each class's F1 equally.</p>
+          <p>The preflight also earns its place, partly. On samples that had both kinds of packet, corroborative packets named the true class 55.6% of the time against 34.3% for advisory on MCC5, and 82.2% against 64.6% on UO. On PU there was no difference (48.1% vs 47.9%). Checked evidence is also scarce: at least one corroborative packet appeared in only 30% of MCC5 samples, against 84% with an advisory one.</p>
+          <p>Cost: about 102,000 tokens, 17 LLM calls and roughly 27 minutes (1,646 s) per sample. The authors pitch it for on-demand diagnosis of hard cases, not continuous monitoring.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Honest reading</span><h2 class="ops-title">How much to believe</h2></div>
+          </div>
+          <ul>
+            <li><strong>Absolute scores are modest.</strong> 37.9% macro-F1 on a three-class bearing problem is not something to deploy. The claim is "better than the alternatives on hard data", not "solved".</li>
+            <li><strong>The voting comparison is on the broad set, not the hard one.</strong> The paper doesn't label which test set that table uses. Its numbers fit the GRS subsets, though: Agentic4PDM scores 86.12 on all of UO-GRS and 61.93 on UO-BFH, and the matched UO figure is 87.38. The authors also say it "does not isolate the contribution of any individual mechanism". The ablation, which does isolate the gates, ran on one dataset (PU) only.</li>
+            <li><strong>Vibration and motor current, not furnaces.</strong> Rotating machinery with labelled fault classes is a cleaner problem than a heat-treat line, where the "fault" is often a process deviation found days later in the lab.</li>
+            <li><strong>The best real-world result can't be checked.</strong> The customer dataset is private.</li>
+            <li><strong>The tools were written by a stronger model.</strong> GPT-5.6 wrote all 25 tools once, offline, from PU training samples only. It named the properties first, then wrote a tool to measure each. At runtime the 27B model only chooses among them and never writes code. That split is sensible engineering. It also means the tool library's quality is a large, separately authored ingredient, and PU is the one dataset the tools were written on.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where it fits after AgentRCA</h2></div>
+          </div>
+          <p>The two papers stack. AgentRCA supplies trustworthy <em>measurements</em>: regime-matched shifts, correlation breaks, T² and SPE. Agentic4PDM supplies the <em>rules of use</em>: declare before you look, commit to the batch, let fixed code check each tool against known cases, and limit each tool to the claims its card allows. For a heat-treatment investigation agent, the second layer is cheap to add. It is bookkeeping and a replay loop, not a new model. It also turns "every claim cites evidence" into "every claim cites evidence that was allowed to support it".</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the detective-and-court picture breaks
+          </div>
+          <ul>
+            <li><strong>The court is only as good as its reference cases.</strong> The preflight replays each tool on the nearest labelled example of each class. A mislabelled or unrepresentative reference gives the wrong role, and a fault type nobody labelled can never be confirmed. The final class must come from the starting candidate set.</li>
+            <li><strong>Pre-commitment is per round.</strong> The agent can still open new rounds on new properties. The garden is smaller, not gone. The budget is what bounds it.</li>
+            <li><strong>Corroborative is not the same as correct.</strong> On PU, checked packets were no more accurate than unchecked ones. Passing the replay means the tool behaved on known cases, not that it is right on this one.</li>
+            <li><strong>Strictness costs answers.</strong> Fewer confirmations and more "review this" outcomes is the price. It's worth paying only if someone actually reviews.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">An agent's report cites four real tool outputs, all supporting probe drift. The trace shows it called eleven tools. What is the main problem?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Each citation can be perfectly valid. The issue is the seven calls that disagreed and don't appear in the answer.">Four citations is too few</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Forking paths: the tools that didn't agree were evidence too. Commit to a batch before seeing results, and keep every packet in the record, agreeing or not.">The seven calls that weren't cited are missing evidence</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A bigger model can cherry-pick just as fluently. This is a protocol problem, not a capability one.">The model is too small</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">SPE is far over its limit on the failed batch. May it support "quench delay caused the low case depth"?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="SPE says the usual relationships between tags broke. Probe drift breaks them too. It can't tell the two apart.">Yes, it is strong evidence</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Its card should allow only an existence claim: something abnormal happened. Which fault needs a tool whose card allows a fault-type claim, like a transfer-time check or a hardness-and-carbon profile.">Only that something was abnormal, not which cause</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="It is useful, just for a narrower claim. Throwing it out loses the 'something happened' signal.">No, ignore it</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A tool named the same class on every channel. In the preflight replay it recovered 2 of 3 known references. What role does its packet get?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="There is no partial credit and no majority among controls. One miss is enough.">Corroborative: two out of three is a majority</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Advisory. It may shape the hypothesis and add support, but it should not overturn another result by itself. This is exactly the paper's worked example.">Advisory</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Excluded is for packets with no single winning class or a tool failure. This one had a clear winner.">Excluded</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Vendor A's agent confirms 99% of real faults. Vendor B's confirms 65%. What do you need before choosing?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="How often each one confirms a claim that is false. In the widget, the forking agent at 5 calls confirms nearly 100% of true claims and about 91% of false ones, so its 'confirmed' is nearly worthless. The ratio is what a 'confirmed' is worth.">How often each confirms a false claim</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Speed matters, but not before you know whether a 'confirmed' means anything.">Which is faster</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Nothing. A detection rate alone says nothing about false confirmations.">Nothing, A is better</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Write the rules for a carburising investigation</h2></div>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">Illustrative scenario</div>
+            <p>A gas-carburised batch of gears comes back from the lab with <span class="term" data-def="Effective case depth: the depth below the surface at which hardness falls to a set threshold, commonly 550 HV. Because it is defined by hardness, anything that lowers hardness (too little carbon, or a poor quench) lowers it.">effective case depth</span> below specification. Three suspects. (a) <strong>CP-probe drift</strong>: the probe drifts to read high, the controller trims enrichment gas, and the real carbon potential sits below setpoint. Note the direction: the opposite of the previous lesson's example. (b) <strong>Quench delay</strong>: the transfer from furnace to oil ran long, so the case cooled too slowly and came out softer at depth. (c) <strong>Neither</strong>: normal scatter, or a lab or sectioning issue. Your evidence layer is the AgentRCA tool set from the previous lesson, plus whatever plant records you'd add.</p>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Declare</span><strong>Write the property list.</strong> What unresolved properties would the Judge declare in round one? Keep them measurable, not causes.
+              <details><summary>A worked answer</summary><p>"Carbon supply during boost and diffuse" (did the atmosphere deliver the carbon it reported?), "probe agreement with an independent sensor" (probe vs IR CO₂ or dew point), "quench transfer time" (door open to immersion), and "carbon versus hardness at depth" (is the carbon there but the hardness missing, or is the carbon missing?). The last one is the property that tells the two causes apart.</p></details></li>
+            <li><span class="ops-label">Task 2 · Cards</span><strong>Write a card for each tool: what it may support, and what it may not.</strong>
+              <details><summary>A worked answer</summary>
+                <div class="lesson-table-wrap">
+                <table class="ops-table">
+                  <thead><tr><th scope="col">Tool</th><th scope="col">May support</th><th scope="col">May not support</th></tr></thead>
+                  <tbody>
+                    <tr><td>Regime match</td><td>Which recipe step each window belongs to</td><td>Any cause. It is a precondition for every other tool, not evidence.</td></tr>
+                    <tr><td>Signed mean shift, regime-matched (gas, CP, CO₂)</td><td>"Carbon supply was low or high in this step"</td><td>Quench delay: these tags sit upstream of the quench.</td></tr>
+                    <tr><td>Probe vs IR CO₂ correlation break</td><td>"The probe disagrees with an independent sensor" (fault type: probe)</td><td>"Probe drift caused the shortfall" on its own. It also needs evidence that carbon was actually short.</td></tr>
+                    <tr><td>T², SPE, autoencoder residual</td><td>"This cycle was abnormal" (existence only)</td><td>Which fault. Both suspects make a cycle abnormal.</td></tr>
+                    <tr><td>Quench transfer timer (event log)</td><td>"Transfer exceeded its limit" (fault type: quench)</td><td>"The delay caused the shortfall" on its own.</td></tr>
+                    <tr><td>Lab: carbon profile plus hardness traverse on a coupon</td><td>"Carbon short at depth" or "carbon fine, hardness short": separates the two causes</td><td>Which upstream fault made the carbon short (probe, leak, gas supply).</td></tr>
+                    <tr><td>CP slope over the cycle</td><td>A hint of slow drift</td><td>Advisory only until it passes a preflight.</td></tr>
+                  </tbody>
+                </table>
+                </div>
+              </details></li>
+            <li><span class="ops-label">Task 3 · Preflight</span><strong>What are the reference cases?</strong> For the host to call a tool corroborative, it must recover known labels. Which past batches would you use?
+              <details><summary>A worked answer</summary><p>For each suspect, one or more past batches on the same recipe whose cause was settled independently. Probe drift: a batch where a later calibration found the probe off. Quench delay: a batch where the transfer alarm fired. Neither: a healthy batch. Replay each tool on each one. A tool that misses any of them stays advisory. If you have no settled probe-drift batch yet, no tool can corroborate probe drift. Say so plainly, and route those cases to review, not to a confident answer.</p></details></li>
+            <li><span class="ops-label">Task 4 · Commit</span><strong>Write the round-one batch and the admission rule.</strong>
+              <details><summary>A worked answer</summary><p>Batch, committed before any result: regime-matched mean shift, probe-vs-IR break, transfer timer, coupon carbon-and-hardness profile. The host checks that every declared property is covered. Admit "probe drift" only if a corroborative packet whose card allows a probe claim agrees (the break, plus the coupon showing short carbon), and no corroborative packet points the other way. A timer over its limit with full carbon at depth admits "quench delay" instead. T² and SPE can say "abnormal cycle" in the report, but never decide between the two.</p></details></li>
+            <li><span class="ops-label">Task 5 · Run</span><strong>Run the script and read section 1.</strong>
+              <div class="ops-actions" style="margin: var(--space-2) 0">
+                <a class="ops-btn ops-btn--secondary" href="../../assets/governed-agent-exercise.py" download="governed-agent-exercise.py">Download governed-agent-exercise.py</a>
+                <span class="ops-meta">Only numpy · <code>python3 governed-agent-exercise.py</code> · under a second</span>
+              </div>
+              <details><summary>What you should see</summary><p>Ten weak tools at 10% each: 3 calls give <code>0.267</code> (exact 0.271), 10 calls give <code>0.655</code> (exact 0.651). Then the furnace table: forking at budget 5 has false confirmation <code>0.909</code>, commit-and-vote <code>0.312</code>, host roles <code>0.043</code>. A "confirmed" is worth <code>1.1x</code>, <code>2.4x</code> and <code>15.0x</code>.</p></details></li>
+            <li><span class="ops-label">Task 6 · Break it</span><strong>Set <code>SCOPE_FILTER = False</code>, then put it back and set <code>USE_ROLES = False</code>.</strong> Which part of the host does each switch remove?
+              <details><summary>What you should see</summary><p>Without the scope filter, existence-only tools get into the batch. T² and SPE are corroborative, so they can confirm a fault type. False confirmations jump from <code>0.043</code> to <code>0.214</code>, and the worth of a "confirmed" falls to <code>2.9x</code>. With every packet treated as corroborative, any weak tool can veto. False confirmations fall to <code>0.006</code>, but true ones drop to <code>0.230</code> and 72% of real probe drifts go to review. The advisory role exists so that weak tools can neither confirm nor block.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Sequential testing: how to stop early without fooling yourself</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the governed investigation agents lesson: sequential testing and alpha spending as a principled version of stopping rules">Copy prompt</button></li>
+            <li><span>Designing a preflight when labelled faults are scarce</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the governed investigation agents lesson: designing a reference preflight when labelled faults are scarce">Copy prompt</button></li>
+            <li><span>Writing tool cards: properties first, accuracy second</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the governed investigation agents lesson: writing tool cards property-first and scoping their claims">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Where this comes from</h2></div>
+          </div>
+          <ul>
+            <li><a href="https://arxiv.org/abs/2610.17786">Nguyen et al., "Agentic4PDM: Host-Governed Evidence Admissibility for Industrial Fault Diagnosis", arXiv 2610.17786, 2026</a>. The host, its rules and every paper figure on this page.</li>
+            <li><a href="https://arxiv.org/abs/2607.22385">Wei &amp; Fink, "Agentic Root Cause Analysis through Evidence-Grounded Reasoning" (AgentRCA), arXiv 2607.22385</a>. The evidence layer this lesson builds on.</li>
+            <li><a href="https://sites.stat.columbia.edu/gelman/research/unpublished/forking.pdf">Gelman &amp; Loken, "The garden of forking paths: Why multiple comparisons can be a problem, even when there is no 'fishing expedition' or 'p-hacking' and the research hypothesis was posited ahead of time", 2013 manuscript</a>. A shorter version appeared as <a href="https://doi.org/10.1511/2014.111.460">"The Statistical Crisis in Science", American Scientist 102(6), 2014</a>.</li>
+            <li><a href="https://doi.org/10.1073/pnas.1708274114">Nosek, Ebersole, DeHaven &amp; Mellor, "The preregistration revolution", PNAS 115(11), 2018</a>.</li>
+            <li><a href="https://arxiv.org/abs/2310.01798">Huang et al., "Large Language Models Cannot Self-Correct Reasoning Yet", ICLR 2024</a>. Cited by the paper on self-assessed confidence.</li>
+          </ul>
+          <p class="ops-meta">The furnace scenario, the eight tools and their rates are invented for teaching and do not come from either paper.</p>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Garden of forking paths</strong></td><td>Data-dependent analysis choices act like many comparisons, even with no deliberate fishing.</td></tr>
+              <tr><td><strong>Pre-registration</strong></td><td>Fix the question and analysis before seeing the outcome data.</td></tr>
+              <tr><td><strong>Host</strong></td><td>Deterministic code that runs the tools and decides what each result may support.</td></tr>
+              <tr><td><strong>Judge</strong></td><td>The LLM agent that declares open questions, picks tools and proposes the answer.</td></tr>
+              <tr><td><strong>Tool card</strong></td><td>Fixed description of what a tool measures, needs, outputs and may be used to claim.</td></tr>
+              <tr><td><strong>Reference preflight</strong></td><td>Replaying a tool on known-label references; all recovered means its result may corroborate.</td></tr>
+              <tr><td><strong>Corroborative / advisory</strong></td><td>Checked support for a class / unchecked input that may inform but not overturn.</td></tr>
+              <tr><td><strong>Excluded packet</strong></td><td>A result with no single winning class, or a failed run: recorded, supports nothing.</td></tr>
+              <tr><td><strong>Admitted</strong></td><td>The proposed class passed the host's final checks; "not admitted" means review it.</td></tr>
+              <tr><td><strong>Macro-F1</strong></td><td>F1 per class, averaged with equal weight.</td></tr>
+              <tr><td><strong>Effective case depth</strong></td><td>Depth at which hardness falls to a set threshold, commonly 550 HV.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <nav class="lesson-pager" aria-label="Previous in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="evidence-grounded-rca-agents.html">← Previous: Root-cause agents on top of MSPC</a>
+          <span></span>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-19</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the governed investigation agents lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/governed-agent-sim.js"></script>
+<script>
+(function () {
+  const S = window.GovSim, t = window.Learning.token;
+  const PRESETS = {
+    1: { strategy: "forking", truth: "quench", budget: 5 },
+    2: { strategy: "vote", truth: "quench", budget: 5 },
+    3: { strategy: "host", truth: "quench", budget: 5 },
+    4: { strategy: "host", truth: "probe", budget: 5 },
+  };
+  const STRAT = { forking: "keep calling until one agrees", vote: "pre-commit 3, majority vote", host: "pre-commit 3, host roles" };
+  const state = { strategy: "forking", truth: "quench", budget: 5, seed: 1 };
+  const canvas = document.getElementById("gv-canvas"), ctx = canvas.getContext("2d");
+  const slider = document.getElementById("budget");
+  const cache = {};
+  const curves = (truth) => (cache[truth] = cache[truth] || S.curves(truth, truth === "probe" ? 500 : 900));
+  const rateOf = (c, strategy, budget) => (strategy === "forking" ? c.forking[budget - 1] : c[strategy]);
+
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  const pct = (x) => Math.round(x * 100) + "%";
+
+  function draw() {
+    const c = curves(state.truth);
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = Math.max(220, Math.min(300, w * 0.5));
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const pad = { l: 40, r: 14, t: 24, b: 34 };
+    const x = (b) => pad.l + ((b - 1) / (S.MAX_BUDGET - 1)) * (w - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - v) * (h - pad.t - pad.b);
+    ctx.font = `400 12px ${t("--font-sans")}`; ctx.fillStyle = t("--text-muted"); ctx.strokeStyle = t("--border"); ctx.lineWidth = 1;
+    [0, 0.25, 0.5, 0.75, 1].forEach((v) => {
+      ctx.beginPath(); ctx.moveTo(pad.l, Math.round(y(v)) + 0.5); ctx.lineTo(w - pad.r, Math.round(y(v)) + 0.5); ctx.stroke();
+      ctx.fillText(Math.round(v * 100) + "%", 2, y(v) + 4);
+    });
+    for (let b = 1; b <= S.MAX_BUDGET; b += (w < 480 ? 2 : 1)) ctx.fillText(String(b), x(b) - 3, h - pad.b + 16);
+    ctx.fillText("tool calls allowed (forking agent)", pad.l, h - 4);
+    ctx.fillStyle = t("--text-secondary"); ctx.font = `600 12px ${t("--font-sans")}`;
+    const narrow = w < 560;
+    ctx.fillText(state.truth === "quench" ? (narrow ? "False confirmations (claim is false)" : "Claim is false: share that end \u201cconfirmed\u201d (false confirmations)")
+      : (narrow ? "True confirmations (claim is true)" : "Claim is true: share that end \u201cconfirmed\u201d"), pad.l, 14);
+    const series = [
+      { k: "vote", col: t("--cat-2"), pts: null },
+      { k: "host", col: t("--cat-5"), pts: null },
+      { k: "forking", col: t("--accent-500"), pts: c.forking },
+    ];
+    series.forEach((s) => {
+      ctx.strokeStyle = s.col; ctx.lineWidth = s.k === state.strategy ? 3 : 1.5;
+      ctx.setLineDash(s.k === "forking" ? [] : [6, 4]);
+      ctx.beginPath();
+      if (s.pts) s.pts.forEach((v, i) => (i ? ctx.lineTo(x(i + 1), y(v)) : ctx.moveTo(x(i + 1), y(v))));
+      else { ctx.moveTo(x(1), y(c[s.k])); ctx.lineTo(x(S.MAX_BUDGET), y(c[s.k])); }
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    const mv = rateOf(c, "forking", state.budget);
+    ctx.fillStyle = t("--accent-500"); ctx.beginPath(); ctx.arc(x(state.budget), y(mv), 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = t("--surface"); ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  function kpi(label, value, meta, kind, word) {
+    const k = el("div", "ops-kpi");
+    k.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value));
+    const m = el("div", "ops-meta"); if (kind) m.append(tag(kind, word), " "); m.append(meta); k.append(m);
+    return k;
+  }
+
+  function render() {
+    const cq = curves("quench"), cp = curves("probe");
+    const f = rateOf(cq, state.strategy, state.budget), tr = rateOf(cp, state.strategy, state.budget);
+    const worth = tr / Math.max(f, 1e-3);
+    const review = state.strategy === "host" ? S.rates("host", state.truth, S.BATCH, 77).review : 0;
+    draw();
+    document.getElementById("gv-kpis").replaceChildren(
+      kpi("False confirmations", pct(f), "claim false, agent says confirmed", f > 0.2 ? "critical" : f > 0.08 ? "warning" : "success", f > 0.2 ? "High" : f > 0.08 ? "Some" : "Low"),
+      kpi("True confirmations", pct(tr), "claim true, agent says confirmed"),
+      kpi("Worth of a \u201cconfirmed\u201d", worth.toFixed(1) + "\u00d7", "true rate \u00f7 false rate", worth >= 5 ? "success" : "warning", worth >= 5 ? "Informative" : "Weak"),
+      kpi("Sent to review", state.strategy === "host" ? pct(review) : "none", state.strategy === "host" ? "no checked evidence, or it conflicts" : "this strategy always answers"));
+    const ex = S.example(state.strategy, state.truth, state.budget, state.seed);
+    const body = document.querySelector("#gv-table tbody");
+    const COUNTS = { decides: "Can decide", votes: "One vote", advises: "Advice only" };
+    body.replaceChildren(...ex.packets.map((p, n) => {
+      const tool = S.TOOLS[p.i], row = el("tr");
+      const says = el("td"); says.append(tag(p.agree ? "accent" : "info", p.agree ? "Probe drift" : "Not probe"));
+      let counts = COUNTS[p.counts];
+      if (state.strategy !== "host" && tool.scope === "exists" && p.agree) counts += " (out of scope!)";
+      row.append(el("td", "num", String(n + 1)), el("td", "", tool.name), el("td", "", tool.scope === "type" ? "Which fault" : "Fault exists only"),
+        el("td", "", tool.role === "corroborative" ? "Corroborative" : "Advisory"), says, el("td", "", counts));
+      return row;
+    }));
+    const OUT = { confirmed: ["Confirmed", state.truth === "probe" ? "success" : "critical"], not: ["Not confirmed", state.truth === "probe" ? "warning" : "success"], review: ["Sent to review", "info"] };
+    const [word, kind] = OUT[ex.outcome];
+    const why = state.strategy === "forking" ? `It stopped after ${ex.calls} call${ex.calls > 1 ? "s" : ""}${ex.outcome === "confirmed" ? ", at the first agreement" : ""}.`
+      : state.strategy === "vote" ? "Batch fixed before results; two of three agreeing would confirm."
+      : "Batch drawn only from cards allowed to name a fault; only corroborative packets decide.";
+    document.getElementById("gv-readout").replaceChildren(tag(kind, "Example: " + word),
+      el("span", "", ` ${why} Across 4,000 cases, "${STRAT[state.strategy]}" confirms ${pct(f)} of false claims and ${pct(tr)} of true ones.`));
+    document.getElementById("budget-out").textContent = String(state.budget);
+    slider.disabled = state.strategy !== "forking";
+    document.querySelectorAll("[data-strategy]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.strategy === state.strategy)));
+    document.querySelectorAll("[data-truth]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.truth === state.truth)));
+  }
+  function clearPresets() { document.querySelectorAll("[data-gv-preset]").forEach((c) => c.setAttribute("aria-pressed", "false")); }
+
+  document.querySelectorAll("[data-gv-preset]").forEach((c) => c.addEventListener("click", () => {
+    Object.assign(state, PRESETS[c.dataset.gvPreset], { seed: 1 }); slider.value = state.budget;
+    document.querySelectorAll("[data-gv-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === c)));
+    render();
+  }));
+  [["strategy", "data-strategy"], ["truth", "data-truth"]].forEach(([key, attr]) =>
+    document.querySelectorAll(`[${attr}]`).forEach((c) => c.addEventListener("click", () => { state[key] = c.getAttribute(attr); clearPresets(); render(); })));
+  slider.addEventListener("input", () => { state.budget = Number(slider.value); clearPresets(); render(); });
+  document.getElementById("gv-new").addEventListener("click", () => { state.seed++; render(); });
+  window.addEventListener("resize", render);
+  document.fonts.ready.then(render);
+  document.querySelector('[data-gv-preset="1"]').click();
+})();
+</script>
+</body>
+</html>

@@ -56,6 +56,15 @@ window.LEARNING_TOPICS = [
     interactive: true,
   },
   {
+    id: "manufacturing/governed-investigation-agents",
+    title: "Governed investigation agents: commit to the tests before you see the answers",
+    area: "manufacturing",
+    summary: "Make the agent commit to its tool batch before seeing results, and let fixed code decide which results count. Agentic4PDM, honestly scored.",
+    tags: ["AI agents", "root cause", "evidence rules"],
+    learned: "2026-10-19",
+    interactive: true,
+  },
+  {
     id: "software/e-graphs-equality-saturation",
     title: "E-graphs and equality saturation: keep every rewrite, choose later",
     area: "software",
