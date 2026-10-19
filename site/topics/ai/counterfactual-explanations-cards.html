@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Counterfactual explanations: how a card should disagree with you · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+  <style>
+    .cf-quote { font-weight: 500; color: var(--text-primary); }
+    .cf-math { font-family: var(--font-mono); font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; margin-top: var(--space-2); }
+  </style>
+</head>
+<body data-topic-id="ai/counterfactual-explanations-cards">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=ai">AI</a><span class="sep">/</span>
+      <span aria-current="page">Counterfactual explanations</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">AI · Companion lesson</div>
+        <h1 class="ops-display">Counterfactual explanations: how a card should disagree with you</h1>
+        <div class="ops-meta">"If X had been different, your choice would be right": what one study found, how to compute that line from a model, and why it must be judged on correct switches, not more switches · About 15 min · Interactive · Worked example</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-5">AI</span>
+          <span class="ops-tag">explanations</span>
+          <span class="ops-tag">human review</span>
+          <span class="ops-tag">heat treatment</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+
+        <nav class="ops-inset lesson-series" aria-label="Companion lesson">
+          <div class="ops-label">Companion to</div>
+          <ol>
+            <li><a href="automation-bias-human-review.html">Automation bias: design review so "no" is as easy as "yes"</a></li>
+            <li aria-current="step"><strong>Counterfactual explanations: how a card should disagree with you</strong> <span class="ops-meta">you are here</span></li>
+          </ol>
+        </nav>
+
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">When a card contradicts what the crew is doing, give it one line that names <strong>the reading that would have to be different for the crew to be right</strong>, computed from the model and kept inside the safe envelope. Then judge that line on whether people <strong>switch when the card is right and hold when it is wrong</strong>, never on whether they switch more.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A sat-nav that disagrees with your route. "Turn left" gets ignored. "Turn left because traffic is heavy" gets ignored too. "Your route would be quicker if the bridge were open; it's closed, so turn left" makes you picture your own plan failing. That's why it persuades. And it gives you something to check: you can see the bridge. If the bridge is open, you know the sat-nav is wrong.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The study</span><h2 class="ops-title">People switch more for a counterfactual, and only for the AI</h2></div>
+          </div>
+          <p class="lesson-lead">Dai, Keane, Shalloo, Ruelle and Byrne, "People change their decisions when an AI system contradicts them, given a counterfactual explanation", <em>Journal of Psychology and AI</em> 2(1), published 10 October 2026, open access. Every number below was checked against the full article.</p>
+          <p><strong>The task.</strong> The classic "unusual disease" problem (Tversky &amp; Kahneman, 1981). 600 people are at risk. Program A saves 200 for sure. Program B saves everyone with probability 1/3 and nobody with probability 2/3. A matched version used 60 cows on a farm. Both programs have the <strong>same expected value</strong>: 200 lives. Framed as lives saved, most people pick the sure thing. Framed as deaths, most pick the gamble. Participants chose first. Then an AI system, or in some groups a human expert, recommended the opposite, and they chose again. Only people who had made the usual first choice were analysed, so every "switch" is a move away from a strong preference.</p>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Experiment</th><th scope="col">What changed</th><th scope="col">Switched to the recommendation</th></tr></thead>
+            <tbody>
+              <tr><td>1 (n = 242)</td><td>AI vs human expert ("a medical expert")</td><td>AI 23% · expert 50%</td></tr>
+              <tr><td>1b (n = 184)</td><td>"AI app on your phone" vs "well-trained AI model"</td><td>16.5% vs 21.5% (no difference)</td></tr>
+              <tr><td>2a / 2b (n = 297 / 312)</td><td>No first choice; recommendation shown up front</td><td>Non-preferred option chosen: AI 37% · expert 51%</td></tr>
+              <tr><td>3 (n = 348)</td><td>No explanation vs two counterfactuals ("would have been worse if A" / "better if B")</td><td>22% vs 35% / 37%</td></tr>
+              <tr><td>4 (n = 495)</td><td>None vs causal vs evidence vs counterfactual</td><td>25% · 28% · 25% · <strong>42%</strong></td></tr>
+              <tr><td>5a (n = 248)</td><td>AI, none vs counterfactual</td><td>17% → 35%</td></tr>
+              <tr><td>5b (n = 243)</td><td>Human expert, none vs counterfactual</td><td>49% → 53% (no difference)</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <p>Eight experiments, 2,369 analysed participants: the eight samples above add up to exactly that. More people were tested, and those who didn't make the usual first choice were removed before analysis. The explanations were one sentence each. Counterfactual: "It says that in previous cases the outcome would have been worse if Program A had been chosen." Causal: "…the outcome was good because Program B was chosen." Evidence: "It says that it has reviewed previous cases."</p>
+          <p><strong>The authors' mechanism.</strong> A counterfactual makes people hold two possibilities in mind at once: the imagined one (A chosen, bad outcome) and the presupposed facts (B chosen, good outcome). People then see "both sides of the coin". A causal "because" sentence tends to call up only the one possibility it states. The authors also offer, as speculation, a second reading: the counterfactual points at a bad outcome from <em>your</em> preferred choice.</p>
+          <p><strong>Read it carefully.</strong></p>
+          <ul>
+            <li><strong>Counterfactual vs causal was not statistically settled.</strong> In Experiment 4 the counterfactual beat no explanation (p = .003) and the evidence explanation (p = .004). Against the causal one it was "somewhat more" (42% vs 28%, p = .018), which misses the paper's corrected threshold of p &lt; .008. The authors say they interpret it "with caution".</li>
+            <li><strong>Small effects.</strong> Pairwise effect sizes are around r = 0.15 to 0.20. The paper reports that switching seems to top out at about 60%, even for an explained human expert.</li>
+            <li><strong>Crowd participants, a 3-minute hypothetical,</strong> recruited on Prolific and paid £0.45. The design and analysis were not pre-registered. The authors expect domain experts to be even less willing to follow an AI that contradicts them.</li>
+            <li><strong>Outcome counterfactuals, not feature counterfactuals.</strong> The study's sentence says which <em>option</em> would have done worse. It never says which <em>input</em> would have had to differ ("if hardness read 2 HRC higher…"). That second kind is what explainable-AI work usually means by a counterfactual explanation (Wachter et al., 2018), and it is what a plant card would show. Carrying the result over is a reasonable hypothesis, not a finding.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The persuasion caveat</span><h2 class="ops-title">Was the AI ever wrong? No. There was no right answer.</h2></div>
+          </div>
+          <p>Both programs always had equal expected value, and the AI always recommended whichever option the participant hadn't picked. No trial had a correct answer for the AI to get right or wrong. So the study measures <strong>how persuasive</strong> each explanation is. It cannot tell whether a counterfactual helps people follow good advice more than bad advice.</p>
+          <p>That gap matters, because other work suggests explanations can act as a volume knob rather than a filter. Bansal et al. (CHI 2021) found that explanations "increased the chance that humans will accept the AI's recommendation, regardless of its correctness". Schemmer et al. (IUI 2023) measured both sides and found that explanations increased correct reliance on right AI advice but had no significant effect on correctly turning down wrong advice. A line that makes people switch more is only good news if the extra switches land on cards that were right.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Three kinds</span><h2 class="ops-title">Counterfactual, causal, evidence: one card, three lines</h2></div>
+          </div>
+          <p class="lesson-lead">One illustrative carburising card. The last batch of gears came out at 1.00 mm case depth against a 0.90 mm target. The crew plans the usual 240-minute soak. The card disagrees.</p>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Kind</th><th scope="col">What it says</th><th scope="col">The card's line</th></tr></thead>
+            <tbody>
+              <tr><td><span class="term" data-def="Names what would have to be different for another outcome or choice to be right: 'if X had been different, Y'. People tend to hold both the imagined case and the real one in mind.">Counterfactual</span></td><td>What would have to differ for your choice to be right</td><td class="cf-quote">"Your 240-min soak would be right if case depth had read 0.10 mm lower. It read 1.00 mm, so shorten soak to about 192 min."</td></tr>
+              <tr><td><span class="term" data-def="States why: 'Y because X'. People tend to represent only the possibility it describes.">Causal</span></td><td>Why the recommendation follows</td><td class="cf-quote">"Shorten soak to about 192 min, because case depth grows with soak time and the last batch came out 0.10 mm deep."</td></tr>
+              <tr><td><span class="term" data-def="Points to the data behind the advice: 'based on these records'. In the study: 'it has reviewed previous cases'.">Evidence-based</span></td><td>What the advice rests on</td><td class="cf-quote">"Shorten soak to about 192 min. Based on 312 past batches of this part on Furnace 3 (batch log, lab reports)."</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <p>All three carry the same recommendation. Only the counterfactual makes the crew's own plan the subject, and it names a reading (case depth 1.00 mm) that someone can walk over and check. These lines are richer than the study's one-sentence versions. Nobody has tested which of <em>these</em> works better on a shop floor. That's an experiment to run, not a result to cite.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Design rule</span><h2 class="ops-title">A proposed rule for Stamped cards</h2></div>
+          </div>
+          <p>A card that contradicts current practice carries <strong>one counterfactual line</strong>:</p>
+          <ol>
+            <li><strong>It names the reading and the gap.</strong> "…would be right if case depth read 0.10 mm lower; it reads 1.00 mm." The reading must be one the crew can check.</li>
+            <li><strong>It is derived from the model's local sensitivity,</strong> not written by hand or by a language model. The size of the change comes from the <span class="term" data-def="The matrix of partial derivatives ∂yᵢ/∂uⱼ: how much output i moves per small nudge of input j, at the current operating point.">Jacobian</span>, the model's slopes at today's operating point.</li>
+            <li><strong>The action is clipped to the safe operating envelope.</strong> If clipping stops the card from reaching spec, it says so and escalates. It never shows the unclipped number as advice.</li>
+            <li><strong>It is logged:</strong> which line was shown, what the crew did, and the verified outcome later.</li>
+            <li><strong>It is evaluated on appropriate reliance</strong> against verified outcomes. Never on acceptance rate.</li>
+          </ol>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    M["Model slopes"] --> C["Counterfactual step"]
+    E["Safe envelope"] --> K["Clip step"]
+    C --> K
+    K --> L["Card line"]
+    L --> D["Crew decides"]
+    D --> O["Verified outcome"]
+    O --> R["Reliance score"]
+    class K accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The persuasive line is generated from the model and bounded by the envelope. It is scored only after the outcome is known.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · Illustrative numbers</span><h2 class="ops-title">From slopes to a line, by hand</h2></div>
+          </div>
+          <p><strong>One input first: the soak card.</strong> In carburising, case depth grows roughly with the square root of time: <em>d</em> = <em>k</em>√<em>t</em>. Its slope is ∂<em>d</em>/∂<em>t</em> = <em>d</em>/(2<em>t</em>). At <em>t</em> = 240 min and <em>d</em> = 1.00 mm that is 1.00/480 ≈ 0.00208 mm per minute. To move <em>d</em> by −0.10 mm: Δ<em>t</em> ≈ −0.10 / 0.00208 ≈ −48 min, so a 192-min soak. The exact square-root answer is 240 × 0.9² = 194.4 min. The straight-line estimate is off by 2.4 minutes, about 1%, because the step is small. Keep that in mind.</p>
+          <p><strong>Two inputs, two outputs: a mesh-belt hardening furnace.</strong> Symbols:</p>
+          <ul>
+            <li><em>u</em> = (<em>q</em>, <em>v</em>): inputs. <em>q</em> = burner gas flow in m³/h, <em>v</em> = belt speed in mm/min. Today <em>u</em>₀ = (40, 200).</li>
+            <li><em>y</em> = (<em>T</em>, <em>H</em>): outputs. <em>T</em> = part temperature at quench in °C, <em>H</em> = surface hardness in HRC. Measured now: (835, 56). Target <em>y</em>* = (850, 58), with bands 840–860 °C and 57–61 HRC.</li>
+            <li><em>J</em>: the Jacobian, <em>J</em><sub><em>ij</em></sub> = ∂<em>y</em><sub><em>i</em></sub>/∂<em>u</em><sub><em>j</em></sub> at <em>u</em>₀. Near <em>u</em>₀ the model says Δ<em>y</em> ≈ <em>J</em> Δ<em>u</em>.</li>
+          </ul>
+          <p class="lesson-formula"><em>J</em> = [ <em>a</em> <em>b</em> ; <em>c</em> <em>d</em> ] = [ 2.0 &nbsp; −0.10 ; 0.05 &nbsp; −0.02 ]</p>
+          <p>Read the entries in their units. <em>a</em> = +2.0 °C per m³/h: more gas, hotter parts. <em>b</em> = −0.10 °C per mm/min: faster belt, less time in the hot zone. <em>c</em> = +0.05 HRC per m³/h. <em>d</em> = −0.02 HRC per mm/min.</p>
+          <p><strong>Step 1, the gap.</strong> Δ<em>y</em>* = <em>y</em>* − <em>y</em> = (850 − 835, 58 − 56) = (15, 2). This is the counterfactual premise: the crew's settings would be right if temperature read 15 °C higher and hardness 2 HRC higher.</p>
+          <p><strong>Step 2, invert J.</strong> For a 2×2 matrix, <em>J</em>⁻¹ = (1 / (<em>ad</em> − <em>bc</em>)) · [ <em>d</em> &nbsp; −<em>b</em> ; −<em>c</em> &nbsp; <em>a</em> ].</p>
+          <p class="lesson-formula"><em>ad</em> − <em>bc</em> = (2.0)(−0.02) − (−0.10)(0.05) = −0.040 + 0.005 = −0.035<br><em>J</em>⁻¹ = (1/−0.035) · [ −0.02 &nbsp; 0.10 ; −0.05 &nbsp; 2.0 ]<br><em>J</em>⁻¹ = [ 0.571 &nbsp; −2.857 ; 1.429 &nbsp; −57.14 ]</p>
+          <p><strong>Step 3, solve for the step.</strong> Δ<em>u</em> = <em>J</em>⁻¹ Δ<em>y</em>*:</p>
+          <p class="lesson-formula">Δ<em>q</em> = 0.571 × 15 − 2.857 × 2 = 8.571 − 5.714 = <strong>+2.86 m³/h</strong><br>Δ<em>v</em> = 1.429 × 15 − 57.14 × 2 = 21.43 − 114.29 = <strong>−92.9 mm/min</strong></p>
+          <p>Check by multiplying back. <em>T</em>: 2.0 × 2.857 + (−0.10)(−92.86) = 5.71 + 9.29 = 15 ✓. <em>H</em>: 0.05 × 2.857 + (−0.02)(−92.86) = 0.14 + 1.86 = 2.0 ✓.</p>
+          <p><strong>Step 4, clip to the envelope.</strong> Gas must stay between 30 and 50 m³/h. The belt can't go below 150 mm/min (the throughput floor) or above 260. The unclipped belt speed is 200 − 92.9 = 107 mm/min, below the floor, so the belt is clipped to 150 (Δ<em>v</em> = −50). Gas at 42.9 m³/h is inside. This is a simple box clip: each input is held at its limit and the other is left alone. A better solver would re-aim the free input. The widget uses the simple version so you can follow it by hand.</p>
+          <p><strong>Step 5, predict honestly after clipping.</strong></p>
+          <p class="lesson-formula">Δ<em>T</em> = 2.0 × 2.857 + (−0.10)(−50) = 5.71 + 5.00 = 10.7 → 845.7 °C<br>Δ<em>H</em> = 0.05 × 2.857 + (−0.02)(−50) = 0.14 + 1.00 = 1.14 → 57.1 HRC</p>
+          <p><strong>The card's line:</strong> <span class="cf-quote">"Your settings (40 m³/h, 200 mm/min) would be right if hardness read 58 HRC; it reads 56. Slow the belt to 150 mm/min, its floor, and raise gas to 42.9 m³/h. The model expects 57.1 HRC: inside spec, below target."</span></p>
+          <p><strong>Where linearisation breaks.</strong> A slope is a promise about small steps. The unclipped answer asked for a 46% cut in belt speed, far outside where one slope can be trusted: hardness against time-at-heat flattens once the part is fully through-heated. Notice too that <em>ad</em> − <em>bc</em> is small. That means 57 mm/min of belt speed per HRC, so a small error in the model's hardness slopes becomes a big error in the advised step. Two safeguards: cap each step to a trust region, the range over which the slopes were actually checked, then measure and re-linearise. (The widget flags any step above 30% of an input's value. That threshold is only for illustration.) And treat a nearly singular <em>J</em> as a reason to escalate, not to compute harder.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Illustrative furnace</span><h2 class="ops-title" id="sim-title">Try it: the counterfactual calculator</h2></div>
+          </div>
+          <p class="lesson-lead">Same furnace and Jacobian as above. Move the readings and the envelope limits. The chart shows the input plane. Today's settings sit at the grey dot, the unclipped step points to the hollow ring, and the clipped settings are the filled dot inside the shaded envelope. Below it is the line the card would print.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-cf-preset="1">1 · Small correction</button>
+            <button type="button" class="ops-chip" data-cf-preset="2">2 · Worked example</button>
+            <button type="button" class="ops-chip" data-cf-preset="3">3 · Floor relaxed to 100</button>
+            <button type="button" class="ops-chip" data-cf-preset="4">4 · Can't reach spec</button>
+          </div>
+          <div class="lesson-slider"><label for="cf-t">Measured temperature (°C)</label><input id="cf-t" type="range" min="820" max="860" step="0.5" value="835"><output for="cf-t" id="cf-t-out"></output></div>
+          <div class="lesson-slider"><label for="cf-h">Measured hardness (HRC)</label><input id="cf-h" type="range" min="53" max="60" step="0.1" value="56"><output for="cf-h" id="cf-h-out"></output></div>
+          <div class="lesson-slider"><label for="cf-vmin">Belt speed floor (mm/min)</label><input id="cf-vmin" type="range" min="100" max="200" step="5" value="150"><output for="cf-vmin" id="cf-vmin-out"></output></div>
+          <div class="lesson-slider"><label for="cf-qmax">Gas flow ceiling (m³/h)</label><input id="cf-qmax" type="range" min="42" max="60" step="1" value="50"><output for="cf-qmax" id="cf-qmax-out"></output></div>
+          <canvas class="lesson-chart" id="cf-canvas" role="img" aria-label="Input plane of gas flow against belt speed, showing the safe envelope, today's settings, the unclipped counterfactual step and the clipped settings"></canvas>
+          <div class="lesson-readout" id="cf-readout" aria-live="polite"></div>
+          <p class="cf-math" id="cf-math"></p>
+          <div class="ops-kpis lesson-kpis" id="cf-kpis"></div>
+          <div class="ops-inset" style="margin-top: var(--space-5)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Small correction:</strong> hardness 0.5 HRC low. The step (belt to 174 mm/min, gas a touch lower) stays inside the envelope and the model expects to land on target.</li>
+              <li><strong>Worked example:</strong> the step above. The belt hits its 150 floor, and the card honestly predicts 57.1 HRC, not 58.</li>
+              <li><strong>Floor relaxed:</strong> with a 100 mm/min floor nothing clips, and the line promises 58.0 HRC with a 46% cut in belt speed. The arithmetic is fine. The promise isn't, because one slope can't carry a step that big, so the card flags it.</li>
+              <li><strong>Can't reach spec:</strong> 4 HRC low. The unclipped answer stops the belt entirely (Δ<em>v</em> = −200), which is nonsense. Even clipped, the model expects 55 HRC. The card says so and escalates instead of pushing.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Measuring it</span><h2 class="ops-title">Appropriate reliance, not acceptance</h2></div>
+          </div>
+          <p><span class="term" data-def="Following advice when it is right and declining it when it is wrong (Lee &amp; See, 2004; Schemmer et al., 2023).">Appropriate reliance</span> means switching when the card was right and holding when it was wrong (Lee &amp; See, 2004). Schemmer et al. (2023) split it into two numbers. Their definitions cover cases where the person's first choice and the AI's advice differ in correctness. On a contradicting card with two options, that is every case: if the card is right, the crew's current practice was wrong, and vice versa. So the two numbers simplify:</p>
+          <p class="lesson-formula"><span class="term" data-def="Relative AI reliance, Schemmer et al. (2023): of the cases where the AI was right and the person started wrong, the share where they switched to the AI.">RAIR</span> = P(switch | card right) &nbsp;&nbsp; <span class="term" data-def="Relative self-reliance, Schemmer et al. (2023): of the cases where the AI was wrong and the person started right, the share where they kept their own answer.">RSR</span> = P(hold | card wrong)</p>
+          <p>Acceptance rate blends the two and weights them by how often the card is right. It rises if people switch more on right cards (good) or on wrong cards (bad), and it can't tell you which. Report RAIR and RSR side by side, per card type and per explanation style.</p>
+          <p><strong>The hard part is knowing which cards were right.</strong> You only see the outcome of what was actually done. If the crew held, you never see what the card's setting would have produced. Three ways in, all from the earlier lessons:</p>
+          <ul>
+            <li><strong>Seeded audit cards</strong> with known answers, some right and some deliberately wrong, as in the <a href="automation-bias-human-review.html">automation-bias lesson</a>. They give RAIR and RSR directly.</li>
+            <li><strong>Later evidence:</strong> the lab result on a held batch shows whether the crew's setting actually met spec.</li>
+            <li><strong>Randomised explanation styles with logged propensities.</strong> Show style A or B at random, log the probability, and compare styles on verified outcomes with the estimators from the <a href="contextual-bandits-accept-decline.html">contextual bandits lesson</a>. That is how you A/B test a counterfactual line. The reward is "decision turned out right", never "accepted".</li>
+          </ul>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="rel-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Illustrative rates</span><h2 class="ops-title" id="rel-title">Try it: the reliance matrix</h2></div>
+          </div>
+          <p class="lesson-lead">100 cards that contradict the crew. Set how often the card is right when it disagrees, and pick an explanation style. "Persuasive" multiplies every switch by about 1.7, roughly the lift the study saw (22% to 37%), right card or not. "Checkable" lifts switches on right cards similarly, but on wrong cards the stated reading is visibly off, so fewer people switch. The style rates are invented to show the mechanism.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-rl-preset="1">1 · No explanation</button>
+            <button type="button" class="ops-chip" data-rl-preset="2">2 · Persuasive counterfactual</button>
+            <button type="button" class="ops-chip" data-rl-preset="3">3 · Checkable counterfactual</button>
+            <button type="button" class="ops-chip" data-rl-preset="4">4 · Persuasive, card right 30%</button>
+          </div>
+          <div class="lesson-controls">
+            <div class="ops-label">Explanation style</div>
+            <div class="ops-actions" role="group" aria-label="Explanation style">
+              <button type="button" class="ops-chip" data-style="none">No explanation</button>
+              <button type="button" class="ops-chip" data-style="persuasive">Persuasive</button>
+              <button type="button" class="ops-chip" data-style="checkable">Checkable</button>
+            </div>
+          </div>
+          <div class="lesson-slider"><label for="rl-p">Card right when it disagrees</label><input id="rl-p" type="range" min="0.1" max="0.9" step="0.05" value="0.7"><output for="rl-p" id="rl-p-out"></output></div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table" id="rl-table">
+            <thead><tr><th scope="col">Out of 100 cards</th><th scope="col">Crew switched</th><th scope="col">Crew held</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          </div>
+          <div class="lesson-readout" id="rl-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="rl-kpis"></div>
+          <div class="ops-inset" style="margin-top: var(--space-5)">
+            <div class="ops-label">What the presets show (card right 70% unless stated)</div>
+            <ul>
+              <li><strong>No explanation:</strong> 27% acceptance. Final decisions are right 45% of the time, worse than simply following every card (70%).</li>
+              <li><strong>Persuasive:</strong> acceptance jumps to 46% and right decisions to 56%. Looks great. But RSR fell from 80% to 66%: more wrong cards got followed too.</li>
+              <li><strong>Checkable:</strong> acceptance is lower than persuasive (40%), yet right decisions are higher (61%), because RSR rose to 85%. Lower acceptance, better plant.</li>
+              <li><strong>Persuasive, card right 30%:</strong> acceptance still rises (23% → 39%), but right decisions <em>fall</em> from 65% to 62%. The same line that helped a good model now spreads a bad model's mistakes. Acceptance went up in every one of these cases.</li>
+            </ul>
+          </div>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the sat-nav picture breaks
+          </div>
+          <ul>
+            <li><strong>The bridge may not be checkable.</strong> A counterfactual that names a model-internal score ("risk index would need to be 0.3 lower") persuades without giving the crew anything to verify. Name physical readings.</li>
+            <li><strong>One line hides the other inputs.</strong> Many different changes could flip the advice. The line shows one, chosen by the model's slopes and the envelope, and the crew may read it as <em>the</em> cause.</li>
+            <li><strong>The slope is local.</strong> The further the step, the less the line means. Big steps need a trust region and a second look, not more decimal places.</li>
+            <li><strong>Lab persuasion isn't plant behaviour.</strong> The study used crowd participants and a hypothetical with no stakes. Expert crews with a stake in their own practice may respond quite differently. That's why the rule says measure it.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">After adding counterfactual lines, acceptance of contradicting cards rose from 25% to 42%. What can you conclude?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Acceptance rises if people follow more right cards or more wrong ones. The reliance matrix shows it rising while decisions got worse.">The cards are now more useful</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Only that the line persuades. Split the switches by verified outcome: RAIR (switch when right) and RSR (hold when wrong). If RSR fell, the line is spreading the model's mistakes.">The line persuades; whether it helps needs RAIR and RSR on verified outcomes</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That's exactly the reading the study can't support: it had no right answers, so it measured persuasion only.">The study's result has replicated in the plant</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">In the study, the AI recommended the gamble to people who had picked the sure thing. Was the AI wrong?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Risk preference isn't an error. Both programs save 200 lives in expectation.">Yes, the sure thing is safer</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Neither option was better: both had an expected value of 200 lives. With no right answer, the study can't say whether counterfactuals help people follow good advice more than bad advice.">Neither: both options had equal expected value</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The AI wasn't more often right or wrong in some trials; there was no correct option in any trial.">Sometimes, in about half the trials</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">The solved step says slow the belt by 93 mm/min, but the envelope floor only allows 50. What should the card print?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That's advice the plant must not follow. A card never shows an action outside the safe envelope.">The full −93 mm/min, flagged as "ideal"</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Clip, recompute with J, and say what the clipped step achieves (57.1 HRC, inside spec, below target). If the clipped prediction is still out of spec, escalate rather than persuade.">The clipped step and an honest prediction of where it lands</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Hiding the shortfall is how a persuasive line becomes a misleading one. The crew should know the card expects 57.1, not 58.">The clipped step, still promising 58 HRC</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">ad − bc for the furnace's J is only −0.035. Why should that worry you?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="A nearly singular J means small output gaps need big input changes (57 mm/min per HRC here), and small errors in the slopes blow up in the advised step. Cap the step, re-measure, or escalate.">Small slope errors become big advised steps</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The determinant's size says how sensitive the inverse is, not whether the inputs affect the outputs. Here they clearly do.">It means the inputs barely matter</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Units change the number but not the problem. The steps in mm/min per HRC stay large.">It doesn't; it's just a units artefact</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Counterfactuals from a non-linear model: constrained optimisation instead of J⁻¹</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the counterfactual explanations lesson: computing feature counterfactuals from a non-linear model with constrained optimisation and a trust region">Copy prompt</button></li>
+            <li><span>Designing the A/B test of explanation styles on verified outcomes</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the counterfactual explanations lesson: designing an A/B or bandit test of card explanation styles scored on appropriate reliance">Copy prompt</button></li>
+            <li><span>Which input should the line name when several could flip the advice?</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the counterfactual explanations lesson: choosing which input a counterfactual names (sparsity, actionability, plausibility)">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul>
+            <li><a href="https://doi.org/10.1080/29974100.2026.2730738">Dai, Keane, Shalloo, Ruelle &amp; Byrne, "People change their decisions when an AI system contradicts them, given a counterfactual explanation", Journal of Psychology and AI 2(1), 2026</a>. Open access (CC BY 4.0). Every study number on this page. Data: <a href="https://osf.io/frhk9/">osf.io/frhk9</a>.</li>
+            <li><a href="https://doi.org/10.1126/science.7455683">Tversky &amp; Kahneman, "The framing of decisions and the psychology of choice", Science 211(4481), 1981</a>. The disease problem.</li>
+            <li><a href="https://arxiv.org/abs/1711.00399">Wachter, Mittelstadt &amp; Russell, "Counterfactual explanations without opening the black box: automated decisions and the GDPR", Harvard Journal of Law &amp; Technology, 2018</a>. Feature counterfactuals.</li>
+            <li><a href="https://doi.org/10.1145/3581641.3584066">Schemmer, Kuehl, Benz, Bartos &amp; Satzger, "Appropriate reliance on AI advice: conceptualization and the effect of explanations", IUI 2023</a>. RAIR and RSR.</li>
+            <li><a href="https://doi.org/10.1145/3411764.3445717">Bansal et al., "Does the whole exceed its parts? The effect of AI explanations on complementary team performance", CHI 2021</a>.</li>
+            <li><a href="https://doi.org/10.1518/hfes.46.1.50_30392">Lee &amp; See, "Trust in automation: designing for appropriate reliance", Human Factors 46(1), 2004</a>.</li>
+          </ul>
+          <p class="ops-meta">The furnace, its Jacobian, the soak card and the explanation-style rates are invented for teaching.</p>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Counterfactual explanation</strong></td><td>"If X had been different, Y": names what would have to change for another choice to be right.</td></tr>
+              <tr><td><strong>Causal explanation</strong></td><td>"Y because X": says why, describing only what happened.</td></tr>
+              <tr><td><strong>Evidence-based explanation</strong></td><td>Points to the records the advice rests on.</td></tr>
+              <tr><td><strong>Outcome vs feature counterfactual</strong></td><td>Which option would have done worse, vs which input would have had to differ.</td></tr>
+              <tr><td><strong>Jacobian</strong></td><td>Matrix of slopes ∂yᵢ/∂uⱼ at the current operating point.</td></tr>
+              <tr><td><strong>Safe operating envelope</strong></td><td>The limits every input must stay inside, whatever the model says.</td></tr>
+              <tr><td><strong>Trust region</strong></td><td>The step size within which a local slope is believed.</td></tr>
+              <tr><td><strong>Appropriate reliance</strong></td><td>Switching when the advice is right, holding when it is wrong.</td></tr>
+              <tr><td><strong>RAIR / RSR</strong></td><td>Share switching when the AI is right / share holding when it is wrong.</td></tr>
+              <tr><td><strong>Expected value</strong></td><td>Probability-weighted average outcome; equal for both programs in the study.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <nav class="lesson-pager" aria-label="Companion lesson">
+          <a class="ops-btn ops-btn--secondary" href="automation-bias-human-review.html">← Automation bias: design review so "no" is as easy as "yes"</a>
+          <span></span>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-19</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the counterfactual explanations lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/cfx-sim.js"></script>
+<script>
+(function () {
+  const S = window.CfxSim, t = window.Learning.token;
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function kpi(label, value, meta, kind, word) {
+    const k = el("div", "ops-kpi");
+    k.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value));
+    const m = el("div", "ops-meta"); if (kind) m.append(tag(kind, word), " "); m.append(meta); k.append(m);
+    return k;
+  }
+  const f1 = (x) => (Math.round(x * 10) / 10).toFixed(1), sg = (x, d) => { const a = Math.abs(x).toFixed(d); return (Number(a) === 0 ? "±" : x > 0 ? "+" : "−") + a; };
+  const pct = (x) => Math.round(x * 100) + "%";
+
+  // ---- Counterfactual calculator ----
+  const CF = { 1: [848, 57.5, 150, 50], 2: [835, 56, 150, 50], 3: [835, 56, 100, 50], 4: [830, 54, 150, 50] };
+  const ids = ["cf-t", "cf-h", "cf-vmin", "cf-qmax"], inputs = ids.map((i) => document.getElementById(i));
+  const canvas = document.getElementById("cf-canvas"), ctx = canvas.getContext("2d");
+  const X = [28, 62], Y = [60, 270];
+
+  function drawCf(r, env) {
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = Math.max(240, Math.min(320, w * 0.55));
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const pad = { l: 44, r: 12, t: 26, b: 36 };
+    const x = (q) => pad.l + ((Math.max(X[0], Math.min(X[1], q)) - X[0]) / (X[1] - X[0])) * (w - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - (Math.max(Y[0], Math.min(Y[1], v)) - Y[0]) / (Y[1] - Y[0])) * (h - pad.t - pad.b);
+    ctx.font = `400 12px ${t("--font-sans")}`; ctx.fillStyle = t("--text-muted"); ctx.strokeStyle = t("--border"); ctx.lineWidth = 1;
+    for (let q = 30; q <= 60; q += 10) { ctx.beginPath(); ctx.moveTo(Math.round(x(q)) + 0.5, pad.t); ctx.lineTo(Math.round(x(q)) + 0.5, h - pad.b); ctx.stroke(); ctx.fillText(String(q), x(q) - 7, h - pad.b + 15); }
+    for (let v = 100; v <= 250; v += 50) { ctx.beginPath(); ctx.moveTo(pad.l, Math.round(y(v)) + 0.5); ctx.lineTo(w - pad.r, Math.round(y(v)) + 0.5); ctx.stroke(); ctx.fillText(String(v), 6, y(v) + 4); }
+    ctx.fillText("gas flow (m³/h) →", pad.l, h - 4);
+    // envelope
+    ctx.fillStyle = t("--accent-500"); ctx.globalAlpha = 0.12;
+    ctx.fillRect(x(env.qMin), y(env.vMax), x(env.qMax) - x(env.qMin), y(env.vMin) - y(env.vMax));
+    ctx.globalAlpha = 1; ctx.strokeStyle = t("--accent-500"); ctx.setLineDash([5, 4]);
+    ctx.strokeRect(x(env.qMin), y(env.vMax), x(env.qMax) - x(env.qMin), y(env.vMin) - y(env.vMax)); ctx.setLineDash([]);
+    ctx.fillStyle = t("--accent-700"); ctx.font = `600 12px ${t("--font-sans")}`; ctx.fillText("safe envelope", x(env.qMin) + 6, y(env.vMax) + 16);
+    ctx.fillStyle = t("--text-muted"); ctx.font = `400 12px ${t("--font-sans")}`; ctx.fillText("belt speed (mm/min) ↑", pad.l, 14);
+    const p0 = [x(S.U0.q), y(S.U0.v)], pr = [x(r.rawU.q), y(r.rawU.v)], pc = [x(r.u.q), y(r.u.v)];
+    const off = r.rawU.q < X[0] || r.rawU.q > X[1] || r.rawU.v < Y[0] || r.rawU.v > Y[1];
+    ctx.strokeStyle = t("--text-muted"); ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...pr); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = t("--cat-2"); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr[0], pr[1], 6, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = t("--cat-2"); ctx.font = `600 12px ${t("--font-sans")}`;
+    const lbl = off ? "unclipped (off chart)" : "unclipped";
+    ctx.fillText(lbl, Math.min(pr[0] + 9, w - pad.r - ctx.measureText(lbl).width), Math.max(pr[1] + 4, pad.t + 24));
+    ctx.strokeStyle = t("--accent-500"); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...pc); ctx.stroke();
+    ctx.fillStyle = t("--chart-muted"); ctx.beginPath(); ctx.arc(p0[0], p0[1], 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = t("--text-secondary"); ctx.fillText("today", p0[0] + 8, p0[1] - 6);
+    ctx.fillStyle = t("--accent-500"); ctx.beginPath(); ctx.arc(pc[0], pc[1], 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = t("--surface"); ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  function renderCf() {
+    const [T, H, vMin, qMax] = inputs.map((i) => Number(i.value));
+    const env = { qMin: 30, qMax, vMin, vMax: 260 };
+    const r = S.solve(T, H, env);
+    drawCf(r, env);
+    document.getElementById("cf-t-out").textContent = f1(T);
+    document.getElementById("cf-h-out").textContent = f1(H);
+    document.getElementById("cf-vmin-out").textContent = String(vMin);
+    document.getElementById("cf-qmax-out").textContent = String(qMax);
+    const word = r.kind === "success" ? (r.onTarget ? "On target" : "Reachable") : r.kind === "warning" ? (r.bigStep ? "Step too big" : "Clipped, in spec") : "Escalate";
+    document.getElementById("cf-readout").replaceChildren(tag(r.kind, word), el("span", "cf-quote", " \u201c" + r.line + "\u201d"));
+    document.getElementById("cf-math").textContent = `Δy* = (${sg(r.dy[0], 1)}, ${sg(r.dy[1], 1)}) → Δu = J⁻¹Δy* = (${sg(r.raw[0], 2)} m³/h, ${sg(r.raw[1], 1)} mm/min) → clipped (${sg(r.du[0], 2)}, ${sg(r.du[1], 1)})`;
+    const clip = [r.clipped.v ? "belt" : "", r.clipped.q ? "gas" : ""].filter(Boolean).join(" + ") || "nothing";
+    document.getElementById("cf-kpis").replaceChildren(
+      kpi("Unclipped step", `${sg(r.raw[1], 0)} mm/min`, `belt; gas ${sg(r.raw[0], 1)} m³/h`),
+      kpi("Clipped settings", `${Math.round(r.u.v)} · ${f1(r.u.q)}`, `belt mm/min · gas m³/h; clipped: ${clip}`, clip === "nothing" ? "success" : "warning", clip === "nothing" ? "Inside" : "Clipped"),
+      kpi("Model expects", `${f1(r.pred.H)} HRC`, `${f1(r.pred.T)} °C`, r.inSpec ? "success" : "critical", r.inSpec ? "In spec" : "Out of spec"));
+  }
+  document.querySelectorAll("[data-cf-preset]").forEach((c) => c.addEventListener("click", () => {
+    CF[c.dataset.cfPreset].forEach((v, i) => (inputs[i].value = v));
+    document.querySelectorAll("[data-cf-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === c)));
+    renderCf();
+  }));
+  inputs.forEach((i) => i.addEventListener("input", () => { document.querySelectorAll("[data-cf-preset]").forEach((b) => b.setAttribute("aria-pressed", "false")); renderCf(); }));
+
+  // ---- Reliance matrix ----
+  const RL = { 1: ["none", 0.7], 2: ["persuasive", 0.7], 3: ["checkable", 0.7], 4: ["persuasive", 0.3] };
+  const rl = { style: "none", p: 0.7 }, pIn = document.getElementById("rl-p");
+  function renderRl() {
+    const r = S.reliance(rl.p, rl.style), base = S.reliance(rl.p, "none");
+    const n0 = (x) => String(Math.round(x));
+    const body = document.querySelector("#rl-table tbody");
+    const row = (label, a, ka, b, kb) => { const tr = el("tr"); const c1 = el("td"), c2 = el("td"); c1.append(tag(ka[0], ka[1]), " ", n0(a)); c2.append(tag(kb[0], kb[1]), " ", n0(b)); tr.append(el("td", "", label), c1, c2); return tr; };
+    body.replaceChildren(
+      row(`Card right (${n0(r.n * rl.p)})`, r.switchRight, ["success", "Good switch"], r.holdRight, ["warning", "Missed"]),
+      row(`Card wrong (${n0(r.n * (1 - rl.p))})`, r.switchWrong, ["critical", "Bad switch"], r.holdWrong, ["success", "Good hold"]));
+    document.getElementById("rl-p-out").textContent = pct(rl.p);
+    const better = r.finalCorrect > base.finalCorrect + 0.004, worse = r.finalCorrect < base.finalCorrect - 0.004;
+    const kind = rl.style === "none" ? "info" : better ? "success" : worse ? "critical" : "warning";
+    const word = rl.style === "none" ? "Baseline" : better ? "Helps" : worse ? "Hurts" : "No change";
+    document.getElementById("rl-readout").replaceChildren(tag(kind, word), el("span", "",
+      ` ${S.STYLES[rl.style].label}: acceptance ${pct(r.acceptance)} (no explanation: ${pct(base.acceptance)}); decisions right ${pct(r.finalCorrect)} (no explanation: ${pct(base.finalCorrect)}).`));
+    document.getElementById("rl-kpis").replaceChildren(
+      kpi("Acceptance", pct(r.acceptance), "what a dashboard shows"),
+      kpi("RAIR", pct(r.rair), "switch when card right"),
+      kpi("RSR", pct(r.rsr), "hold when card wrong", r.rsr < 0.75 ? "warning" : "success", r.rsr < 0.75 ? "Low" : "OK"),
+      kpi("Decisions right", pct(r.finalCorrect), `crew alone ${pct(r.operatorAlone)} · always follow ${pct(r.alwaysFollow)}`));
+    document.querySelectorAll("[data-style]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.style === rl.style)));
+  }
+  document.querySelectorAll("[data-rl-preset]").forEach((c) => c.addEventListener("click", () => {
+    [rl.style, rl.p] = RL[c.dataset.rlPreset]; pIn.value = rl.p;
+    document.querySelectorAll("[data-rl-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === c)));
+    renderRl();
+  }));
+  const clearRl = () => document.querySelectorAll("[data-rl-preset]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+  document.querySelectorAll("[data-style]").forEach((c) => c.addEventListener("click", () => { rl.style = c.dataset.style; clearRl(); renderRl(); }));
+  pIn.addEventListener("input", () => { rl.p = Number(pIn.value); clearRl(); renderRl(); });
+
+  window.addEventListener("resize", () => { renderCf(); renderRl(); });
+  document.fonts.ready.then(renderCf);
+  document.querySelector('[data-cf-preset="2"]').click();
+  document.querySelector('[data-rl-preset="1"]').click();
+})();
+</script>
+</body>
+</html>
