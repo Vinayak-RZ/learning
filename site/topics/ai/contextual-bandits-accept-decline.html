@@ -217,19 +217,19 @@ flowchart LR
 
         <section class="ops-section lesson-prose">
           <div class="ops-section__header">
-            <div><span class="ops-label">For Stamped</span><h2 class="ops-title">Mapping to the capability map</h2></div>
+            <div><span class="ops-label">For Stamped</span><h2 class="ops-title">What this asks of a recommendation product</h2></div>
           </div>
-          <p>The AL1 recommend cards are bandit feedback. The capability names below come from Stamped's capability map (C01–C48, research package, October 2026), and the design implications come from the 16 Oct tech-innovation scan.</p>
+          <p>Recommendation cards that operators accept or decline are bandit feedback. Here is what that asks of each part of the product.</p>
           <div class="lesson-table-wrap">
             <table class="ops-table">
-              <thead><tr><th scope="col">Code</th><th scope="col">Capability</th><th scope="col">What this lesson asks of it</th></tr></thead>
+              <thead><tr><th scope="col">Part of the product</th><th scope="col">What this lesson asks of it</th></tr></thead>
               <tbody>
-                <tr><td><strong>C31</strong></td><td>Operator messages and card lifecycle</td><td>Each card is one arm in one context. Stamp it with policy version and propensity when it is created, before delivery.</td></tr>
-                <tr><td><strong>C33</strong></td><td>Operator feedback capture</td><td>Accept / defer / reject <em>with reason</em>, the adjusted action as a noisy preferred arm, a flag for whether it was asked, and a short "why". Override capture at the machine is what fills the gap when nobody answers.</td></tr>
-                <tr><td><strong>C35</strong></td><td>Autonomy policy and gating</td><td>The envelope is the safe action set, per action class and asset. Exploration happens only inside it, and a person grants it.</td></tr>
-                <tr><td><strong>C40</strong></td><td>Learning loop</td><td>Update from verified outcomes weighted by logged propensities, not from accept rate. Evaluate new policies offline with IPS / SNIPS before shadow or live.</td></tr>
-                <tr><td><strong>C46</strong></td><td>Predictive safety filter</td><td>The outer shell on every proposal source, including explored arms. Arm D in the sim is what it must stop.</td></tr>
-                <tr><td><strong>C48</strong></td><td>Action and intervention log</td><td>The append-only home for card, propensity, gate, override and outcome. That makes offline evaluation and later causal claims possible.</td></tr>
+                <tr><td><strong>The recommendation card and its lifecycle</strong></td><td>Each card is one arm in one context. Stamp it with policy version and propensity when it is created, before delivery.</td></tr>
+                <tr><td><strong>The review step (operator feedback)</strong></td><td>Accept / defer / reject <em>with reason</em>, the adjusted action as a noisy preferred arm, a flag for whether it was asked, and a short "why". Override capture at the machine is what fills the gap when nobody answers.</td></tr>
+                <tr><td><strong>Autonomy limits</strong></td><td>The envelope is the safe action set, per action class and asset. Exploration happens only inside it, and a person grants it.</td></tr>
+                <tr><td><strong>The learning loop</strong></td><td>Update from verified outcomes weighted by logged propensities, not from accept rate. Evaluate new policies offline with IPS / SNIPS before shadow or live.</td></tr>
+                <tr><td><strong>The safety filter</strong></td><td>The outer shell on every proposal source, including explored arms. Arm D in the sim is what it must stop.</td></tr>
+                <tr><td><strong>The action log</strong></td><td>The append-only home for card, propensity, gate, override and outcome. That makes offline evaluation and later causal claims possible.</td></tr>
               </tbody>
             </table>
           </div>
@@ -311,7 +311,7 @@ flowchart LR
             <li>"Derive why IPS is unbiased when π₀ &gt; 0 wherever π₁ &gt; 0, then show where the proof breaks for preset 7."</li>
             <li>"Explain doubly robust estimation for a card loop and when it beats IPS."</li>
             <li>"How would I pick a safe exploration rate (ε inside the safe set) for a furnace that runs 20 loads a day?"</li>
-            <li>"Walk through the revealing-action idea from Agarwal et al. 2023 and design a random 'what would you do?' prompt for AL1 cards."</li>
+            <li>"Walk through the revealing-action idea from Agarwal et al. 2023 and design a random 'what would you do?' prompt for recommendation cards."</li>
           </ul>
         </section>
 
