@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Base rates and alarm precision · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="ai/base-rates-and-alarm-precision">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=ai">AI</a><span class="sep">/</span>
+      <span aria-current="page">Base rates and alarm precision</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">AI · Lesson</div>
+        <h1 class="ops-display">Base rates and alarm precision: why a good detector can be mostly wrong</h1>
+        <div class="ops-meta">Sensitivity, false-alarm rate, precision and the Bayes rule that ties them together; why rare events turn good detectors into noise; and how blank tests and an alarm budget keep you honest · About 12 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-5">AI</span>
+          <span class="ops-tag">evaluation</span>
+          <span class="ops-tag">alarms</span>
+          <span class="ops-tag">statistics</span>
+          <span class="ops-tag">manufacturing</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">When the thing you are looking for is rare, even a small false-alarm rate on the huge pile of normal cases produces more alarms than the real events do, so most alarms are false; you find out how many by testing the detector on known-clean "blanks" and you control it by budgeting false alarms per shift, not by chasing sensitivity.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A smoke detector in a kitchen. It catches almost every real fire. It also goes off a little when someone makes toast. Real fires happen once in years; toast happens every morning. So almost every time it beeps, it's toast, and the family starts ignoring it. The detector isn't bad. The fires are just rare and the toast isn't.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Take a vision system that checks steel coils for a surface defect. About 2 coils in 100 really have it. The system flags 90% of the bad ones and wrongly flags 5% of the good ones. Sounds good. When it flags a coil, what are the odds the coil is really bad?</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Sort every check into four boxes.</strong> Real defect and flagged (a <span class="term" data-def="A real event that the detector flagged. A hit.">true positive</span>); real defect, not flagged (a <span class="term" data-def="A real event the detector missed.">false negative</span>); good coil flagged (a <span class="term" data-def="A normal case the detector flagged anyway. A false alarm.">false positive</span>); good coil, not flagged (a <span class="term" data-def="A normal case the detector correctly left alone.">true negative</span>). The four counts together are the <span class="term" data-def="A 2 × 2 table of true positives, false negatives, false positives and true negatives. Every detection score is built from it.">confusion matrix</span>.</li>
+            <li><span class="ops-label">Step 2</span><strong>Name the two rates the vendor quotes.</strong> <span class="term" data-def="Of the real events, the share the detector flags. Also called recall or true positive rate. Here 90%.">Sensitivity</span> looks only at the bad coils: 90% flagged. The <span class="term" data-def="Of the normal cases, the share the detector wrongly flags. FPR = 1 − specificity. Here 5%.">false-alarm rate (FPR)</span> looks only at the good coils: 5% flagged. Its complement, 95%, is the <span class="term" data-def="Of the normal cases, the share the detector correctly leaves alone. Specificity = 1 − FPR.">specificity</span>. Neither number depends on how common defects are.</li>
+            <li><span class="ops-label">Step 3</span><strong>Ask the operator's question instead.</strong> The operator sees an alarm and wants to know how often it's real. That is <span class="term" data-def="Of the alarms, the share that are real events. Also called positive predictive value (PPV). This is the number an operator lives with.">precision</span>, and it does depend on how common defects are: the <span class="term" data-def="How common the real event is among all checks: here 2% of coils are rejects. Also called prevalence.">base rate</span>.</li>
+            <li><span class="ops-label">Step 4</span><strong>Count, don't multiply.</strong> Picture 1,000 coils. 20 are bad; the system flags 18 of them. 980 are good; 5% of those, 49, get flagged too. That's 67 alarms, and 18 are real: 18 / 67 ≈ 27%. Writing it as counts of a concrete group is a <span class="term" data-def="Expressing probabilities as counts out of a concrete group ('18 of 67 alarms'), which people reason about far better than with percentages (Gigerenzer &amp; Hoffrage, 1995).">natural frequency</span>, and it makes Bayes' rule obvious.</li>
+            <li><span class="ops-label">Step 5</span><strong>See why false alarms win.</strong> The 5% applies to the 980 good coils; the 90% applies to only 20 bad ones. As defects get rarer, the good pile grows and its 5% swamps the real alarms. Halving the FPR helps far more than raising sensitivity.</li>
+            <li><span class="ops-label">Step 6</span><strong>Measure the FPR on blanks.</strong> The vendor's 5% came from their data. Yours may differ. Run the detector on periods you know were clean, a <span class="term" data-def="Running a detector on cases known to contain no event (a blank control), so every alarm is a false one. It measures the false-alarm rate directly.">blank test</span>, and count the alarms. Every one is false by construction.</li>
+            <li><span class="ops-label">Step 7</span><strong>Budget the alarms.</strong> Decide how many false alarms per shift people can act on, set the threshold to hit that on the blanks, and report precision at your plant's real reject rate. The <a href="conformal-prediction-under-drift.html">conformal prediction lesson</a> shows how to keep that budget honest as the plant drifts.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">1,000 coils, followed through the detector</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    A["1,000 coils"] --> B["20 bad"]
+    A --> G["980 good"]
+    B -->|90% flagged| TP["18 real alarms"]
+    B -->|10% missed| FN["2 missed"]
+    G -->|5% flagged| FP["49 false alarms"]
+    G -->|95% passed| TN["931 passed"]
+    TP --> P{"67 alarms:<br/>18 real ≈ 27%"}
+    FP --> P
+    class P accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The highlighted box is precision. The two arrows feeding it come from very different piles: 90% of a small pile and 5% of a big one. That imbalance is the whole lesson.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Arithmetic, not data</span><h2 class="ops-title" id="sim-title">Try it: how many alarms are real?</h2></div>
+          </div>
+          <p class="lesson-lead">The curve shows precision as the event gets rarer, for this detector (blue) and the same detector with a five-times-lower false-alarm rate (grey). The dot is where you are. The grid below is 1,000 checks, coloured by box. Try the presets in order, then move the dials.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-br-preset="textbook">1 · Textbook: 1 in 20</button>
+            <button type="button" class="ops-chip" data-br-preset="plant">2 · Plant: 2% rejects</button>
+            <button type="button" class="ops-chip" data-br-preset="rare">3 · Rare fault, great detector</button>
+            <button type="button" class="ops-chip" data-br-preset="lowfpr">4 · Plant, FPR 1%</button>
+            <button type="button" class="ops-chip" data-br-preset="drift">5 · Reject rate rises to 5%</button>
+          </div>
+          <canvas class="lesson-chart" id="br-curve" role="img" aria-label="Precision against prevalence on a log scale, for the current detector and one with a five times lower false-alarm rate"></canvas>
+          <canvas class="lesson-chart" id="br-grid" role="img" aria-label="A grid of 1,000 checks coloured as true positives, false positives, missed events and true negatives" style="margin-top: var(--space-3)"></canvas>
+          <div class="lesson-readout" id="br-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="br-kpis"></div>
+          <div class="lesson-slider">
+            <label for="br-prev">Prevalence</label>
+            <input id="br-prev" type="range" min="0" max="100" step="1" value="50">
+            <output for="br-prev" id="br-prev-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="br-sens">Sensitivity</label>
+            <input id="br-sens" type="range" min="0.5" max="1" step="0.01" value="0.9">
+            <output for="br-sens" id="br-sens-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="br-fpr">False-alarm rate</label>
+            <input id="br-fpr" type="range" min="0.002" max="0.2" step="0.002" value="0.05">
+            <output for="br-fpr" id="br-fpr-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="br-n">Checks per shift</label>
+            <input id="br-n" type="range" min="60" max="1440" step="60" value="480">
+            <output for="br-n" id="br-n-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Textbook, 1 in 20:</strong> 95% sensitivity, 10% FPR. Of 1,000 checks, 47.5 of the 50 real events are caught, but 95 of the 950 normal ones alarm too. Precision is one third.</li>
+              <li><strong>Plant, 2% rejects:</strong> 90% sensitivity, 5% FPR. 18 real alarms and 49 false per 1,000: precision 27%. At 480 checks a shift that's about 32 alarms, of which about 9 are real.</li>
+              <li><strong>Rare fault, great detector:</strong> 99% sensitivity, 1% FPR, but the fault is 1 in 1,000. Precision 9%: about 5 alarms a shift, and on average only one real fault every two shifts.</li>
+              <li><strong>Plant, FPR 1%:</strong> same sensitivity, false-alarm rate cut five-fold. Precision jumps from 27% to 65% and alarms drop from 32 to 13 a shift. That is where the leverage is.</li>
+              <li><strong>Reject rate rises to 5%:</strong> exactly the same detector, but the line is having a bad week. Precision climbs to 49%. Nobody improved the model; the base rate moved. It falls just as silently when quality improves (1% rejects: 15%).</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Evidence</span><h2 class="ops-title">A blank test at scale: methane from space</h2></div>
+          </div>
+          <p>Reuland et al. (Nature, published 14 October 2026) ran a year-long single-blind test of methane-detecting satellites in Arizona. The test had 746 events: 481 metered methane releases and 265 <strong>blank controls</strong>, overpasses where nothing was released. Fifteen analysis teams from nine countries sent in more than 2,250 estimates without knowing which was which.</p>
+          <p>The blanks are what made the false-positive rate measurable at all. Their abstract reports that instruments built for methane reached 92–100% true positive rate with 0–11% false positive rate; that AI-based methods "show promise, but caution is warranted", since 79% of false positives came from them; and that cloud cover above 20% degraded every system.</p>
+          <p>Now apply this lesson. In a blind test, about a third of the events are blanks. In real monitoring, most overpasses of most sites see no large leak. At a realistic base rate, an 11% false-positive rate would produce many alarms for every real plume, even with excellent sensitivity. The test tells you the FPR; your base rate decides what it costs.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Plant practice</span><h2 class="ops-title">Running blank tests on plant history</h2></div>
+          </div>
+          <p><strong>Pick clean windows from the records, not from the detector.</strong> Use periods the quality system says were clean: coils that passed downstream inspection and customer use, shifts with no maintenance tickets on that line, lab results all in spec. Never choose "clean" as "the detector was quiet"; that guarantees a low FPR.</p>
+          <p><strong>Cover the conditions.</strong> Include every product, shift, season and operating mode the detector will see live. A false-alarm rate measured on winter blanks can double in summer if the normal scores drift up (in the practice script, a small shift takes false alarms from 1.8 to 4.3 a shift).</p>
+          <p><strong>Expect contaminated labels.</strong> Some "clean" windows hide real faults that nobody recorded. They inflate the apparent FPR, and if you set a threshold from them, it ends up too high and you lose sensitivity. With 3% hidden faults, the script's budget threshold loses more than half its sensitivity.</p>
+          <p><strong>Count enough blanks.</strong> Zero false alarms in 265 blanks does not mean zero FPR. The 95% upper limit is about 3 / 265 ≈ 1.1% (the "rule of three"; the exact interval goes to 1.4%). To show an FPR below 0.1%, you need thousands of blanks.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Quality inspection.</strong> Vision systems and soft-sensor alarms on lines with low reject rates. Report precision at your reject rate, and recompute it when the reject rate changes.</p>
+          <p><strong>Condition monitoring.</strong> Bearing and motor fault detectors, where real faults are rare per hour of operation. A 1% FPR on minute-by-minute checks is about 5 false alarms per shift, per machine.</p>
+          <p><strong>Medical screening and fraud checks.</strong> The same arithmetic. Gigerenzer's studies showed doctors and patients misread screening results until the numbers were written as natural frequencies.</p>
+          <p><strong>Recommendation cards and operator trust.</strong> An operator who sees mostly false alarms learns to ignore them; the <a href="automation-bias-human-review.html">automation bias lesson</a> covers what that does to human review.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the smoke-detector picture breaks
+          </div>
+          <ul>
+            <li>Sensitivity and FPR are not fixed properties of a detector. They depend on the threshold, and on what the events and the normal cases look like. A blind test on large releases in clear weather says little about small leaks under cloud.</li>
+            <li>Checks are not independent. One bad hour can produce a burst of correlated alarms; one real fault can trigger many. Per-check rates turn into per-shift counts only roughly.</li>
+            <li>The base rate is rarely known exactly, and it moves. A detector with a stable FPR gives a different precision every week the reject rate changes.</li>
+            <li>A false alarm is not always worthless. A cheap check that catches a costly fault can be worth many false alarms. Precision tells you the ratio; the costs decide whether it's acceptable.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A vendor says their fault detector is "99% accurate". Faults occur in 1 in 1,000 checks. What should you ask for?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A detector that never alarms is 99.9% accurate when faults are 1 in 1,000. Accuracy hides the false alarms in the big normal pile.">Nothing more; 99% is excellent</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Ask for sensitivity and false-alarm rate separately, ideally measured on your own blanks, then compute precision at your base rate. With 99% sensitivity and 1% FPR at 1 in 1,000, precision is about 9%.">Sensitivity and false-alarm rate separately, then precision at our base rate</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Sensitivity alone ignores the false alarms entirely. It's half the picture.">Only the sensitivity</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">Operators say a detector is "crying wolf": 30 alarms a shift, few real. You can either raise sensitivity from 90% to 95% or cut the false-alarm rate from 5% to 2.5%. Which helps precision more at a 2% reject rate?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="95% sensitivity moves precision from 26.9% to only 28.0%: a few more real alarms on a pile of 49 false ones.">Raise sensitivity</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Halving the FPR cuts false alarms from 49 to 24.5 per 1,000 and precision rises from 27% to about 42%. When events are rare, the false-alarm rate dominates.">Cut the false-alarm rate</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your detector found zero false alarms in 265 clean windows. The datasheet you write says "FPR 0%". Fair?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Zero in 265 is consistent with a true FPR of 1% or more. A finite test can't show zero.">Yes, the test proves it</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Report the upper bound: with 0 of 265, the 95% upper limit is about 1.1% by the rule of three (1.4% exact). At 480 checks a shift that could still be 5 false alarms per shift.">No: say "below about 1.4% (95% upper bound)"</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Two tables, one formula</h2></div>
+          </div>
+          <p class="lesson-lead">Use 1,000 checks and fill in the boxes. The formula comes after; you won't need it.</p>
+          <p><strong>Textbook: 95% sensitivity, 10% FPR, 1 in 20.</strong></p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col"></th><th scope="col" class="num">Alarm</th><th scope="col" class="num">No alarm</th><th scope="col" class="num">Total</th></tr></thead>
+              <tbody>
+                <tr><td>Real event</td><td class="num">47.5</td><td class="num">2.5</td><td class="num">50</td></tr>
+                <tr><td>Normal</td><td class="num">95</td><td class="num">855</td><td class="num">950</td></tr>
+                <tr><td>Total</td><td class="num">142.5</td><td class="num">857.5</td><td class="num">1,000</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Precision = 47.5 / 142.5 = 0.333. Two of every three alarms are false, with a detector that is right about 95% and 90% of the time on each pile.</p>
+          <p><strong>Plant: 90% sensitivity, 5% FPR, 2% rejects.</strong></p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col"></th><th scope="col" class="num">Alarm</th><th scope="col" class="num">No alarm</th><th scope="col" class="num">Total</th></tr></thead>
+              <tbody>
+                <tr><td>Reject</td><td class="num">18</td><td class="num">2</td><td class="num">20</td></tr>
+                <tr><td>Good</td><td class="num">49</td><td class="num">931</td><td class="num">980</td></tr>
+                <tr><td>Total</td><td class="num">67</td><td class="num">933</td><td class="num">1,000</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="lesson-formula">precision = 18 / (18 + 49) = 18 / 67 = 0.269</p>
+          <p><strong>The alarm budget.</strong> At 480 checks a shift, 5% of about 470 good checks is 23.5 false alarms a shift. If the team can investigate 2, the false-alarm rate must be at most 2 / 470 ≈ 0.43%. That, not a sensitivity target, sets the threshold. The practice script shows what sensitivity you get for it.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code>. Natural frequencies, the precision curve, a threshold set from an alarm budget, exact intervals for blank tests, the two pitfalls, and drift in the reject rate. Detector scores are made up: clean ~ Normal(0, 1), faulty ~ Normal(2.5, 1).</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/baserates-exercise.py" download="baserates-exercise.py">Download baserates-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 baserates-exercise.py</code> · under a second</span>
+          </div>
+          <p>Selected lines it printed when this lesson was written:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Textbook / plant</td><td>precision 0.333 / 0.269</td></tr>
+                <tr><td>2</td><td>Prevalence 2% → 0.1% (FPR 5%)</td><td>precision 0.269 → 0.018</td></tr>
+                <tr><td>3</td><td>Threshold for 95% sensitivity</td><td>92.3 false alarms/shift, precision 0.090</td></tr>
+                <tr><td>3</td><td>Threshold for 2 false alarms/shift</td><td>sensitivity 0.447, precision 0.684</td></tr>
+                <tr><td>4</td><td>0 false alarms in 265 blanks</td><td>95% interval 0 to 0.0138</td></tr>
+                <tr><td>5</td><td>3% hidden faults in "clean" windows</td><td>sensitivity 0.436 → 0.178</td></tr>
+                <tr><td>6</td><td>Reject rate 2% → 5% → 1%</td><td>precision 0.269 → 0.486 → 0.154</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find Bayes' rule.</strong> Which function is it, and where is the base rate?
+              <details><summary>Answer</summary><p><code>precision(prev, sens, fpr)</code>: tp = prev × sens, fp = (1 − prev) × fpr, return tp / (tp + fp). The base rate is <code>prev</code>; it multiplies sensitivity, and (1 − prev) multiplies the FPR.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Part 2 at prevalence 0.1%.</strong> Before running, guess precision with FPR 5% and with FPR 1%.
+              <details><summary>What you should see</summary><p>0.018 and 0.083. Even a five-fold better FPR leaves fewer than 1 in 10 alarms real. At 1 in 1,000, you need an FPR well below 0.1% before most alarms are real.</p></details></li>
+            <li><span class="ops-label">Task 3 · Push</span><strong>Compare the two thresholds in Part 3.</strong> Which would the operators keep switched on?
+              <details><summary>What you should see</summary><p>The 95% sensitivity target gives 92 false alarms a shift at 9% precision: unusable, so it gets muted and catches nothing. The 2-per-shift budget catches 45% of rejects with 68% precision: fewer catches, but alarms people act on. Pick the threshold from the budget, then report the sensitivity you got.</p></details></li>
+            <li><span class="ops-label">Task 4 · Break it</span><strong>Contaminate the blanks.</strong> In Part 5, read the 1% and 3% rows.
+              <details><summary>What you should see</summary><p>Hidden faults push the quantile up: the threshold goes from 2.66 to 2.90 to 3.42, and sensitivity falls from 0.436 to 0.344 to 0.178. The true FPR becomes tiny, so you are spending your budget on nothing. Clean the blanks with downstream evidence, or use a robust quantile.</p></details></li>
+            <li><span class="ops-label">Task 5 · Blanks</span><strong>How many blanks for a claim of FPR below 0.5%?</strong> Use <code>clopper_pearson(0, n)</code>.
+              <details><summary>Answer</summary><p>The one-sided rule of three (3 / n) says about 600 blanks with zero false alarms. The script's two-sided exact interval is stricter: <code>clopper_pearson(0, 600)[1]</code> is 0.0061, and you need about 740 blanks before it drops below 0.005. With even one false alarm you need more.</p></details></li>
+            <li><span class="ops-label">Task 6 · Build</span><strong>Write <code>report(sens, fpr, reject_rate, checks_per_shift)</code></strong> that prints precision, alarms per shift and real alarms per shift.
+              <details><summary>Check yourself</summary><p>For 0.90, 0.05, 0.02, 480 it should print precision 0.269, about 32 alarms and 8.6 real per shift. Run it every week with the current reject rate: precision is a property of the detector and the week, not of the detector alone.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Precision-recall curves vs ROC curves for rare events</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the base rates and alarm precision lesson: precision-recall versus ROC curves for rare events">Copy prompt</button></li>
+            <li><span>Choosing a threshold by cost: when a false alarm is cheap and a miss is not</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the base rates and alarm precision lesson: cost-based thresholds">Copy prompt</button></li>
+            <li><span>Designing a blank test for a plant detector</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the base rates and alarm precision lesson: designing blank tests on plant history">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Symbols.</strong> E is "a real event", A is "an alarm". Prevalence π = P(E). Sensitivity s = P(A | E). False-alarm rate f = P(A | not E); specificity = 1 − f.</p>
+            <p><strong>Bayes' rule.</strong> Precision is P(E | A):</p>
+            <p class="lesson-formula">P(E | A) = s π / ( s π + f (1 − π) )</p>
+            <p>The top is the real alarms; the bottom is all alarms. In odds form it is cleaner: posterior odds = prior odds × likelihood ratio, where the likelihood ratio is s / f. With s = 0.9, f = 0.05 the ratio is 18. Prior odds of 2 : 98 become 36 : 98, so precision is 36 / 134 ≈ 0.27.</p>
+            <p><strong>Why FPR dominates when events are rare.</strong> For small π, precision ≈ s π / (s π + f). Once f is much bigger than s π, precision ≈ s π / f: it falls in proportion to prevalence and to 1 / f, while sensitivity only appears as s, which can never exceed 1. Halving f nearly doubles precision; raising s from 0.90 to 0.95 adds 5%.</p>
+            <p><strong>Alarms per shift.</strong> With n checks a shift, expected alarms = n (s π + f (1 − π)), false alarms = n f (1 − π). A budget of B false alarms per shift means f ≤ B / (n (1 − π)).</p>
+            <p><strong>Threshold from a budget.</strong> If clean scores have distribution F<sub>0</sub>, pick the threshold t = F<sub>0</sub><sup>−1</sup>(1 − f): in practice, the (1 − f) quantile of scores from blank windows. Sensitivity is then whatever the fault-score distribution gives above t. The <a href="conformal-prediction-under-drift.html">conformal lesson</a> turns this into a guarantee and keeps it valid with a sliding window.</p>
+            <p><strong>Uncertainty from blanks.</strong> With k false alarms in n blanks, the exact (Clopper-Pearson) 95% interval for f comes from the binomial distribution. With k = 0, the upper limit is 1 − 0.025<sup>1/n</sup> ≈ 3.7 / n; the one-sided 95% "rule of three" gives ≈ 3 / n (Hanley &amp; Lippman-Hand, 1983).</p>
+            <p><strong>Accuracy is the wrong summary.</strong> Accuracy = s π + (1 − f)(1 − π). For small π it is dominated by 1 − f, and a detector that never alarms scores 1 − π. Saito &amp; Rehmsmeier (2015) show that precision-recall plots reveal what ROC plots hide on imbalanced data.</p>
+          </div>
+        </details>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://www.nature.com/articles/s41586-026-11115-0">Reuland, Adams, Sherwin, El Abbadi, Kort &amp; Brandt, Evaluating space-based methane detection through a one-year blind test, Nature (published 14 October 2026)</a>. The 746 events, 265 blanks and the rates quoted above are from the abstract.</li>
+            <li><a href="https://doi.org/10.1037/0033-295X.102.4.684">Gigerenzer &amp; Hoffrage, How to improve Bayesian reasoning without instruction: Frequency formats, Psychological Review 102(4):684–704 (1995)</a>.</li>
+            <li><a href="https://doi.org/10.1126/science.290.5500.2261">Hoffrage, Lindsey, Hertwig &amp; Gigerenzer, Communicating Statistical Information, Science 290(5500):2261–2262 (2000)</a>.</li>
+            <li><a href="https://doi.org/10.1016/j.patrec.2005.10.010">Fawcett, An introduction to ROC analysis, Pattern Recognition Letters 27(8):861–874 (2006)</a>. The confusion matrix and its rates.</li>
+            <li><a href="https://doi.org/10.1371/journal.pone.0118432">Saito &amp; Rehmsmeier, The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets, PLOS ONE 10(3):e0118432 (2015)</a>.</li>
+            <li><a href="https://doi.org/10.1001/jama.1983.03330370053031">Hanley &amp; Lippman-Hand, If Nothing Goes Wrong, Is Everything All Right?, JAMA 249(13):1743 (1983)</a>. The rule of three.</li>
+            <li><a href="https://doi.org/10.1093/biomet/26.4.404">Clopper &amp; Pearson, The use of confidence or fiducial limits illustrated in the case of the binomial, Biometrika 26(4):404–413 (1934)</a>.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>True positive</strong></td><td>A real event that was flagged.</td></tr>
+              <tr><td><strong>False negative</strong></td><td>A real event that was missed.</td></tr>
+              <tr><td><strong>False positive</strong></td><td>A normal case that was flagged: a false alarm.</td></tr>
+              <tr><td><strong>True negative</strong></td><td>A normal case left alone.</td></tr>
+              <tr><td><strong>Confusion matrix</strong></td><td>The 2 × 2 table of those four counts.</td></tr>
+              <tr><td><strong>Sensitivity</strong></td><td>Share of real events flagged (recall, true positive rate).</td></tr>
+              <tr><td><strong>False-alarm rate (FPR)</strong></td><td>Share of normal cases flagged.</td></tr>
+              <tr><td><strong>Specificity</strong></td><td>Share of normal cases left alone; 1 − FPR.</td></tr>
+              <tr><td><strong>Precision (PPV)</strong></td><td>Share of alarms that are real.</td></tr>
+              <tr><td><strong>Base rate</strong></td><td>How common the real event is (prevalence).</td></tr>
+              <tr><td><strong>Natural frequency</strong></td><td>A probability written as counts of a concrete group.</td></tr>
+              <tr><td><strong>Blank test</strong></td><td>Running the detector on known-clean cases to measure the FPR.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-20</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the base rates and alarm precision lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/baserates-sim.js"></script>
+<script>
+(function () {
+  const S = BaseRateSim;
+  const PRESETS = {
+    textbook: { prev: 0.05, sens: 0.95, fpr: 0.10, n: 480 },
+    plant:    { prev: 0.02, sens: 0.90, fpr: 0.05, n: 480 },
+    rare:     { prev: 0.001, sens: 0.99, fpr: 0.01, n: 480 },
+    lowfpr:   { prev: 0.02, sens: 0.90, fpr: 0.01, n: 480 },
+    drift:    { prev: 0.05, sens: 0.90, fpr: 0.05, n: 480 },
+  };
+  const state = { ...PRESETS.plant };
+  const sl = { prev: document.getElementById("br-prev"), sens: document.getElementById("br-sens"), fpr: document.getElementById("br-fpr"), n: document.getElementById("br-n") };
+  const cv = document.getElementById("br-curve"), gr = document.getElementById("br-grid");
+  const t = window.Learning.token;
+  const pct = (v, d) => (v * 100).toFixed(d == null ? (v < 0.01 ? 2 : v < 0.1 ? 1 : 0) : d) + "%";
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function frame(canvas, ratio, maxH, minH) {
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = Math.round(Math.max(minH || maxH * 0.6, Math.min(maxH, w * ratio)));
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
+    const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    ctx.font = `400 12px ${t("--font-sans")}`;
+    return { ctx, w, h };
+  }
+  function drawCurve() {
+    const { ctx, w, h } = frame(cv, 0.42, 300), pad = { l: 40, r: 10, t: 10, b: 28 };
+    const lx = (p) => pad.l + (Math.log(p / S.PMIN) / Math.log(S.PMAX / S.PMIN)) * (w - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - v) * (h - pad.t - pad.b);
+    ctx.strokeStyle = t("--border"); ctx.lineWidth = 1; ctx.fillStyle = t("--text-muted");
+    for (let v = 0; v <= 1.0001; v += 0.25) { ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke(); ctx.fillText(Math.round(v * 100) + "%", 4, y(v) + 4); }
+    [0.001, 0.01, 0.1, 0.5].concat(w < 500 ? [] : [0.002, 0.005, 0.02, 0.05, 0.2]).forEach((p) => { const lab = p < 0.01 ? (p * 100).toFixed(1) + "%" : Math.round(p * 100) + "%"; ctx.fillText(lab, Math.min(lx(p), w - 30) - 10, h - 8); });
+    if (w >= 500) ctx.fillText("prevalence (log scale)", pad.l + 4, h - pad.b - 6);
+    const line = (fpr, color, lw, dash) => { ctx.strokeStyle = t(color); ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath();
+      for (let i = 0; i <= 200; i++) { const p = S.toPrev(i / 2), v = S.precision(p, state.sens, fpr); i ? ctx.lineTo(lx(p), y(v)) : ctx.moveTo(lx(p), y(v)); } ctx.stroke(); ctx.setLineDash([]); };
+    line(state.fpr / 5, "--chart-muted", 1.5, [4, 3]);
+    line(state.fpr, "--accent-500", 2);
+    const p0 = S.precision(state.prev, state.sens, state.fpr);
+    ctx.strokeStyle = t("--border-strong"); ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(lx(state.prev) + 0.5, pad.t); ctx.lineTo(lx(state.prev) + 0.5, h - pad.b); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = t("--accent-500"); ctx.beginPath(); ctx.arc(lx(state.prev), y(p0), 5, 0, 2 * Math.PI); ctx.fill();
+    ctx.fillStyle = t("--text-primary"); ctx.font = `600 12px ${t("--font-sans")}`;
+    const lab = "precision " + pct(p0, 0), tx = lx(state.prev) + 8 + ctx.measureText(lab).width > w - pad.r ? lx(state.prev) - 8 - ctx.measureText(lab).width : lx(state.prev) + 8;
+    ctx.fillText(lab, tx, Math.max(pad.t + 12, y(p0) - 8));
+    ctx.font = `400 12px ${t("--font-sans")}`; ctx.fillStyle = t("--text-muted");
+    ctx.fillText("grey dashed: FPR ÷ 5", w - pad.r - ctx.measureText("grey dashed: FPR ÷ 5").width, h - pad.b - 6);
+  }
+  function drawGrid() {
+    const narrow = gr.clientWidth < 500, cols = narrow ? 25 : 50, rows = 1000 / cols;
+    const legendH = narrow ? 40 : 22;
+    const cell = Math.floor((gr.clientWidth - 2) / cols), hNeed = rows * cell + legendH + 4;
+    const { ctx, w } = frame(gr, hNeed / gr.clientWidth, hNeed, hNeed);
+    const c = S.counts(1000, state.prev, state.sens, state.fpr);
+    const nTP = Math.round(c.tp), nFN = Math.round(c.pos) - nTP, nFP = Math.round(c.fp);
+    const kinds = [];
+    for (let i = 0; i < nTP; i++) kinds.push("tp");
+    for (let i = 0; i < nFN; i++) kinds.push("fn");
+    for (let i = 0; i < nFP; i++) kinds.push("fp");
+    while (kinds.length < 1000) kinds.push("tn");
+    const col = { tp: t("--accent-500"), fn: t("--warning"), fp: t("--critical"), tn: t("--surface-sunken") };
+    kinds.forEach((k, i) => { const r = Math.floor(i / cols), cc = i % cols; ctx.fillStyle = col[k]; ctx.fillRect(1 + cc * cell, legendH + r * cell, cell - 1, cell - 1); });
+    const items = [["tp", `real alarm ${nTP}`], ["fp", `false alarm ${nFP}`], ["fn", `missed ${nFN}`], ["tn", `quiet ${1000 - nTP - nFN - nFP}`]];
+    let x = 2, yy = 13;
+    items.forEach(([k, lab]) => { const lw = 16 + ctx.measureText(lab).width + 14; if (x + lw > w) { x = 2; yy += 16; } ctx.fillStyle = col[k]; ctx.fillRect(x, yy - 9, 10, 10); ctx.strokeStyle = t("--border"); ctx.strokeRect(x + 0.5, yy - 8.5, 9, 9); ctx.fillStyle = t("--text-secondary"); ctx.fillText(lab, x + 14, yy); x += lw; });
+  }
+  function kpi(label, value, meta, kind, word) {
+    const k = el("div", "ops-kpi"); k.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value));
+    const m = el("div", "ops-meta"); if (kind) m.append(tag(kind, word), " "); m.append(meta); k.append(m); return k;
+  }
+  function run() {
+    drawCurve(); drawGrid();
+    const c = S.counts(state.n, state.prev, state.sens, state.fpr), alarms = c.tp + c.fp;
+    document.getElementById("br-prev-out").textContent = pct(state.prev);
+    document.getElementById("br-sens-out").textContent = pct(state.sens, 0);
+    document.getElementById("br-fpr-out").textContent = pct(state.fpr, 1);
+    document.getElementById("br-n-out").textContent = state.n;
+    const kind = c.precision >= 0.5 ? "success" : c.precision >= 0.2 ? "warning" : "critical";
+    const word = c.precision >= 0.5 ? "Mostly real" : c.precision >= 0.2 ? "Mostly false" : "Crying wolf";
+    document.getElementById("br-readout").replaceChildren(tag(kind, word), el("span", "",
+      ` About ${alarms.toFixed(1)} alarms a shift, of which ${c.tp.toFixed(1)} are real and ${c.fp.toFixed(1)} false. ${c.fn.toFixed(1)} real events a shift go unflagged.`));
+    document.getElementById("br-kpis").replaceChildren(
+      kpi("Precision", pct(c.precision, 0), "alarms that are real", kind, word),
+      kpi("Alarms per shift", alarms.toFixed(1), `${state.n} checks`),
+      kpi("False per shift", c.fp.toFixed(1), "spend investigation time"),
+      kpi("Missed per shift", c.fn.toFixed(1), "real events not flagged"));
+  }
+  function sync() { sl.prev.value = S.fromPrev(state.prev); sl.sens.value = state.sens; sl.fpr.value = state.fpr; sl.n.value = state.n; }
+  function clearPresets() { document.querySelectorAll("[data-br-preset]").forEach((c) => c.setAttribute("aria-pressed", "false")); }
+  let pending = false;
+  function schedule() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; run(); }); } }
+  document.querySelectorAll("[data-br-preset]").forEach((c) => c.addEventListener("click", () => {
+    Object.assign(state, PRESETS[c.dataset.brPreset]); sync();
+    document.querySelectorAll("[data-br-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === c)));
+    run();
+  }));
+  sl.prev.addEventListener("input", () => { state.prev = S.toPrev(Number(sl.prev.value)); clearPresets(); schedule(); });
+  ["sens", "fpr", "n"].forEach((k) => sl[k].addEventListener("input", () => { state[k] = Number(sl[k].value); clearPresets(); schedule(); }));
+  window.addEventListener("resize", schedule);
+  document.fonts.ready.then(run);
+  document.querySelector('[data-br-preset="plant"]').click();
+})();
+</script>
+</body>
+</html>
