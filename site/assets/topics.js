@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/grey-box-thermal-modelling",
+    title: "Grey-box thermal models: lumped loads, the Biot number and identifiability",
+    area: "manufacturing",
+    summary: "A furnace heat balance with radiation, when one temperature per load is honest, a bounded learned residual, and which parameters sparse plant data can actually pin down.",
+    tags: ["digital twin", "heat transfer", "identification"],
+    learned: "2026-10-21",
+    interactive: true,
+  },
+  {
     id: "ai/base-rates-and-alarm-precision",
     title: "Base rates and alarm precision: why a good detector can be mostly wrong",
     area: "ai",
