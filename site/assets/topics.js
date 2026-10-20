@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "ai/kennedy-ohagan-calibration",
+    title: "Kennedy–O'Hagan calibration: fitting a physics model you know is wrong",
+    area: "ai",
+    summary: "Bayesian calibration with a Gaussian-process model discrepancy, why the discrepancy and the parameters confound, what physical knowledge fixes it, and a practical recipe for plant models.",
+    tags: ["digital twin", "Bayesian", "uncertainty"],
+    learned: "2026-10-21",
+    interactive: true,
+  },
+  {
     id: "manufacturing/carburising-kinetics",
     title: "Carburising kinetics: diffusion with a surface flux, case depth and identifiability",
     area: "manufacturing",

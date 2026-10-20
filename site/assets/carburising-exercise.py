@@ -105,8 +105,8 @@ if __name__ == "__main__":
     print("\nPart 4: does beta matter? case depth at 4 h for beta x 0.25 ... x 4, and Cs")
     for m in (0.25, 0.5, 1, 2, 4):
         x, C, _ = carburise(beta=1.5e-7 * m)
-        x12, C12, _ = carburise(beta=1.5e-7 * m, hours=12)
-        print(f"  beta x{m:<4}: 4 h depth {case_depth(x, C):.2f} mm, Cs {C[0]:.3f} | 12 h depth {case_depth(x12, C12):.2f} mm, Cs {C12[0]:.3f}")
+        x_l, C_l, _ = carburise(beta=1.5e-7 * m, hours=12)
+        print(f"  beta x{m:<4}: 4 h depth {case_depth(x, C):.2f} mm, Cs {C[0]:.3f} | 12 h depth {case_depth(x_l, C_l):.2f} mm, Cs {C_l[0]:.3f}")
 
     print("\nPart 5: identifiability of (D scale, beta) - Fisher information, log-parameters")
     th = np.log([1.0, 1.5e-7])

@@ -77,7 +77,7 @@
     new MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     const start = () => { const c = chips.find((b) => b.getAttribute(cfg.attr) === cfg.def); if (c) c.click(); else go(); };
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(start);
-    return state;
+    return { state, refresh: schedule, clearPresets: () => chips.forEach((b) => b.setAttribute("aria-pressed", "false")) };
   }
   window.EqChart = { frame, plot, tag, kpi, kpis, readout, widget, el };
 })();
