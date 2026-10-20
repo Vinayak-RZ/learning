@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "ai/base-rates-and-alarm-precision",
+    title: "Base rates and alarm precision: why a good detector can be mostly wrong",
+    area: "ai",
+    summary: "When events are rare, a small false-alarm rate swamps the real alarms. Natural frequencies, blank tests, and setting thresholds from an alarms-per-shift budget.",
+    tags: ["evaluation", "alarms", "statistics"],
+    learned: "2026-10-20",
+    interactive: true,
+  },
+  {
     id: "software/edge-runtimes-for-plants",
     title: "Edge runtimes for plants: keep working when the network doesn't",
     area: "software",
