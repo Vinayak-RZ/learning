@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/carburising-kinetics",
+    title: "Carburising kinetics: diffusion with a surface flux, case depth and identifiability",
+    area: "manufacturing",
+    summary: "Fick's law with the mass-transfer boundary J = β(Cp − Cs), carbon diffusivity that rises with temperature and carbon, a finite-difference solver, and why one case depth can't separate D from β.",
+    tags: ["digital twin", "heat treatment", "diffusion"],
+    learned: "2026-10-21",
+    interactive: true,
+  },
+  {
     id: "manufacturing/grey-box-thermal-modelling",
     title: "Grey-box thermal models: lumped loads, the Biot number and identifiability",
     area: "manufacturing",
