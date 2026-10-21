@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/bottleneck-scheduling-cp-sat",
+    title: "Bottleneck scheduling: from drum-buffer-rope to a CP-SAT re-plan of a heat-treatment furnace",
+    area: "manufacturing",
+    summary: "Infinite vs finite loading, why an hour lost at the bottleneck is lost for the plant, and a CP-SAT model with changeovers, frozen orders and repair after a breakdown. Runnable OR-Tools script, all run.",
+    tags: ["scheduling", "theory of constraints", "constraint programming"],
+    learned: "2026-10-21",
+    interactive: true,
+  },
+  {
     id: "ai/base-rates-and-alarm-precision",
     title: "Base rates and alarm precision: why a good detector can be mostly wrong",
     area: "ai",
