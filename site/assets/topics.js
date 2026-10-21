@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "electrical/casadi-acados-hands-on",
+    title: "CasADi and acados hands-on: an EKF, an MHE and real-time code from one model",
+    area: "electrical",
+    summary: "One furnace model written in CasADi gives exact Jacobians for an EKF, an MHE with bounds, generated C with fixed cost, and an acados real-time MPC. Runnable exercises, all run.",
+    tags: ["digital twin", "estimation", "code generation"],
+    learned: "2026-10-21",
+    interactive: true,
+  },
+  {
     id: "ai/kennedy-ohagan-calibration",
     title: "Kennedy–O'Hagan calibration: fitting a physics model you know is wrong",
     area: "ai",

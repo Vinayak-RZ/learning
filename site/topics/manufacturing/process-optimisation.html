@@ -194,6 +194,7 @@ flowchart LR
           <p><strong>Furnaces and heat treatment.</strong> Choosing zone temperatures and line speed against a hardness or microstructure spec, with fuel cost in the objective. The lab result is the slow, noisy measurement that makes back-off necessary.</p>
           <p><strong>Recipe and parameter tuning.</strong> Bayesian optimisation is used to tune a handful of settings where each trial is a costly batch or coil. When the trials run on a live line, a safe variant and a person signing off each trial are the norm.</p>
           <p><strong>Historian data is not a free optimiser.</strong> Reading the best setpoint off past data mixes up cause and effect, because operators changed settings for reasons. The <a href="../ai/causal-inference-for-plants.html">causal inference lesson</a> explains why deliberate trials beat mining the historian.</p>
+                  <p><strong>Equipment models for a digital twin.</strong> A four-part set builds the models this lesson relies on: <a href="grey-box-thermal-modelling.html">grey-box thermal models</a>, <a href="carburising-kinetics.html">carburising kinetics</a>, <a href="../ai/kennedy-ohagan-calibration.html">Kennedy–O'Hagan calibration</a>, and <a href="../electrical/casadi-acados-hands-on.html">CasADi and acados hands-on</a>.</p>
         </section>
 
         <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
