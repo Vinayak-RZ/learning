@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "ai/observational-vs-interventional-accuracy",
+    title: "Is the model good enough to plan with? Observational vs interventional accuracy for learned plant models",
+    area: "ai",
+    summary: "A model can forecast well and still ignore the knob a planner turns. Matched probes, response gain, why excitation beats longer history, and a gate before a learned model drives MPC or a what-if tool.",
+    tags: ["evaluation", "system identification", "model predictive control"],
+    learned: "2026-10-22",
+    interactive: true,
+  },
+  {
     id: "ai/base-rates-and-alarm-precision",
     title: "Base rates and alarm precision: why a good detector can be mostly wrong",
     area: "ai",

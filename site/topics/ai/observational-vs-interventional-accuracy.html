@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Observational vs interventional accuracy · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="ai/observational-vs-interventional-accuracy">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=ai">AI</a><span class="sep">/</span>
+      <span aria-current="page">Observational vs interventional accuracy</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">AI · Lesson</div>
+        <h1 class="ops-display">Is the model good enough to plan with? Observational vs interventional accuracy for learned plant models</h1>
+        <div class="ops-meta">Forecasting vs control, closed-loop confounding, matched probes and response gain, excitation amplitude vs context length, the per-window linear baseline, Replay vs Novel futures, and a gate for what-if tools · About 20 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-5">AI</span>
+          <span class="ops-tag">evaluation</span>
+          <span class="ops-tag">system identification</span>
+          <span class="ops-tag">forecasting</span>
+          <span class="ops-tag">model predictive control</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">A model can forecast what the plant will do while being wrong about what the plant would do if you moved a knob: measure that second thing directly, with matched probes that change only the future input, and don't let a planner use a knob the training data never saw move.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A thermostat log shows the heating running hardest on the coldest days, while the room stays at 21 °C. A model fitted to that log learns that the room is always 21 °C and that heater power has nothing to do with it. It forecasts tomorrow perfectly. Ask it what happens if you switch the heater off and it says: still 21 °C.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Before this: <a href="causal-inference-for-plants.html">causal inference for plants</a> (seeing vs doing, why closed-loop data mislead) and <a href="time-series-forecasting-for-plants.html">time-series forecasting for plants</a> (horizons, baselines, MAE). This lesson joins the two. A learned model is about to sit inside a planner, such as <a href="../electrical/model-predictive-control.html">MPC</a>, and its forecast error looks good. Is that enough?</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Forecasting and control ask different questions.</strong> A forecast asks: given what the plant and its operators will probably do, what happens next? That is an <span class="term" data-def="About what happens when the system runs as usual, with its controllers and operators acting as they normally do. Learnable from passive records.">observational</span> question. A planner asks: if I choose this valve position instead of that one, what happens? That is an <span class="term" data-def="About what happens when you set an input yourself, overriding whatever would normally have set it. Needs data in which the input moved for reasons unrelated to the disturbances.">interventional</span> question. Forecast error, such as <span class="term" data-def="Mean absolute error: the average size of the forecast miss, in the units of the variable. Here kelvin.">MAE</span>, only scores the first.</li>
+            <li><span class="ops-label">Step 2</span><strong>Historian data come from a loop.</strong> In a plant historian, inputs are rarely moved at random. A controller or operator moves the valve to cancel disturbances, so the input is correlated with things the model can't see. This is <span class="term" data-def="Bias that arises because feedback makes the input depend on the disturbance. A regression of output on input then mixes the plant with the inverse of the controller.">closed-loop confounding</span>. A model trained on it can learn that valve moves come with no temperature change, because the valve only moved to keep the temperature still.</li>
+            <li><span class="ops-label">Step 3</span><strong>Probe the model with matched what-ifs.</strong> Pick a moment. Keep the state, the history and the future disturbances fixed, and change only the future input: the planned valve path, plus or minus a few offsets. These are <span class="term" data-def="A set of forecasts from the same starting state and the same disturbances that differ only in the future control input. Differences between them isolate the effect of the input.">matched probes</span>. In a simulator you can run the plant on the same probes. Now compare how far apart the model's forecasts are with how far apart the true trajectories are.</li>
+            <li><span class="ops-label">Step 4</span><strong>Response gain is one number for that comparison.</strong> Take each probe's deviation from the per-step probe mean, for both model and truth. Regress predicted deviations on true deviations through the origin. The slope is the <span class="term" data-def="Pooled least-squares slope of the model’s predicted differences between matched probes on the true differences. 1: the model scales the effect right. 0: it ignores the input. Above 1: it over-responds.">response gain</span>. Slope 1: the model moves by the right amount. Slope 0: it ignores the knob. Above 1: it over-responds. Errors shared by all probes cancel, so gain is blind to plain forecast error. That is why you report both.</li>
+            <li><span class="ops-label">Step 5</span><strong>Excitation, not more history, teaches the effect.</strong> <span class="term" data-def="Input movement that is not caused by the disturbances: a planned test signal, setpoint changes, or a dither on top of the controller output. It is what lets data separate cause from correction.">Excitation</span> is input movement unrelated to disturbances: a <span class="term" data-def="Pseudo-random binary sequence: a test signal that switches between two levels at random-looking times, rich in frequencies and easy to apply.">PRBS</span> or <span class="term" data-def="Amplitude-modulated PRBS: like PRBS, but each hold uses a random amplitude, so the data also cover different input sizes. Better for nonlinear plants.">APRBS</span> dither added to the controller output, or planned setpoint moves. Longer unexcited history makes the forecast better and leaves the gain where it is. The size of the excitation matters more than the length of the record.</li>
+            <li><span class="ops-label">Step 6</span><strong>Gate the model before a planner uses it.</strong> Report response gain next to MAE and interval coverage, per operating mode, measured on runs with planned perturbations rather than on historian data. For any knob that never moved in the data, the model has no evidence either way, so a what-if tool should abstain rather than guess.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Why the loop hides the knob</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    W["Unmeasured disturbance (heat loss, load)"] --> Y["Temperature"]
+    U["Valve"] --> Y
+    Y --> C["PI controller"]
+    C --> U
+    W -. "u moves because w moved" .-> U
+    D["Planned dither (APRBS)"] --> U
+    class D accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">In the loop, the valve moves to cancel the disturbance, so in the data valve moves and temperature changes are nearly unrelated. A dither that is added on top of the controller and is independent of the disturbance gives the data a part of the valve movement that the disturbance can't explain.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Simulation only</span><h2 class="ops-title" id="sim-title">Try it: two models that both forecast, one that can plan</h2></div>
+          </div>
+          <p class="lesson-lead">A toy two-node furnace: gas temperature and load temperature, a PI loop on the gas temperature, and an unmeasured, slowly drifting heat disturbance. A simple linear model (three temperature lags, two valve lags) is fitted to a training record, then tested on held-out loop operation. The chart shows one held-out window: how far the gas temperature moves away from the unchanged-valve path when the valve is 6 points higher or lower for the next hour. Dashed is the simulated plant; solid is the model. Every number here comes from the simulation, not a real furnace.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-oi-preset="loop">1 · Loop data, 7 days</button>
+            <button type="button" class="ops-chip" data-oi-preset="loopshort">2 · Loop data, 1 day</button>
+            <button type="button" class="ops-chip" data-oi-preset="a6">3 · APRBS ±6, 7 days</button>
+            <button type="button" class="ops-chip" data-oi-preset="a24">4 · APRBS ±24, 7 days</button>
+            <button type="button" class="ops-chip" data-oi-preset="sp">5 · Setpoint moves, no dither</button>
+            <button type="button" class="ops-chip" data-oi-preset="short">6 · APRBS ±6, 6 hours</button>
+          </div>
+          <canvas class="lesson-chart" id="oi-chart" role="img" aria-label="Line chart of predicted and simulated temperature deviations when the valve is moved 6 points up or down for one hour"></canvas>
+          <div class="lesson-readout" id="oi-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="oi-kpis"></div>
+          <div class="ops-actions" role="group" aria-label="Switches" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-chip" id="oi-sp" aria-pressed="false">Setpoint moves in training</button>
+          </div>
+          <div class="lesson-slider">
+            <label for="oi-amp">APRBS amplitude</label>
+            <input id="oi-amp" type="range" min="0" max="24" step="2" value="0">
+            <output for="oi-amp" id="oi-amp-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="oi-days">Training record</label>
+            <input id="oi-days" type="range" min="0" max="3" step="1" value="3">
+            <output for="oi-days" id="oi-days-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show (simulation)</div>
+            <ul>
+              <li><strong>Loop data, 7 days:</strong> the best forecast in the set (about 0.6 K), and a response gain near 0.15. Its ±6 curves barely leave zero while the plant's swing by tens of kelvin.</li>
+              <li><strong>Loop data, 1 day:</strong> a bit worse on both. Going from 1 to 7 days improves the forecast and does nothing useful for the gain.</li>
+              <li><strong>APRBS ±6:</strong> forecast error rises to about 1.8 K, but the gain jumps to near 0.8. The forecast got worse; the model got better for planning.</li>
+              <li><strong>APRBS ±24:</strong> bigger excitation, gain about 0.85. It levels off below 1 because this small model can't represent the drifting disturbance exactly. More data of the same kind doesn't remove that bias.</li>
+              <li><strong>Setpoint moves:</strong> moving the setpoint is excitation too, as long as the moves aren't caused by the disturbance. Gain about 0.9 without any dither.</li>
+              <li><strong>6 hours:</strong> too little record to trust. The estimate swings with which six hours you got.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">A loop that makes the knob invisible</h2></div>
+          </div>
+          <p class="lesson-lead">A static toy: temperature y = 2u + w, where u is the valve and w an unmeasured disturbance. A perfect controller holds y at 0, so it always sets u = −w / 2.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Hour</th><th scope="col" class="num">w (hidden)</th><th scope="col" class="num">u logged</th><th scope="col" class="num">y logged</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td class="num">4</td><td class="num">−2</td><td class="num">0</td></tr>
+                <tr><td>2</td><td class="num">−2</td><td class="num">1</td><td class="num">0</td></tr>
+                <tr><td>3</td><td class="num">6</td><td class="num">−3</td><td class="num">0</td></tr>
+                <tr><td>4</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Fit.</strong> Regress y on u: y never varies, so the slope is 0. The model is "y = 0". On this record its forecast error is zero.</p>
+          <p><strong>Probe.</strong> At hour 3, ask: what if u were −2 instead of −3? Truth: y = 2(−2) + 6 = 2, a change of +2. Model: still 0. Do the same with probes of −1, 0, +1 around the logged valve: the true deviations are −2, 0, +2; the predicted ones are 0, 0, 0. Response gain = Σ(0 × Δy) / Σ Δy² = <strong>0</strong>. Perfect forecast, useless for planning.</p>
+          <p><strong>Excite.</strong> Now add a dither d, chosen at random and independent of w: u = −w/2 + d, so y = 2d. Hours with d = +1, −1, +0.5, 0 log y = 2, −2, 1, 0. The regression of y on u still mixes in the controller part of u, but the dither part is unrelated to w, and with enough of it the slope approaches 2. In a real loop the controller also reacts to the dither's effect, which is why the size of the dither matters more than the length of the record.</p>
+          <p><strong>Why this isn't the end of it.</strong> Real controllers aren't perfect, so loop data carry a little information about u. That's why the sim's loop-trained model has a gain of 0.15 instead of exactly 0. Its forecast is still the best in the set. The causal inference lesson covers the general bias; what matters here is that forecast error can't detect it.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Evidence</span><h2 class="ops-title">What the research shows</h2></div>
+          </div>
+          <p><strong>Foundation models in MPC.</strong> <a href="https://arxiv.org/abs/2610.06447">Amria et al. (2026)</a> test a time-series foundation model (Chronos-2) as the predictor inside heat-pump MPC for buildings, in a simulator with 191 building models at 15-minute steps, against a multi-step linear predictor. They define response gain with matched probes: K = 7 control sequences per window over a 24-hour horizon (constant offsets of ±2 K and ±6 K and a ±6 K APRBS sequence around the nominal MPC control), deviations about the per-step probe mean, and the pooled least-squares slope. This lesson's sim uses the same recipe at toy scale.</p>
+          <p>What they report, in words (the values are in figures, not in the text, so this page doesn't quote them):</p>
+          <ul>
+            <li>With context from normal MPC operation only, the foundation model fits the observed temperature well but its forecast barely responds to ±6 K offsets; the linear estimator does respond.</li>
+            <li>Longer context without excitation (1 to 21 days) lowers forecast error but does not raise response gain.</li>
+            <li>With APRBS excitation in the context (amplitudes 1.5, 6 and 24 K), gain rises with both context length and amplitude, and approaches 1 only at high excitation and the longest context.</li>
+            <li>Adding exponentially weighted moving averages of the control signal as features (spans of 30 min, 2 h and 8 h) reduces how much context is needed but does not raise the best gain reached.</li>
+            <li>LoRA fine-tuning, especially on excited data, helps most at short context. Under unexcited operation the gain stays below 1.</li>
+            <li>A linear estimator fitted per window has the highest gain over most of the sweep and the lowest long-context error, but it can't be fitted when the context is short.</li>
+          </ul>
+          <p>The authors are careful about limits. The work is mostly in simulation. The closed-loop comparison is preliminary (17 held-out buildings) and doesn't establish how gain maps to closed-loop performance; they suggest the planner's own actions may excite the plant. On a real building record, there was no excitation, so they could only check whether the forecast moves, not whether it moves by the right amount.</p>
+          <p><strong>Why a per-window linear model is a hard baseline.</strong> It has a handful of parameters, it is fitted to the window's own data, and it has nowhere to hide: if the valve moved independently of the disturbance in the context, least squares finds the effect; if it didn't, the fit is poorly conditioned and you can see that. A large pretrained model brings priors from other systems, which help the forecast but can also override the weak evidence about this plant's knob. Any new model should beat it on gain, not only on error. Its weakness is short context, as the 6-hour preset shows.</p>
+          <p><strong>Replay vs Novel.</strong> <a href="https://arxiv.org/abs/2610.26582">WhatIf-Bench</a> (Ashok et al., 2026) builds 37,665 semi-synthetic tasks from simulators of data centres, power grids, road traffic and water networks. Each task shows a history of events that set covariates, then asks for a forecast under a future event that either repeats covariate values already seen (Replay) or sets them outside the seen range (Novel). Skill is improvement over a naive forecast. Every model scores 48 to 85% on Replay and −7 to 50% on Novel. For example, a frontier LLM falls from 84.8% to 50.3%, XGBoost from 65.0% to 6.7%, and linear regression from 49.0% to −6.7%. Novel skill falls further as more covariates change together, and rises with more historical events. Replay is like testing on historian data: the model has seen that move before. Novel is the planner's question. The authors list calibrated abstention on unidentifiable tasks as future work.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The gate</span><h2 class="ops-title">A gate before a model plans</h2></div>
+          </div>
+          <p>Before a learned model drives a planner or a what-if tool, report all of these, per operating mode:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Check</th><th scope="col">Measured on</th><th scope="col">Why</th></tr></thead>
+              <tbody>
+                <tr><td>Forecast error (MAE) at the planning horizon</td><td>Held-out normal operation</td><td>The model must still forecast.</td></tr>
+                <tr><td>Interval coverage</td><td>Held-out normal operation</td><td>Uncertainty bands must be honest; see <a href="conformal-prediction-under-drift.html">conformal prediction under drift</a>.</td></tr>
+                <tr><td>Response gain, each knob</td><td>Planned-perturbation runs or a validated simulator</td><td>Historian data can't measure it; a gain near 0 means the planner will over-drive the knob.</td></tr>
+                <tr><td>Gain per mode</td><td>Same, split by load, season, equipment state</td><td>A pooled gain can hide a mode where the valve is near its stop or a different loop is active.</td></tr>
+                <tr><td>Knob coverage</td><td>Training and context data</td><td>If a knob never moved, abstain on what-ifs that use it.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Evaluating a foundation model on historian data alone tells you about the first two rows only. To fill the rest, plan perturbation runs: small, safe APRBS dither on the inputs a planner will use, with the size agreed with operations. Amplitude buys more than duration.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>MPC with a learned predictor.</strong> Buildings, furnaces, kilns, chillers. The planner searches over input sequences, so it relies on the model's response to inputs it chooses, not on the inputs operators happened to use. A gain of 0.2 means the planner thinks it needs five times more valve than it does, and it will push until the real plant overshoots.</p>
+          <p><strong>What-if assistants.</strong> "What happens to the outlet temperature if we cut gas by 5%?" A tool answering from a forecasting model trained on historian data is answering a Replay question at best. If gas flow only ever moved with throughput, the honest answer is "the data can't tell".</p>
+          <p><strong>Choosing between models.</strong> A vendor shows a lower MAE than your linear model on last year's data. Ask for response gain on a perturbation run before swapping it into the loop.</p>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>Response gain needs the truth for each probe. You get that from a simulator, a digital twin you trust, or real perturbation runs. On historian data alone, you can't compute it, which is the point.</li>
+            <li>Gain is a single slope. A model can have gain 1 overall and the wrong dynamics (too fast, too slow), or the right gain for small moves and the wrong one for large ones. Look at the probe curves, not only the number.</li>
+            <li>Gain is blind to error shared by all probes. A model with gain 1 and a 5 K bias is still a bad forecaster. That is why the gate keeps MAE and coverage next to gain.</li>
+            <li>Excitation costs something: off-spec product, wear, energy. Agree on safe amplitudes and windows with operations, and stop if a quality limit gets close.</li>
+            <li>In the toy, the best gain levels off near 0.86 because a small linear model can't represent the drifting disturbance. Real plants add nonlinearity, saturation and changing operating points, so the gain you measure in one mode doesn't carry over automatically.</li>
+            <li>Neither the WhatIf-Bench code and data nor the full sweep values from the MPC study were public at the time of writing, so the claims above are as reported by the authors.</li>
+          </ul>
+        </div>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A new model halves forecast error on a year of historian data compared with your per-window linear model. Operations want it in the MPC next week. What do you ask for first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Error on historian data scores the observational question. The MPC asks the interventional one.">Nothing: halved error is decisive</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="That measures what the planner relies on. If the gain is well below 1, the lower error came from learning the loop, and the MPC will over-drive the valve.">Response gain on a perturbation run or trusted simulator, per operating mode</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="More unexcited history improves the forecast, not the gain. The sim and the MPC study both show that.">Ten years of historian data instead of one</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">You can afford either two weeks of ±2 dither or three days of ±12 dither on a furnace valve. Which teaches the model more about the valve, and what's the catch?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Small dither is swamped by the controller&#x27;s own moves and the disturbance. In the sim, ±2 for a week gives a gain near 0.4.">Two weeks of ±2</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Amplitude matters more than length. In the sim, ±12 for three days gives a gain near 0.85. The catch is product quality and wear: agree on the amplitude with operations.">Three days of ±12, if the process tolerates it</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">An engineer asks the what-if tool what happens if the recirculation damper is closed by 20%. The damper has been fixed at the same position for the whole training record. What should the tool say?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The model has no evidence about the damper. Its answer would come from its prior, not from this plant.">Whatever the model predicts</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="No variation means the effect isn&#x27;t identifiable. Abstaining and proposing a test is the honest answer.">That the data can't answer it, and suggest a small planned test</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That&#x27;s the loop-trained model&#x27;s answer for every knob. It&#x27;s a guess dressed as a forecast.">That nothing changes</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, numpy only. The same toy furnace as the sim. Five parts: loop vs excited training data, a context-length × amplitude sweep, a per-window linear identifier, gain per operating mode, and an abstain check on a knob that never moved. All numbers are from the simulation.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/obsint-exercise.py" download="obsint-exercise.py">Download obsint-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 obsint-exercise.py</code> · needs only numpy · a few seconds</span>
+          </div>
+          <p>Lines it printed when this lesson was written (numpy, seeded):</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Loop only, 7 days</td><td>gain 0.14, nominal MAE 0.62 K</td></tr>
+                <tr><td>1</td><td>Loop + setpoint moves / APRBS ±6 / APRBS ±24</td><td>gain 0.83 / 0.77 / 0.86; MAE 1.58 / 1.68 / 1.88 K</td></tr>
+                <tr><td>2</td><td>No excitation, 1 day → 7 days</td><td>MAE 0.76 → 0.62 K; gain 0.24 → 0.14</td></tr>
+                <tr><td>2</td><td>7 days, amplitude 2 → 6 → 12 → 24</td><td>gain 0.41 → 0.77 → 0.86 → 0.86</td></tr>
+                <tr><td>2</td><td>6 h context with excitation</td><td>gain 1.11 to 2.25, MAE 5 to 8 K: unusable</td></tr>
+                <tr><td>3</td><td>Per-window identifier, last 24 h</td><td>unexcited: gain 0.22, MAE 0.70 K; APRBS ±6: gain 0.72, MAE 1.52 K</td></tr>
+                <tr><td>4</td><td>APRBS ±6 model by mode</td><td>valve has headroom: gain 0.77; valve near its stop: 1.07</td></tr>
+                <tr><td>5</td><td>Knob coverage</td><td>valve std 1.06 → answer; damper std 0.00 → abstain</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find <code>response_gain()</code>. Why are deviations taken about the per-step probe mean rather than about the zero-offset probe?</strong>
+              <details><summary>Answer</summary><p>Either works for the slope, but the probe mean uses all probes symmetrically, so no single probe's noise sets the reference. Any error shared by all probes (a bias in the forecast) cancels, so the gain measures only the response to the input.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Part 1: change the loop to <code>1.0 * (e + integ / 6.0)</code> → <code>0.5 * (e + integ / 12.0)</code> (a lazier controller). Does the loop-trained gain go up or down?</strong>
+              <details><summary>What you should see</summary><p>Up. A looser loop lets the temperature wander, so valve and temperature move together more and the data carry more information about the valve. The forecast gets harder too. Tight control is exactly what hides the knob.</p></details></li>
+            <li><span class="ops-label">Task 3 · Break it</span><strong>Part 4: why does the gain rise above 1 when the valve is near its stop?</strong>
+              <details><summary>What you should see</summary><p>The real valve clips, so the plant can't deliver the + probes. The linear model assumes it can, so it predicts bigger differences than the plant shows. A single pooled gain would average the two modes and hide this.</p></details></li>
+            <li><span class="ops-label">Task 4 · Build</span><strong>Add a per-window abstain rule to Part 3: refuse to answer when the valve's standard deviation in the context window is below a threshold. What threshold separates the two cases?</strong>
+              <details><summary>Check yourself</summary><p>In the unexcited run, the valve's 24-hour std is about 0.9 to 1.1; with ±6 APRBS it is only about 1.5, because the PI loop partly cancels its own dither. A threshold near 1.25 separates them here, but the margin is thin. In practice, set it from the conditioning of the regression (or the standard error of the valve coefficient), not from a fixed number.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Closed-loop identification: direct, indirect and joint input-output methods</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the observational vs interventional accuracy lesson: the three classic approaches to closed-loop system identification and when each is unbiased">Copy prompt</button></li>
+            <li><span>Designing a safe excitation signal for a running furnace</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the observational vs interventional accuracy lesson: designing APRBS amplitude, dwell and timing for plant tests under quality limits">Copy prompt</button></li>
+            <li><span>Uncertainty in response gain: bootstrapping over windows</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the observational vs interventional accuracy lesson: confidence intervals for response gain by bootstrapping probe windows">Copy prompt</button></li>
+            <li><span>Dual control: letting the planner excite the plant on purpose</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the observational vs interventional accuracy lesson: dual control and active learning, where the controller adds excitation to learn">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Matched probes.</strong> At window start t<sub>0</sub>, with state x<sub>t0</sub> and future disturbances w fixed, apply K input sequences u<sup>(k)</sup> over horizon H. Truth y<sup>(k)</sup><sub>h</sub>, model ŷ<sup>(k)</sup><sub>h</sub>, h = 1..H.</p>
+            <p class="lesson-formula">Δy<sup>(k)</sup><sub>h</sub> = y<sup>(k)</sup><sub>h</sub> − (1/K) Σ<sub>j</sub> y<sup>(j)</sup><sub>h</sub>,&nbsp;&nbsp; Δŷ<sup>(k)</sup><sub>h</sub> likewise</p>
+            <p class="lesson-formula">gain = Σ Δŷ · Δy / Σ Δy²&nbsp;&nbsp; (summed over windows, probes, steps)</p>
+            <p><strong>Why the loop biases least squares.</strong> Fit y<sub>t+1</sub> = a·y<sub>t</sub> + b·u<sub>t</sub> + e<sub>t</sub> with u<sub>t</sub> = −k·y<sub>t</sub> + d<sub>t</sub>. If d = 0, u is an exact multiple of y and any (a, b) with a − bk fixed fits equally well: b is not identifiable. With small noise in u, b is identifiable but poorly, and a disturbance that is correlated over time biases it. An independent dither d makes the part of u that the disturbance can't explain large, and the variance of the estimate of b falls roughly with 1 / (N · var d): doubling the amplitude is worth four times the record length.</p>
+            <p><strong>The toy.</strong> C<sub>g</sub> dT<sub>g</sub>/dt = P·u − hA(T<sub>g</sub> − T<sub>L</sub>) − UA·T<sub>g</sub> + w; C<sub>L</sub> dT<sub>L</sub>/dt = hA(T<sub>g</sub> − T<sub>L</sub>), with P = 8, hA = 2, UA = 1, C<sub>g</sub> = 12, C<sub>L</sub> = 60, 1-minute steps; w is AR(1) with coefficient 0.97 and standard deviation 8; PI on measured T<sub>g</sub>. Model: ARX with 3 temperature lags, 2 valve lags and a constant. Probes: valve offsets −6, −2, 0, +2, +6 over 60 minutes.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://arxiv.org/abs/2610.06447">Amria, Hoffmann, Bordne, Rothenhäusler, Frison, Walnum, Gros, Bödecker: Time-series Foundation Models for Predictive Control: The Role of Excitation (arXiv, October 2026)</a>. Response gain from matched probes, excitation amplitude vs context length, EWMA features, fine-tuning, and the per-window linear estimator, in building heat-pump MPC.</li>
+            <li><a href="https://arxiv.org/abs/2610.26582">Ashok et al.: WhatIf-Bench: Benchmarking Intervention-Aware Time Series Forecasting (arXiv, October 2026)</a>. Replay vs Novel futures across four simulated domains; skill drops on Novel for every model. <a href="https://github.com/ashok-arjun/whatif-bench">Repository</a> (code and data announced, not yet released at the time of writing).</li>
+            <li><a href="https://doi.org/10.1016/S0005-1098(99)00022-9">Forssell and Ljung: Closed-loop identification revisited, Automatica 35 (1999) 1215–1241</a>. The classic analysis of when closed-loop data give biased models and how external excitation fixes it.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Observational</strong></td><td>About what happens when the system runs as usual, with its controllers and operators acting as they normally do. Learnable from passive records.</td></tr>
+              <tr><td><strong>Interventional</strong></td><td>About what happens when you set an input yourself, overriding whatever would normally have set it. Needs data in which the input moved for reasons unrelated to the disturbances.</td></tr>
+              <tr><td><strong>MAE</strong></td><td>Mean absolute error: the average size of the forecast miss, in the units of the variable. Here kelvin.</td></tr>
+              <tr><td><strong>Closed-loop confounding</strong></td><td>Bias that arises because feedback makes the input depend on the disturbance. A regression of output on input then mixes the plant with the inverse of the controller.</td></tr>
+              <tr><td><strong>Matched probes</strong></td><td>A set of forecasts from the same starting state and the same disturbances that differ only in the future control input. Differences between them isolate the effect of the input.</td></tr>
+              <tr><td><strong>Response gain</strong></td><td>Pooled least-squares slope of the model’s predicted differences between matched probes on the true differences. 1: the model scales the effect right. 0: it ignores the input. Above 1: it over-responds.</td></tr>
+              <tr><td><strong>Excitation</strong></td><td>Input movement that is not caused by the disturbances: a planned test signal, setpoint changes, or a dither on top of the controller output. It is what lets data separate cause from correction.</td></tr>
+              <tr><td><strong>PRBS</strong></td><td>Pseudo-random binary sequence: a test signal that switches between two levels at random-looking times, rich in frequencies and easy to apply.</td></tr>
+              <tr><td><strong>APRBS</strong></td><td>Amplitude-modulated PRBS: like PRBS, but each hold uses a random amplitude, so the data also cover different input sizes. Better for nonlinear plants.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-22</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the observational vs interventional accuracy lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/obsint-sim.js"></script>
+</body>
+</html>
