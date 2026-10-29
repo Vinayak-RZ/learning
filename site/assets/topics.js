@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/variable-lag-stage-linking",
+    title: "Joining stages when the delay varies: forge, heat treat, quench, lab",
+    area: "manufacturing",
+    summary: "When queues scramble the wait between stages, a fixed time window joins the wrong batch. Classic lag estimators, delay-guided attention, and how to measure link confidence.",
+    tags: ["genealogy", "time alignment", "quality prediction", "multistage"],
+    learned: "2026-10-29",
+    interactive: true,
+  },
+  {
     id: "ai/base-rates-and-alarm-precision",
     title: "Base rates and alarm precision: why a good detector can be mostly wrong",
     area: "ai",
