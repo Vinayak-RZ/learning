@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Chatter and stability lobes · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/chatter-stability-lobes">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Chatter and stability lobes</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Chatter and stability lobe diagrams: where depth and speed are friends</h1>
+        <div class="ops-meta">Regenerative chatter in plain language, how a stability lobe diagram is built from the machine's FRF, reading pockets vs the unconditional floor, and what OEM chatter navigators actually change · About 18 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">chatter</span>
+          <span class="ops-tag">stability lobes</span>
+          <span class="ops-tag">milling</span>
+          <span class="ops-tag">spindle speed</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Chatter is a regenerative vibration: each tooth cuts a wavy surface left by the previous tooth, and at some spindle speeds that feedback grows. A stability lobe diagram plots the depth of cut you can take versus spindle speed so you can pick a fast stable pocket instead of just slowing down.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Pushing a child on a swing in time with the swing makes the arc grow; pushing at the wrong time kills it. The tooth pass is the push. The lobe diagram tells you which spindle speeds push against the vibration and which ones pump it.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Operators often fight chatter by dropping RPM or depth. Sometimes that works. Sometimes the stable place was a higher speed in a lobe pocket. The diagram is how process engineers stop guessing.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Chatter is feedback through the surface.</strong> <span class="term" data-def="A self-excited vibration in which the chip thickness varies because the tool cuts a surface already waved by a previous pass or tooth, feeding energy into the structural modes.">Regenerative chatter</span> starts when the chip thickness varies because the tool is cutting a wavy surface left earlier. Force follows that thickness; force shakes the structure; the shake writes the next wave.</li>
+            <li><span class="ops-label">Step 2</span><strong>The machine has a favourite frequency.</strong> A flexible tool, holder or workpiece acts like a mass–spring–damper. Its <span class="term" data-def="FRF: how much the structure moves, and with what phase, at each forcing frequency. Written G(jω) = GR + j GI.">frequency response function</span> (FRF) says how much it moves at each frequency. Chatter grows near the <span class="term" data-def="The frequency where the undamped structure would ring. Chatter frequencies sit close to a flexible mode's natural frequency.">natural frequency</span> of a flexible mode.</li>
+            <li><span class="ops-label">Step 3</span><strong>Depth has a hard floor and lobed ceilings.</strong> Where the real part of the FRF is most negative there is an <span class="term" data-def="b_min: a depth of cut below which the process is stable at every spindle speed for that mode and cutting stiffness. From Yue/Tlusty: b_min = 2kζ(1+ζ)/k_s.">unconditional stability limit</span> b_min — safe everywhere, but often too shallow for production. Above that, stability depends on spindle speed: the famous lobes.</li>
+            <li><span class="ops-label">Step 4</span><strong>Speed sets the phase between waves.</strong> The phase between the current tooth and the previous wave decides whether vibration grows or dies. That is why the same depth can chatter at 7 000 rpm and run quiet at 9 000 rpm. <a href="https://doi.org/10.1016/S0007-8506(07)62342-7">Altintaş and Budak (1995)</a> gave the analytical milling lobe prediction widely used in industry software; <a href="https://ijme.us/cd_06/PDF/IT%20301-050.pdf">Yue (2006)</a> walks a teaching form of the SDOF equations.</li>
+            <li><span class="ops-label">Step 5</span><strong>Read pockets, not just "slower".</strong> Lobe intersections create <span class="term" data-def="Regions of higher allowable depth at specific spindle speeds, often near where neighbouring lobes meet. Planners target these for material removal rate.">stability pockets</span> where you can take more depth at high speed. Dropping RPM may slide you into a trough between pockets.</li>
+            <li><span class="ops-label">Step 6</span><strong>OEM navigators move RPM, not FO.</strong> <a href="https://www.okuma.com/machining-navi">Okuma Machining Navi</a> measures chatter and recommends or auto-sets spindle speed. <a href="https://www.mazak.com/us-en/technology/accuracy/">Mazak Smooth Ai Spindle</a> Smooth Ai Spindle uses a vibration sensor and AI to change conditions when chatter appears. These are siblings of lobe thinking, not of spindle-load feed override.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">From FRF to a lobe</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    FRF["Structure FRF"] --> BLIM["b_lim from Re G"]
+    FRF --> PHASE["Wave phase ε"]
+    PHASE --> RPM["Spindle RPM"]
+    BLIM --> SLD["Lobe diagram"]
+    RPM --> SLD
+    SLD --> PICK["Pick pocket: depth + RPM"]
+    class SLD accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The FRF gives a critical depth at each chatter frequency. The regenerative phase maps that frequency onto spindle speed. Plotting both builds the lobes.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Simulation only</span><h2 class="ops-title" id="sim-title">Try it: lobes versus spindle speed and depth</h2></div>
+          </div>
+          <p class="lesson-lead">A single-mode toy: fn, damping ζ, stiffness and cutting stiffness fixed unless a preset changes them. Lobes 0–4 are drawn from the Yue/Tlusty teaching equations. Drag the marker to test whether a (rpm, depth) pair sits under the lobes. Numbers are from the simulation.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-chatter-preset="base" aria-pressed="true">1 · Base (fn 800 Hz, 4 teeth)</button>
+            <button type="button" class="ops-chip" data-chatter-preset="damp" aria-pressed="false">2 · Double damping</button>
+            <button type="button" class="ops-chip" data-chatter-preset="teeth" aria-pressed="false">3 · Six teeth</button>
+            <button type="button" class="ops-chip" data-chatter-preset="soft" aria-pressed="false">4 · Softer mode (fn 550 Hz)</button>
+          </div>
+          <canvas class="lesson-chart" id="chatter-chart" role="img" aria-label="Stability lobe diagram of depth versus spindle speed with a test marker"></canvas>
+          <div class="lesson-readout" id="chatter-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="chatter-kpis"></div>
+          <div class="lesson-slider">
+            <label for="chatter-rpm">Marker spindle speed</label>
+            <input id="chatter-rpm" type="range" min="1500" max="15000" step="50" value="9000">
+            <output for="chatter-rpm" id="chatter-rpm-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="chatter-depth">Marker depth of cut</label>
+            <input id="chatter-depth" type="range" min="0.2" max="14" step="0.1" value="4">
+            <output for="chatter-depth" id="chatter-depth-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show (simulation)</div>
+            <ul>
+              <li><strong>Base:</strong> classic scalloped lobes; b_min near 1.17 mm; deep pockets around the lobe peaks.</li>
+              <li><strong>Double damping:</strong> b_min roughly doubles — the unconditional floor rises.</li>
+              <li><strong>Six teeth:</strong> the same depths appear at different RPMs (tooth-passing frequency changes).</li>
+              <li><strong>Softer mode:</strong> lobes shift because fn moved — a longer stick-out changes the map.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">One point on a lobe</h2></div>
+          </div>
+          <p class="lesson-lead">For the toy SDOF (K = 2×10⁷ N/m, ζ = 0.02, k_s = 700×10⁶ N/m²), pick a frequency ratio r = f/f_n = 1.05.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Step</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>FRF real part G<sub>R</sub></td><td class="num">−4.18×10⁻⁷ m/N</td></tr>
+                <tr><td>b_lim = −1/(2 k_s G<sub>R</sub>)</td><td class="num">1.71 mm</td></tr>
+                <tr><td>b_min (r = 1+2ζ)</td><td class="num">1.17 mm</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Because G<sub>R</sub> is negative, a finite critical depth exists. Map that chatter frequency to spindle speed with the regenerative phase (Yue eqs. 7–9) and you get one point on one lobe. Sweep frequency and lobe number n = 0,1,2,… to draw the diagram.</p>
+          <p><strong>How to use it.</strong> Stay under b_min if you need a speed-agnostic process. For rate, pick a pocket: high rpm where a lobe peaks, at a depth just under the curve, then confirm on the machine — models miss fixture changes and worn tools.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Reading the chart</span><h2 class="ops-title">Pockets, troughs and the floor</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Region</th><th scope="col">Meaning</th><th scope="col">Usual move</th></tr></thead>
+              <tbody>
+                <tr><td>Below b_min</td><td>Stable at every speed (for this mode)</td><td>Safe but may leave MRR on the table</td></tr>
+                <tr><td>Lobe pocket</td><td>Deep cut allowed near a specific rpm band</td><td>Target for roughing MRR</td></tr>
+                <tr><td>Between lobes</td><td>Shallow ceiling — easy to chatter</td><td>Change rpm toward a pocket, or reduce depth</td></tr>
+                <tr><td>Above all lobes</td><td>Unstable for that speed</td><td>Drop depth or jump speed; do not only "feed slower" and hope</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Feed override is a weak chatter fix: it changes tooth load but not the regenerative phase the way spindle speed does. That is why Okuma and Mazak chatter functions move RPM (or machining conditions tied to vibration), and why this lesson is separate from CNC adaptive feed control.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">On the machine</span><h2 class="ops-title">What OEM chatter navigators change</h2></div>
+          </div>
+          <p><a href="https://www.okuma.com/machining-navi">Okuma Machining Navi</a> Machining Navi (OSP-P) uses sensors or a microphone. M-g / L-g recommend spindle speeds; M-i can adjust automatically. <a href="https://www.ctemag.com/articles/cut-chatter">Cutting Tool Engineering on Machining Navi</a> recounts a test where chatter at 1 200 rpm was solved by moving to 1 266 rpm — slower would have missed the pocket.</p>
+          <p><a href="https://www.mazak.com/us-en/technology/accuracy/">Mazak Smooth Ai Spindle</a> Smooth Ai Spindle detects milling chatter with a vibration sensor and AI, then changes machining conditions to suppress it. Their Ai Thermal Shield product on the same page is thermal growth compensation — do not confuse the two.</p>
+          <p>Neither product replaces a measured FRF lobe chart for process planning, but both are shop-floor ways to act on the same idea: speed (and related conditions) matter as much as depth.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Long-reach milling.</strong> A long end mill drops fn and raises flexibility. The lobe map shifts left and b_min falls — the soft-mode preset is the cartoon version.</p>
+          <p><strong>High-speed roughing.</strong> Pockets at high rpm are why "faster can be quieter". Confirm with sound, spindle load oscillation and surface witness marks, not only with the paper diagram.</p>
+          <p><strong>Turning vs milling.</strong> Lathes use related regenerative ideas (Okuma L-g uses spindle speed variation). The widget here is a milling tooth-pass picture.</p>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>A single-mode SDOF chart misses coupled modes, low radial immersion effects and process damping at very low speeds (Tobias and Fishwick; Altintas reviews).</li>
+            <li>An FRF taken on a free tool changes once the tool is in cut with a different stick-out or a flexible part.</li>
+            <li>Feed override is not a substitute for moving to a stable speed. It may reduce severity while still leaving a wavy surface.</li>
+            <li>OEM auto-RPM features need room inside the programmed speed and the tool's surface-speed limits; they cannot invent stiffness.</li>
+            <li>The widget's mm depths are toy numbers for the chosen K, ζ, k_s — not a catalogue rating for your cutter.</li>
+          </ul>
+        </div>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A 4-flute roughing cut chatters at 7 200 rpm and 3 mm depth. The lobe chart shows a pocket near 9 500 rpm at 5 mm. What do you try first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Lower speed can land in another trough. The chart&#x27;s pocket is the hypothesis to test.">Drop to 5 000 rpm and keep 3 mm</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="You are using the phase map. Confirm on the machine; then lock the speed in the program.">Move toward the pocket rpm and keep or raise depth carefully while listening</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="FO does not retune regenerative phase the way spindle speed does.">Raise feed override to 150% at 7 200 rpm</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">After shortening stick-out, the same rpm that was stable now chatters. Why might the chart have lied?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Shorter stick-out usually raises stiffness and fn — more stable, not less. Something else moved, or the old chart was for the long tool.">Shortening stick-out always lowers b_min</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Re-measure or rebuild the lobe after setup changes that alter flexibility.">The FRF changed: the chart was for the long tool; the short tool has a different fn and lobe map</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Stick-out does not change flute count.">Tooth count effectively doubled</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">Adaptive feed control slowed the cut when load spiked, but the surface still shows chatter marks. Next lever?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="You are treating a regenerative problem with a load loop.">Tighten the adaptive load target further</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Different sensor, different actuator. See also the CNC adaptive control lesson for what FO is for.">Treat it as a stability problem: change rpm/depth using lobes or an OEM chatter navigator</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Coolant is not the regenerative phase fix.">Disable coolant</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, stdlib only. Builds SDOF lobes with the Yue/Tlusty teaching equations, prints b_min, lobe peaks, a sampled pocket, then damping and tooth-count perturbations.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/chatter-exercise.py" download="chatter-exercise.py">Download chatter-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 chatter-exercise.py</code> · stdlib only · instant</span>
+          </div>
+          <p>Lines it printed when this lesson was written:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>0</td><td>b_min</td><td>1.166 mm</td></tr>
+                <tr><td>1</td><td>Lobe 1 peak</td><td>≈ 13.76 mm near 11063 rpm</td></tr>
+                <tr><td>2</td><td>Sampled pocket 2–16k</td><td>≈ 13.76 mm at ≈ 11050 rpm</td></tr>
+                <tr><td>3</td><td>ζ → 0.04</td><td>b_min 2.377 mm; pocket ≈ 13.90 mm @ 10925 rpm</td></tr>
+                <tr><td>4</td><td>6 teeth</td><td>pocket ≈ 13.76 mm @ 7375 rpm (rpm shifted)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find <code>b_min</code> and <code>lobe_points</code>. Why is b_lim infinite when G_R ≥ 0?</strong>
+              <details><summary>Answer</summary><p>The teaching formula b = −1/(2 k_s G_R) only gives a positive finite depth when G_R is negative. Where Re{G} ≥ 0 there is no finite regenerative limit from this expression.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>If you double ζ, what happens to b_min?</strong>
+              <details><summary>What you should see</summary><p>It roughly doubles (1.166 → 2.377 mm here). More damping raises the unconditional floor.</p></details></li>
+            <li><span class="ops-label">Task 3 · Break it</span><strong>Set nt=1 and re-run. What happens to the rpm locations of the pockets?</strong>
+              <details><summary>What you should see</summary><p>With one tooth the tooth-passing frequency drops, so the same regenerative conditions appear at much higher spindle rpm (or fall off the plotted band).</p></details></li>
+            <li><span class="ops-label">Task 4 · Build</span><strong>Print the rpm that maximises b for lobe 2 only. Does Part 2's "best pocket" sit near a lobe peak?</strong>
+              <details><summary>Check yourself</summary><p>Yes — the sampled pocket in Part 2 lands near a lobe-1 peak in this toy. Real charts need confirmation with a fine grid and multi-mode FRFs.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Zero-order vs multi-frequency milling models (Altintas)</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the chatter and stability lobes lesson: when the zero-order approximation fails at low immersion">Copy prompt</button></li>
+            <li><span>Impact hammer FRFs on tool–holder–spindle stacks</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the chatter and stability lobes lesson: how shops measure G(jω) for lobe software">Copy prompt</button></li>
+            <li><span>Process damping at low speeds</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the chatter and stability lobes lesson: why very slow cuts can regain stability against the simple lobe prediction">Copy prompt</button></li>
+            <li><span>Spindle speed variation as a chatter suppressor</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the chatter and stability lobes lesson: Okuma-style continuous speed variation on lathes">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p>Following <a href="https://ijme.us/cd_06/PDF/IT%20301-050.pdf">Yue (2006)</a>'s teaching form (itself pointing at Tlusty), the SDOF FRF at frequency ratio r = f/f_n is</p>
+            <p class="lesson-formula">G<sub>R</sub> = (1 − r²) / {k[(1 − r²)² + (2ζr)²]}&nbsp;&nbsp;&nbsp;G<sub>I</sub> = (−2ζr) / {k[(1 − r²)² + (2ζr)²]}</p>
+            <p>Critical chip width (depth in the orthogonal cartoon):</p>
+            <p class="lesson-formula">b = −1 / (2 k<sub>s</sub> G<sub>R</sub>)&nbsp;&nbsp;(requires G<sub>R</sub> &lt; 0)</p>
+            <p>Unconditional limit at r = 1 + 2ζ:</p>
+            <p class="lesson-formula">b<sub>min</sub> = 2 k ζ (1 + ζ) / k<sub>s</sub></p>
+            <p>Regenerative phase ε = π + 2 tan⁻¹(G<sub>I</sub>/G<sub>R</sub>), and f/f_t = n + ε/(2π) with tooth frequency f_t = n_t N/60 maps each chatter frequency onto spindle speed N for lobe number n = 0,1,2,… <a href="https://doi.org/10.1016/S0007-8506(07)62342-7">Altintaş and Budak (1995)</a> give the industry analytical milling formulation (oriented FRF eigenvalues); the widget is the SDOF teaching picture, not a full multi-tooth zero-order solver.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://doi.org/10.1016/S0007-8506(07)62342-7">Altintaş and Budak: Analytical Prediction of Stability Lobes in Milling, CIRP Annals 44/1 (1995)</a>. Foundational analytical milling stability lobe prediction used throughout later software and reviews.</li>
+            <li><a href="https://ijme.us/cd_06/PDF/IT%20301-050.pdf">Yue: Creating a Stability Lobe Diagram, IJME–INTERTECH (2006)</a>. Teaching derivation of b_lim, b_min, regenerative phase and spreadsheet construction; cites Tobias & Fishwick, Tlusty, Altintas & Budak.</li>
+            <li><a href="https://www.malinc.com/wp-content/uploads/2014/06/JMTSReviewPaper_Altintas.pdf">Altintas: Modeling Approaches… MAL–UBC review (open PDF)</a>. Broader context for stability lobes, time-domain and frequency-domain milling models.</li>
+            <li><a href="https://www.okuma.com/machining-navi">Okuma Machining Navi</a>. Sensor-based chatter monitoring with spindle-speed recommendation or automatic adjustment.</li>
+            <li><a href="https://www.ctemag.com/articles/cut-chatter">Cutting Tool Engineering: Cut the chatter</a>. Machining Navi application story, including a 1,200 → 1,266 rpm example.</li>
+            <li><a href="https://www.mazak.com/us-en/technology/accuracy/">Mazak Smooth Ai Spindle / Ai Thermal Shield</a>. Vibration-based chatter suppression; thermal shield described separately on the same page.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Regenerative chatter</strong></td><td>A self-excited vibration in which the chip thickness varies because the tool cuts a surface already waved by a previous pass or tooth, feeding energy into the structural modes.</td></tr>
+              <tr><td><strong>Frequency response function</strong></td><td>FRF: how much the structure moves, and with what phase, at each forcing frequency. Written G(jω) = GR + j GI.</td></tr>
+              <tr><td><strong>Natural frequency</strong></td><td>The frequency where the undamped structure would ring. Chatter frequencies sit close to a flexible mode's natural frequency.</td></tr>
+              <tr><td><strong>Unconditional stability limit</strong></td><td>b_min: a depth of cut below which the process is stable at every spindle speed for that mode and cutting stiffness. From Yue/Tlusty: b_min = 2kζ(1+ζ)/k_s.</td></tr>
+              <tr><td><strong>Stability pockets</strong></td><td>Regions of higher allowable depth at specific spindle speeds, often near where neighbouring lobes meet. Planners target these for material removal rate.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-11-03</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the chatter and stability lobes lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/chatter-sim.js"></script>
+</body>
+</html>

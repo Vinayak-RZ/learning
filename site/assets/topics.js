@@ -2,6 +2,24 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/cnc-adaptive-control",
+    title: "CNC adaptive control: feed that follows the cut",
+    area: "manufacturing",
+    summary: "Spindle load drives feed override: faster in air, slower in hard metal, stop on breakage. How Siemens ACM, Caron TMAC and Marposs AC do it, and how offline Force differs.",
+    tags: ["CNC", "adaptive control", "tool monitoring", "feed override"],
+    learned: "2026-11-03",
+    interactive: true,
+  },
+  {
+    id: "manufacturing/chatter-stability-lobes",
+    title: "Chatter and stability lobe diagrams: where depth and speed are friends",
+    area: "manufacturing",
+    summary: "Regenerative chatter mapped as depth versus spindle speed. Read pockets and the unconditional floor, and what OEM chatter navigators actually change.",
+    tags: ["chatter", "stability lobes", "milling", "spindle speed"],
+    learned: "2026-11-03",
+    interactive: true,
+  },
+  {
     id: "ai/base-rates-and-alarm-precision",
     title: "Base rates and alarm precision: why a good detector can be mostly wrong",
     area: "ai",
