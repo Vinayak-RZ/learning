@@ -2,12 +2,12 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
-    id: "ai/observational-vs-interventional-accuracy",
-    title: "Is the model good enough to plan with? Observational vs interventional accuracy for learned plant models",
-    area: "ai",
-    summary: "A model can forecast well and still ignore the knob a planner turns. Matched probes, response gain, why excitation beats longer history, and a gate before a learned model drives MPC or a what-if tool.",
-    tags: ["evaluation", "system identification", "model predictive control"],
-    learned: "2026-10-22",
+    id: "manufacturing/variable-lag-stage-linking",
+    title: "Joining stages when the delay varies: forge, heat treat, quench, lab",
+    area: "manufacturing",
+    summary: "When queues scramble the wait between stages, a fixed time window joins the wrong batch. Classic lag estimators, delay-guided attention, and how to measure link confidence.",
+    tags: ["genealogy", "time alignment", "quality prediction", "multistage"],
+    learned: "2026-10-29",
     interactive: true,
   },
   {
@@ -251,6 +251,15 @@ window.LEARNING_TOPICS = [
     summary: "Holding something at a target by reacting to how far off it is now, how long it's been off, and where it's heading.",
     tags: ["control", "manufacturing", "embedded"],
     learned: "2026-10-13",
+    interactive: true,
+  },
+  {
+    id: "ai/observational-vs-interventional-accuracy",
+    title: "Is the model good enough to plan with? Observational vs interventional accuracy for learned plant models",
+    area: "ai",
+    summary: "A model can forecast well and still ignore the knob a planner turns. Matched probes, response gain, why excitation beats longer history, and a gate before a learned model drives MPC or a what-if tool.",
+    tags: ["evaluation", "system identification", "model predictive control"],
+    learned: "2026-10-22",
     interactive: true,
   },
   {

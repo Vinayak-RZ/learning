@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Variable lag stage linking · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/variable-lag-stage-linking">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Variable lag stage linking</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Joining stages when the delay varies: forge, heat treat, quench, lab</h1>
+        <div class="ops-meta">Why queues scramble batch joins, classic lag estimators, delay-guided attention (DAMF), simple rules vs learned lag, and a three-stage practice set · About 18 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">genealogy</span>
+          <span class="ops-tag">time alignment</span>
+          <span class="ops-tag">quality prediction</span>
+          <span class="ops-tag">multistage</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">When the wait between process stages swings, a fixed time window joins the wrong batch to the quality result: pick a linking rule from how much identity and delay you know, and report how confident that link is before you trust a quality model.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Imagine a coat-check that hands you the coat taken fifteen minutes ago, every time. On a quiet Tuesday that is yours. On a busy Friday the queue stretched and the coat you get belongs to someone else. The ticket number (a batch ID) still works. The clock rule does not.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Parts move through forging, heat treatment, quench and the lab on different clocks. Sensors keep a shared wall-clock, but the metal that left the forge at noon may sit in a queue, wait for a furnace load, or pause over a shift break before the lab measures hardness. A quality model that quietly assumes "lab at time t came from forge at t − 30 min" will train on the wrong pairs whenever that wait is not thirty minutes.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Lag is the wait between stages for the same piece.</strong> Call the wait between an upstream stage and a downstream stage the <span class="term" data-def="The time offset between when the same physical material was observed upstream and when it is observed downstream. It is measured in sampling steps or minutes, and it can change from piece to piece.">inter-stage lag</span>. Queues, furnace loading, conveyors and shift breaks make that lag a random variable, not a constant. Two sensors that share a timestamp are not looking at the same physical state.</li>
+            <li><span class="ops-label">Step 2</span><strong>A wrong lag trains the model on the wrong batch.</strong> Suppose hardness really depends on that piece's forge temperature. Join each lab row to the forge row from a fixed <span class="term" data-def="A join that pairs a downstream observation at time t with the upstream observation at time t − L for a chosen constant L. Simple, and wrong whenever the true wait is not L.">time window</span> of L minutes. When the true wait was L + 8, you attach another piece's forge temperature to this hardness. The quality model learns noise. Predictions look confident and fail on the next campaign.</li>
+            <li><span class="ops-label">Step 3</span><strong>Start with identity when you have it.</strong> Exact piece or heat IDs (MES genealogy, stamped codes, RFID) are the gold standard: the join does not need a clock. <span class="term" data-def="First-in, first-out: material leaves a buffer in the same order it entered. Order is preserved even when the wait time changes.">FIFO</span> buffers keep order even when waits vary, so you can still match by sequence number. Use clock-based methods only when identity is missing or incomplete.</li>
+            <li><span class="ops-label">Step 4</span><strong>When you only have clocks, estimate the lag.</strong> <span class="term" data-def="A scan over candidate lags that scores how aligned two signals are at each offset; the lag with the strongest absolute correlation is the estimate.">Cross-correlation</span> finds one constant lag that best aligns two series. <span class="term" data-def="DTW: a dynamic-programming alignment that lets the local lag stretch and squeeze along the series, at higher cost and with a risk of pathological warps without constraints.">Dynamic time warping</span> (DTW) allows the lag to stretch along the record. A <span class="term" data-def="The probability distribution of how long material spends in a unit or between two points. Measured with tracers, or inferred from flow and volume when mixing is well characterised.">residence-time distribution</span> from flow and volume gives a prior on the wait. Each works in a different regime; none invents identity.</li>
+            <li><span class="ops-label">Step 5</span><strong>Learned lag can steer a quality model.</strong> Recent work estimates a distribution over lags for each stage pair and uses it inside the predictor. <a href="https://arxiv.org/abs/2610.29220">Zhang, Guan, Xia and Shi (2026)</a> call this delay-guided attention: the model soft-aligns upstream history to the current downstream state, then forecasts quality. It still needs enough signal to recover the lag, and the published evidence is one real plant dataset plus controlled benchmarks.</li>
+            <li><span class="ops-label">Step 6</span><strong>Measure link confidence before you ship the model.</strong> Report how often a held-out join agrees with known IDs when you have them, the peak height and sharpness of the cross-correlation, and how much the quality model's error jumps when you shuffle the join. A weak peak means abstain or fall back to ID-only rows.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Same wall-clock, different metal</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    F["Forge exit"] --> Q["Queue / furnace wait"]
+    Q --> H["Heat treat"]
+    H --> L["Lab hardness"]
+    F -. "fixed window L" .-> X["Wrong forge row"]
+    X -. "trains on" .-> M["Quality model"]
+    L --> M
+    F -- "batch ID" --> L
+    class X accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">A fixed window joins the lab row to whichever forge row sat at t − L. When the queue stretched, that is a different piece. A batch ID still points at the right one.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Simulation only</span><h2 class="ops-title" id="sim-title">Try it: fixed window vs cross-correlation vs batch ID</h2></div>
+          </div>
+          <p class="lesson-lead">A toy line: forge → heat treat → lab. Batches keep FIFO order, but the wait from forge exit to lab arrival varies. Hardness depends on that batch's forge and soak temperatures. Join lab rows three ways and fit the same linear quality model. The left chart is |correlation| of linked forge temperature against hardness across candidate lags; the right strip shows which of the first 48 lab rows got the correct batch. Every number is from the simulation.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-lag-preset="steady" aria-pressed="true">1 · Steady queues, folklore L=5</button>
+            <button type="button" class="ops-chip" data-lag-preset="folklore" aria-pressed="false">2 · Steady queues, folklore = truth</button>
+            <button type="button" class="ops-chip" data-lag-preset="mild" aria-pressed="false">3 · Mild swing, folklore L=5</button>
+            <button type="button" class="ops-chip" data-lag-preset="swing" aria-pressed="false">4 · Wide swing, folklore L=5</button>
+          </div>
+          <canvas class="lesson-chart" id="lag-chart" role="img" aria-label="Correlation versus lag, and a strip of correct versus wrong batch links for the first 48 lab rows"></canvas>
+          <div class="lesson-readout" id="lag-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="lag-kpis"></div>
+          <div class="lesson-slider">
+            <label for="lag-std">Queue swing (lag std)</label>
+            <input id="lag-std" type="range" min="0.2" max="6" step="0.2" value="0.4">
+            <output for="lag-std" id="lag-std-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="lag-assumed">Folklore lag L</label>
+            <input id="lag-assumed" type="range" min="1" max="30" step="1" value="5">
+            <output for="lag-assumed" id="lag-assumed-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show (simulation)</div>
+            <ul>
+              <li><strong>Steady queues, folklore L=5:</strong> true lag about 15 with std 0.4. Fixed window R² near 0; cross-correlation finds L≈15 and R² jumps above 0.7; batch ID stays near 0.9.</li>
+              <li><strong>Steady queues, folklore = truth:</strong> the fixed window finally works. Cross-correlation still lands on the same lag. Use this to see that the method, not the model, was the problem.</li>
+              <li><strong>Mild swing:</strong> a constant lag starts to fray. Wrong-link rate rises; the correlation peak is lower.</li>
+              <li><strong>Wide swing:</strong> even the best constant lag is weak (R² near 0). You need IDs, FIFO sequence numbers, or a method that estimates a per-sample lag.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">A fixed window that links the wrong heat</h2></div>
+          </div>
+          <p class="lesson-lead">Four heats leave the forge one time-unit apart. The lab measures hardness after a wait that is usually about 15, but the plant's join job still uses a folklore lag of 5 from an old SOP.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Heat</th><th scope="col" class="num">Forge exit</th><th scope="col" class="num">Lab time</th><th scope="col" class="num">True lag</th><th scope="col" class="num">Forge °C</th><th scope="col" class="num">Hardness</th><th scope="col">Fixed L=5 joins</th></tr></thead>
+              <tbody>
+                <tr><td>A</td><td class="num">0</td><td class="num">15</td><td class="num">15</td><td class="num">1116</td><td class="num">0.25</td><td>heat at t=10 (not A)</td></tr>
+                <tr><td>B</td><td class="num">1</td><td class="num">16</td><td class="num">15</td><td class="num">1137</td><td class="num">3.14</td><td>heat at t=11 (not B)</td></tr>
+                <tr><td>C</td><td class="num">2</td><td class="num">18</td><td class="num">16</td><td class="num">1115</td><td class="num">3.16</td><td>heat at t=13 (not C)</td></tr>
+                <tr><td>D</td><td class="num">3</td><td class="num">18</td><td class="num">15</td><td class="num">1041</td><td class="num">−6.64</td><td>heat at t=13 (not D)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>What breaks.</strong> Hardness of D is low because D was forged cold (1041 °C). The fixed window attaches a warmer heat's forge temperature to D's hardness. Across hundreds of rows the regression of hardness on "linked" forge temperature sees almost no slope: in the practice script, R² falls from 0.91 (batch ID) to 0.00 (fixed L=5).</p>
+          <p><strong>What cross-correlation does.</strong> It scores every candidate L and picks the peak. Here the peak is at L=15 with |corr|≈0.76. Re-joining with that L lifts R² to about 0.64. It is still a single constant, so a few rows remain wrong when the wait wobbles — but the model is no longer trained on pure scramble.</p>
+          <p><strong>What to do on the plant.</strong> Prefer stamped heat IDs. If you only have clocks, estimate L on a period where queues were steady, watch the correlation peak height, and refuse to train on joins when the peak is flat.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Classic estimators</span><h2 class="ops-title">Five ways to estimate the lag</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Method</th><th scope="col">Needs</th><th scope="col">Gives</th><th scope="col">When it works</th></tr></thead>
+              <tbody>
+                <tr><td>Exact IDs / genealogy</td><td>Piece, heat or RFID identity in both stages</td><td>Perfect join</td><td>Whenever identity is captured end to end. Prefer this.</td></tr>
+                <tr><td>FIFO sequence</td><td>Order-preserving buffers, no overtaking</td><td>Match by sequence number</td><td>Conveyors and single-lane queues that never reorder.</td></tr>
+                <tr><td>Cross-correlation</td><td>Two comparable signals, roughly constant lag</td><td>One constant L</td><td>Steady queues; a sharp correlation peak. Fails when lag variance is large.</td></tr>
+                <tr><td>Dynamic time warping</td><td>Same, plus compute and constraints</td><td>A path of local lags</td><td>Slow drifts in wait time. Constrain the warp window or it will overfit noise.</td></tr>
+                <tr><td>Residence-time distribution</td><td>Volumes, flows, or tracer tests</td><td>A prior on the wait</td><td>Well-mixed tanks and known flow. Weak for discrete piece flow with queues.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Cross-correlation is the classical time-delay estimator used as a baseline in <a href="https://arxiv.org/abs/2610.29220">Zhang, Guan, Xia and Shi (2026)</a> (they cite Carter 1987 and Knapp and Carter 1976). DTW is the classic stretch-and-squeeze alignment of Sakoe and Chiba (1978). Neither replaces a missing ID; both estimate a clock offset from the signals themselves.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Evidence</span><h2 class="ops-title">What DAMF shows (verified from the paper)</h2></div>
+          </div>
+          <p><a href="https://arxiv.org/abs/2610.29220">Zhang, Guan, Xia and Shi (2026)</a>, <em>Delay-Guided Attention for Quality Prediction in Multistage Manufacturing</em> (arXiv:2610.29220v1, 21 Oct 2026), propose DAMF: for each adjacent stage pair a lag predictor compares the current downstream representation with candidate lagged upstream representations, then an occurrence–magnitude split gives a distribution over discrete lag states. <span class="term" data-def="DAMF's soft alignment: the lag distribution is combined with content matching to build an aligned upstream message, which is fused into the current stage by a gated residual.">DelayAlignment</span> uses that soft distribution inside cross-stage attention. At inference they also decode a segment-wise lag path with Viterbi for an interpretable trajectory. Soft lags feed forecasting; the hard path is for inspection.</p>
+          <p><strong>Data they tested.</strong> One real plant dataset, LiquidSugar (from Cho and Lim 2024): 22,854 observations at a 15-minute sampling interval, 24 process variables (7 feed, 2 Stage-1, 12 Stage-2, 3 Stage-3) plus yield flow as the quality target. Segments split when gaps exceed 120 minutes; chronological 80/20 train/test. For lag recovery they also build a delay-injected LiquidSugar (candidate lags {0…5}, i.e. 0–75 min, with lag injected in 50% of eligible segments) and a CausalAI synthetic bivariate series (candidate lags {0…6}, block and smooth bump patterns).</p>
+          <p><strong>Quality numbers on LiquidSugar (Table 1, mean ± std over 3 seeds).</strong> DAMF: RMSE 5.24±0.13, MAE 3.60±0.13, R² 0.67±0.02. Strongest multistage baseline MultistageNet: 5.75±0.24 / 4.19±0.08 / 0.61±0.03. Strongest classical ML baseline LightGBM: 5.98 / 4.39 / 0.57.</p>
+          <p><strong>Lag recovery.</strong> On the controlled-delay benchmarks they report more accurate and stable lag recovery than MultistageNet's hidden lag predictions and than windowed cross-correlation (WCC). Exact precision / false-alarm figures are in figures rather than a single table of totals, so this page does not invent them.</p>
+          <p><strong>Limits the authors state.</strong> The framework models adjacent-stage delays only (not branching graphs or feedback). The lag space is discrete. The only real plant dataset in the paper is LiquidSugar; the other two evaluations are controlled-delay constructs. Treat the quality lift as evidence on that process, not as a universal plant result.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The gate</span><h2 class="ops-title">Simple rule or learned lag?</h2></div>
+          </div>
+          <p>Choose the cheapest join that clears a confidence bar. A plant team can walk this ladder:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Situation</th><th scope="col">Linking rule</th><th scope="col">Confidence check</th></tr></thead>
+              <tbody>
+                <tr><td>Piece or heat ID on every stage</td><td>Exact ID join</td><td>Orphan rate and duplicate rate below agreed thresholds</td></tr>
+                <tr><td>No IDs, FIFO buffers, steady queues</td><td>Constant lag from cross-correlation (or a measured median)</td><td>Peak |corr| high; peak much sharper than neighbours; quality R² close to an ID subset</td></tr>
+                <tr><td>No IDs, lag wanders slowly</td><td>Constrained DTW or a rolling cross-correlation</td><td>Warp stays inside a plausible residence window; hold-out join error stable</td></tr>
+                <tr><td>No IDs, lag jumps with schedules</td><td>Learned per-sample lag (e.g. delay-guided attention) or abstain</td><td>Recovered lag tracks known tests; quality model beats a fixed-lag baseline on a held-out campaign</td></tr>
+                <tr><td>Peak is flat / IDs missing on one stage</td><td>Do not train a quality model on the join</td><td>Fix capture first</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Link confidence, practically.</strong> (1) Peak height: |corr| at the chosen lag. (2) Peak sharpness: ratio of the peak to the mean of nearby lags. (3) ID agreement: on any subset that does have IDs, what fraction of clock-joins match. (4) Downstream sensitivity: how much quality-model error moves when you shuffle the join. In the practice script, steady queues give |corr|≈0.76 and a sharpness ratio ≈15; wide swing gives |corr|≈0.18 and sharpness ≈2 — a clear abstain signal.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Forge → heat treat → quench → lab.</strong> Hardness and microstructure depend on the thermal path of that piece. Lab results arrive hours later. If the join uses a fixed shift from "lab complete" back to "forge exit", a furnace that waited on a full load silently attaches the wrong forge record.</p>
+          <p><strong>Continuous multistage plants.</strong> Liquid-sugar, refining, and similar lines rarely stamp a piece ID. Sensors share a clock; stages share piping with hold-ups. Quality models need an explicit lag story, not a silent inner join on timestamp.</p>
+          <p><strong>Genealogy audits.</strong> Even with MES IDs, compare ID joins to a clock-based join on a sample. Large disagreement means either the ID trail is broken or the assumed lag is fantasy — both are quality risks.</p>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>Cross-correlation returns one constant. When queues swing hard, the best constant is still a bad join — the wide-swing preset and Part 2 of the practice set show R² near zero.</li>
+            <li>DTW can invent plausible-looking warps that match noise. Constrain the maximum lag with a residence-time prior, and prefer ID agreement on a labelled subset.</li>
+            <li>DAMF's published real-plant evidence is one dataset (LiquidSugar). Adjacent-stage and discrete-lag assumptions may not fit branching flows or long recycle loops.</li>
+            <li>A quality model with a wrong join can still look smooth: it fits the scrambled pairs. Hold out a campaign and score it with ID joins before trusting the fit.</li>
+            <li>Soft lag distributions help forecasting; they do not create identity. Regulatory genealogy and recall still need hard IDs.</li>
+          </ul>
+        </div>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your hardness model uses forge temperature joined with a 40-minute fixed window. Last month a second heat-treat line came online and queues grew. The model's R² on last week's lab results collapsed. What do you check first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Retraining on a still-wrong join teaches the model a new scramble. Fix the link first.">Retrain the same join on the new week</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="A capacity change moved the lag. Confirm the wait, then rebuild the join. IDs end the argument when you have them.">Whether the true forge→lab wait still centres near 40 minutes, and whether IDs or cross-correlation disagree with the fixed window</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Same-timestamp features from a stage that hasn&#x27;t seen this piece yet add confounding, not signal.">Add more features from the quench stage at the same timestamp</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">You have no piece IDs. Cross-correlation of forge temperature with lab hardness peaks at 0.2 and the peak is almost as high at neighbouring lags. A vendor offers a delay-guided attention model. What do you do?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A flat peak means the signals do not carry a recoverable delay. A learned model will not invent it.">Buy it: learned lag will fix a flat peak</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Link confidence is too low. Get identity on a pilot, or change what you measure so the lag leaves a mark.">Abstain from training a quality model on clock joins until capture improves; run a short tracer or stamp a pilot set of heats</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A residence-time prior is useful, but with a flat correlation you still can&#x27;t verify the join on this line.">Use the median residence time from vessel volume / flow and call it done</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">FIFO conveyors feed a batch furnace that is loaded in campaigns of twenty. Lab results come back per piece after quench. Where does a pure FIFO sequence number break?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The furnace load reorders completion relative to arrival when pieces share a campaign and exit together.">It never breaks if the conveyor is FIFO</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="FIFO got you to the furnace door. Inside the campaign, identity or a finer lag model is required.">At the furnace: campaign loading mixes arrival order, so you need furnace-load IDs or timestamps inside the campaign</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Lab delay adds lag but does not by itself reorder pieces if they stay FIFO after quench.">Only at the lab, because hardness tests are slow</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, numpy only. Three stages with FIFO queues and a random wait from forge to lab. Compare batch-ID joins, a wrong fixed window, and cross-correlation on the same linear quality model. Part 2 widens the queue swing. Part 3 prints a simple confidence proxy.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/lag-exercise.py" download="lag-exercise.py">Download lag-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 lag-exercise.py</code> · needs only numpy · a few seconds</span>
+          </div>
+          <p>Lines it printed when this lesson was written (numpy, seeded):</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Steady queues, folklore L=5</td><td>oracle R² 0.908 · fixed R² 0.002 (99.8% wrong) · xcorr L=15 R² 0.638 (16.0% wrong, |corr|=0.762)</td></tr>
+                <tr><td>1</td><td>First lab row</td><td>true heat 0 · fixed joins heat 10 · xcorr joins heat 0</td></tr>
+                <tr><td>2</td><td>Wide swing, folklore L=5</td><td>oracle R² 0.926 · fixed R² 0.000 · xcorr L=22 R² 0.037 (87.8% wrong, |corr|=0.181)</td></tr>
+                <tr><td>3</td><td>Peak sharpness Part 1 vs 2</td><td>ratio 15.3 (usable) vs 2.3 (abstain)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find <code>nearest()</code> and the FIFO loop that builds <code>t_lab</code>. Why must lab times be forced to be increasing?</strong>
+              <details><summary>Answer</summary><p>Without that constraint, independent random delays let a later forge exit overtake an earlier one at the lab. Real single-lane queues don't allow that. FIFO keeps order so the oracle can be 'same index', and the only mistake left is joining by the wrong clock lag.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>In Part 1, change assumed folklore from 5 to 15. What happens to fixed-window R², and does cross-correlation's best L move?</strong>
+              <details><summary>What you should see</summary><p>Fixed-window R² jumps close to the cross-correlation result (the folklore finally matches the truth). Cross-correlation's best L stays near 15. The model was fine; the join was not.</p></details></li>
+            <li><span class="ops-label">Task 3 · Break it</span><strong>In Part 2, why does even the best constant lag stay near R² 0?</strong>
+              <details><summary>What you should see</summary><p>The wait's standard deviation is several time units, so no single L matches most rows. Wrong-link rate stays high. That is the cue to demand IDs or a per-sample lag model.</p></details></li>
+            <li><span class="ops-label">Task 4 · Build</span><strong>Add a gate that prints ABSTAIN when best |corr| < 0.4 or sharpness ratio < 5. Does it fire on Part 1, Part 2, or both?</strong>
+              <details><summary>Check yourself</summary><p>It should pass Part 1 (|corr|≈0.76, sharpness≈15) and abstain on Part 2 (|corr|≈0.18, sharpness≈2). Thresholds belong to your plant's risk tolerance; the point is to have one.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Windowed cross-correlation and the GCC-PHAT variant</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the variable lag stage linking lesson: generalised cross-correlation with phase transform for time-delay estimation under noise">Copy prompt</button></li>
+            <li><span>Constrained dynamic time warping for plant tags</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the variable lag stage linking lesson: Sakoe–Chiba bands and residence-time priors so DTW cannot invent impossible lags">Copy prompt</button></li>
+            <li><span>Genealogy capture on a forge line: stamps, RFID and MES edges</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the variable lag stage linking lesson: practical identity capture between forge, furnace and lab without rewriting the whole MES">Copy prompt</button></li>
+            <li><span>From soft lag distributions to recall-safe hard joins</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the variable lag stage linking lesson: when a probabilistic lag may drive a forecast but must not drive a regulatory genealogy record">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Constant-lag join.</strong> Downstream observation at time t is paired with upstream feature x<sub>t−L</sub>. If the true wait for that piece is ℓ<sub>t</sub>, the joined feature is x<sub>t−L</sub> instead of x<sub>t−ℓ<sub>t</sub></sub>. When ℓ<sub>t</sub> ≠ L the quality regression sees the wrong piece.</p>
+            <p class="lesson-formula">R<sub>xy</sub>(L) = corr( x<sub>t−L</sub> , y<sub>t</sub> )&nbsp;&nbsp;·&nbsp;&nbsp;L̂ = argmax<sub>L</sub> |R<sub>xy</sub>(L)|</p>
+            <p><strong>FIFO clock.</strong> Forge exits at t<sub>i</sub><sup>F</sup> = i. Raw waits w<sub>i</sub> ~ clipped Normal(μ, σ). Lab times satisfy t<sub>0</sub><sup>L</sup> = t<sub>0</sub><sup>F</sup> + w<sub>0</sub> and t<sub>i</sub><sup>L</sup> = max(t<sub>i</sub><sup>F</sup> + w<sub>i</sub>, t<sub>i−1</sub><sup>L</sup> + ε) so order is preserved. Hardness y<sub>i</sub> = 0.09(T<sub>i</sub><sup>F</sup> − 1100) + 0.035(T<sub>i</sub><sup>S</sup> − 900) + ε<sub>i</sub>.</p>
+            <p><strong>DAMF lag head (as in the paper).</strong> For adjacent stages (g−1, g), matching scores s<sub>t,k</sub> compare a projected upstream hidden state at candidate lag k with the downstream context. An occurrence probability o<sub>t</sub> and a positive-lag distribution π<sub>pos</sub> form q<sub>t,0</sub> = 1 − o<sub>t</sub> and q<sub>t,k</sub> = o<sub>t</sub> π<sub>pos</sub>(k). DelayAlignment uses q<sub>t</sub> as a soft temporal prior in attention; a Viterbi path over q<sub>t</sub> gives an interpretable lag trajectory per segment.</p>
+            <p><strong>Confidence proxy used in the practice set.</strong> Peak height |R<sub>xy</sub>(L̂)| and sharpness |R<sub>xy</sub>(L̂)| / mean<sub>|Δ|≤2</sub> |R<sub>xy</sub>(L̂+Δ)|. Large height and sharpness → a usable constant lag. Both small → abstain.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://arxiv.org/abs/2610.29220">Zhang, Guan, Xia, Shi: Delay-Guided Attention for Quality Prediction in Multistage Manufacturing (arXiv:2610.29220v1, 21 Oct 2026)</a>. DAMF, occurrence–magnitude lag head, DelayAlignment, LiquidSugar results in Table 1, controlled-delay lag recovery, adjacent-stage and discrete-lag limits.</li>
+            <li><a href="https://doi.org/10.1109/TASSP.1976.1162830">Knapp and Carter: The generalized correlation method for estimation of time delay, IEEE Trans. Acoust., Speech, Signal Process. 24 (1976) 320–327</a>. Classical cross-correlation time-delay estimation; cited via the Carter line of work that DAMF uses as the WCC baseline.</li>
+            <li><a href="https://doi.org/10.1109/TASSP.1978.1163055">Sakoe and Chiba: Dynamic programming algorithm optimization for spoken word recognition, IEEE Trans. Acoust., Speech, Signal Process. 26 (1978) 43–49</a>. The classic DTW formulation and a band constraint on the warp path.</li>
+            <li><a href="https://doi.org/10.1109/PROC.1987.13723">Carter: Coherence and time delay estimation, Proc. IEEE 75 (1987) 236–255</a>. Survey of coherence and time-delay estimators; the WCC baseline family used in the DAMF lag-recovery comparisons.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Inter-stage lag</strong></td><td>The time offset between when the same physical material was observed upstream and when it is observed downstream. It is measured in sampling steps or minutes, and it can change from piece to piece.</td></tr>
+              <tr><td><strong>Time window</strong></td><td>A join that pairs a downstream observation at time t with the upstream observation at time t − L for a chosen constant L. Simple, and wrong whenever the true wait is not L.</td></tr>
+              <tr><td><strong>FIFO</strong></td><td>First-in, first-out: material leaves a buffer in the same order it entered. Order is preserved even when the wait time changes.</td></tr>
+              <tr><td><strong>Cross-correlation</strong></td><td>A scan over candidate lags that scores how aligned two signals are at each offset; the lag with the strongest absolute correlation is the estimate.</td></tr>
+              <tr><td><strong>Dynamic time warping</strong></td><td>DTW: a dynamic-programming alignment that lets the local lag stretch and squeeze along the series, at higher cost and with a risk of pathological warps without constraints.</td></tr>
+              <tr><td><strong>Residence-time distribution</strong></td><td>The probability distribution of how long material spends in a unit or between two points. Measured with tracers, or inferred from flow and volume when mixing is well characterised.</td></tr>
+              <tr><td><strong>DelayAlignment</strong></td><td>DAMF's soft alignment: the lag distribution is combined with content matching to build an aligned upstream message, which is fused into the current stage by a gated residual.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-29</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the variable lag stage linking lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/lag-sim.js"></script>
+</body>
+</html>
