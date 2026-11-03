@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>CNC adaptive control · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/cnc-adaptive-control">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">CNC adaptive control</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">CNC adaptive control: feed that follows the cut</h1>
+        <div class="ops-meta">Spindle load sensing, feed-override loops, learn/operate setup, limits, tool breakage and wear protection, how vendors do it, and offline Force vs online adaptive · About 20 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">CNC</span>
+          <span class="ops-tag">adaptive control</span>
+          <span class="ops-tag">tool monitoring</span>
+          <span class="ops-tag">feed override</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">A CNC adaptive controller watches spindle load (or power) and moves the feed override up or down so the cut stays near a target load: faster in air and light metal, slower in hard entry or worn tools, and stop when the load says the tool broke.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Think of a driver who watches the engine load light, not a fixed speed. On a flat empty road they ease onto the throttle. Up a steep hill with a trailer they back off. If the engine redlines, they hit the brakes. The CNC program is the planned route; adaptive feed override is the right foot that reacts to the hill you are actually on.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Most NC programs are written for a worst-case cut: hard stock, full engagement, a slightly worn tool. That keeps the tool alive, but it leaves metal on the table whenever the cut is easier. Adaptive control keeps the programmed path and changes only how fast the axes move along it, using a live load signal from the spindle.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Sense the cut through the spindle.</strong> The usual signal is spindle <span class="term" data-def="A CNC-reported fraction of rated spindle torque or power, often shown as a percentage on the control.">load</span> or true motor <span class="term" data-def="Electrical power delivered to the spindle motor. Systems such as Caron TMAC measure three-phase power with a dedicated transducer (PT800 on their site).">power</span>. Idle power is the floor; cutting power sits above it. Wear, harder material and deeper engagement all raise the reading.</li>
+            <li><span class="ops-label">Step 2</span><strong>Compare live load to a target.</strong> A setpoint — often learned from a good cut — is the load you want to hold. If live load is below target, the controller raises <span class="term" data-def="A percentage multiplier on the programmed feedrate. 100% means "as programmed"; 150% means 1.5×; 30% means a slow crawl.">feed override</span> (FO). If load is above target, it lowers FO. The programmed feed is still the reference; FO is the live dial.</li>
+            <li><span class="ops-label">Step 3</span><strong>Clamp FO between min and max.</strong> Vendors publish limits so the axes cannot race through a fixture or crawl forever. The OMATIVE ACM product sheet for Siemens 840D sl lists feed electives from 0 to 150% of programmed feed. Marposs AC and Caron TMAC likewise bound the override. Min FO protects against overload; max FO caps how aggressively empty air is crossed.</li>
+            <li><span class="ops-label">Step 4</span><strong>Learn, then operate.</strong> Systems usually need a reference. Siemens/OMATIVE ACM describes a learning cut plus a production pass before reliable breakage detection. Caron TMAC "learns the optimum cutting power for each tool and cutting section". After that, produce mode compares live power to the learned envelope.</li>
+            <li><span class="ops-label">Step 5</span><strong>Protect for wear, undercut and breakage.</strong> <span class="term" data-def="Watching sensor signatures (power, vibration, strain) against learned limits to flag wear, missing stock or a broken tool.">Tool condition monitoring</span> (TCM) sits beside the feed loop. Caron names wear, extreme and undercut limits: wear retires the tool after the cut; extreme stops within milliseconds; undercut flags air cuts or a missing insert. Marposs AC keeps load near a limit for tool and machine protection as well as cycle time.</li>
+            <li><span class="ops-label">Step 6</span><strong>Offline physics is a different lever.</strong> <a href="https://vericut.com/products/force-optimization">VERICUT Force</a> rewrites feedrates offline for a near-constant chip thickness before the program reaches the machine. Online adaptive reacts to the metal you actually meet. Many shops use both: Force (or a CAM roughing strategy) for the nominal plan, adaptive for leftover variation.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Load in, feed override out</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    P["NC program feed"] --> FO["Feed override"]
+    FO --> AX["Axis motion"]
+    AX --> CUT["Chip load"]
+    CUT --> SP["Spindle load / power"]
+    SP --> CTL["Adaptive controller"]
+    CTL --> FO
+    SP --> TCM["Wear / break / undercut"]
+    TCM --> STOP["Warn / hold / tool change"]
+    class CTL accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The path stays as programmed. The loop only turns the feed-override dial. A parallel monitor can stop the machine when load says the tool failed.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Simulation only</span><h2 class="ops-title" id="sim-title">Try it: feed override chasing spindle load</h2></div>
+          </div>
+          <p class="lesson-lead">A toy cut: engagement rises and falls; load scales with engagement, hardness, wear and FO. A simple proportional loop moves FO toward a target load, clipped to 30–150%. Extreme load (≥118% in this toy) holds feed. Every number is from the simulation.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-cnc-preset="air" aria-pressed="true">1 · Air cut then engagement</button>
+            <button type="button" class="ops-chip" data-cnc-preset="hard" aria-pressed="false">2 · Hard skin / worn tool</button>
+            <button type="button" class="ops-chip" data-cnc-preset="light" aria-pressed="false">3 · Light finish (climb FO)</button>
+            <button type="button" class="ops-chip" data-cnc-preset="break" aria-pressed="false">4 · Breakage → feed hold</button>
+          </div>
+          <canvas class="lesson-chart" id="cnc-chart" role="img" aria-label="Spindle load and feed override versus time for a toy cut"></canvas>
+          <div class="lesson-readout" id="cnc-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="cnc-kpis"></div>
+          <div class="lesson-slider">
+            <label for="cnc-target">Target load</label>
+            <input id="cnc-target" type="range" min="50" max="100" step="1" value="80">
+            <output for="cnc-target" id="cnc-target-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show (simulation)</div>
+            <ul>
+              <li><strong>Air then engagement:</strong> FO climbs in air, drops as the tool bites, then may climb again when engagement eases.</li>
+              <li><strong>Hard skin / worn tool:</strong> FO falls under the hard entry; peak load stays below the fixed-100% case in the practice script.</li>
+              <li><strong>Light finish:</strong> load sits under target, so FO rides the max clamp (faster traverse of light metal).</li>
+              <li><strong>Breakage:</strong> a spike crosses the extreme limit and FO goes to hold.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">One step of the feed-override loop</h2></div>
+          </div>
+          <p class="lesson-lead">Suppose engagement is 0.9, hardness and wear are 1.0, FO is 100%, and the toy plant uses load = 1.15 × engagement × hardness × wear × FO. Target load is 80%.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Quantity</th><th scope="col" class="num">Value</th><th scope="col">Note</th></tr></thead>
+              <tbody>
+                <tr><td>Load at FO 100%</td><td class="num">103.5%</td><td>1.15 × 0.9 × 100</td></tr>
+                <tr><td>Error (target − load)</td><td class="num">−23.5%</td><td>Too heavy</td></tr>
+                <tr><td>Next FO (gain 0.45)</td><td class="num">89.4%</td><td>100 + 0.45 × (−23.5), then clamp to 30–150</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>What this means on the machine.</strong> The controller does not rewrite G-code. It turns FO down so the next milliseconds of cut remove a thinner chip per tooth. In air (engagement ≈ 0) the same rule pushes FO up toward the max clamp — that is the cycle-time win on pocket clears and linking moves.</p>
+          <p><strong>Breakage.</strong> If load jumps past the extreme threshold (118% in the toy; vendor thresholds are learned or configured), FO goes to hold. Caron states an extreme reaction within 5 ms; the OMATIVE ACM sheet cites a machine-dependent control cycle typically 4–8 ms for overload reaction.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Vendors</span><h2 class="ops-title">How vendors do it (verified claims only)</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Vendor / product</th><th scope="col">What they document</th><th scope="col">Not the same as</th></tr></thead>
+              <tbody>
+                <tr><td><a href="https://www.siemens.com/global/en/products/automation/industry-software/machine-tools-digitalization-machinum/adaptive-control-and-monitoring.html">Siemens ACM Suite</a> / OMATIVE ACM</td><td>Real-time feedrate optimisation from spindle load; no NC program change required for ACM Suite. Product sheet: feed electives 0–150%; learning cut + production pass before breakage detection; overload reaction typically 4–8 ms. <a href="https://references.siemens.com/en/reference/turbo-energy-private-limited?id=37547">Siemens reference: Turbo Energy</a>: cycle time cut 6–12% on several machines; ~20% tool-cost reduction reported after six months.</td><td>Rewriting CAM chip thickness offline</td></tr>
+                <tr><td><a href="https://www.caroneng.com/products/tmac/">Caron TMAC</a></td><td>True spindle-motor power (PT800); learns optimum power per tool/section; adaptive feed rates; wear / extreme / undercut limits; extreme reaction within 5 ms; power-over-time for gradual wear.</td><td>Vibration-only chatter control</td></tr>
+                <tr><td><a href="https://www.marposs.com/eng/product/adaptive-control-for-monitoring-systems">Marposs Adaptive Control (CTM / GEM)</a></td><td>AC option CTM-FP-AC/2P and GEM F-AC: feed adjusted from a DTA / spindle-torque signal toward an AC limit between min and max feed; aimed at allowance swings and hard spots on raw parts.</td><td>Okuma-style RPM navigation</td></tr>
+                <tr><td><a href="https://www.okuma.com/machining-navi">Okuma Machining Navi</a></td><td>Machining Navi monitors chatter with sensors/microphone and recommends or auto-sets spindle speed (M-g / L-g / M-i). Official page is about avoiding chatter by RPM, not continuous load-based FO.</td><td>Classic spindle-load FO adaptive</td></tr>
+                <tr><td><a href="https://www.mazak.com/us-en/technology/accuracy/">Mazak Smooth Ai Spindle</a></td><td>Smooth Ai Spindle: vibration sensor + AI changes machining conditions when chatter is detected. Ai Thermal Shield is thermal displacement compensation — a different problem.</td><td>Spindle-power FO loop</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Read the Okuma and Mazak rows carefully: both are valuable adaptive machining features, but they act primarily on chatter / thermal behaviour, not on the load→FO loop this lesson centres on. Cite them as neighbours, not as drop-in synonyms for TMAC/ACM/ARTIS-style feed adaptive.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Offline vs online</span><h2 class="ops-title">VERICUT Force vs online adaptive</h2></div>
+          </div>
+          <p><a href="https://vericut.com/products/force-optimization">VERICUT Force</a> is physics-based NC optimisation done <strong>before</strong> the program runs. CGTech documents that Force recalculates feed rates and can break blocks to hold a near-constant ideal chip thickness while limiting force and spindle power. It writes a separate <code>.opti</code> file rather than overwriting the original. Vendor materials cite cycle-time reductions "up to 25%" and longer tool life — treat those as vendor claims, not as your plant's guarantee.</p>
+          <p><strong>Online adaptive</strong> (ACM, TMAC, Marposs AC) leaves the NC text alone at run time and moves FO from live load. It catches casting skin, hard spots, and wear that no offline model saw. It does not redesign the chip-thinning strategy the way a Force pass or a modern CAM roughing toolpath does.</p>
+          <p><strong>Practical pairing.</strong> Use offline optimisation (Force or CAM) to raise the floor of the program. Use online adaptive to ride out leftover variation and to stop on breakage. Do not expect adaptive FO alone to invent a high-efficiency toolpath.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The gate</span><h2 class="ops-title">When to trust the loop</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Check</th><th scope="col">Pass signal</th><th scope="col">Fail signal</th></tr></thead>
+              <tbody>
+                <tr><td>Learning cut</td><td>Stable power envelope on a known-good tool and stock</td><td>Learning on a worn tool or wrong material</td></tr>
+                <tr><td>FO clamps</td><td>Min/max match fixture and surface-finish risk</td><td>Max FO so high that air moves slam into clamps</td></tr>
+                <tr><td>Extreme stop</td><td>Tested broken-tool or overload drill stops in milliseconds</td><td>Alarm only, no feed hold</td></tr>
+                <tr><td>Undercut / air</td><td>Missing stock or broken insert flagged</td><td>Silent air cut on a finish pass</td></tr>
+                <tr><td>Offline plan</td><td>Chip thickness already sane from CAM/Force</td><td>Relying on FO to fix a bad engagement strategy</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Roughing castings and forgings.</strong> Allowance swings and hard skin are exactly where Marposs and Siemens position adaptive feed: the program stays conservative at 100% FO, the loop speeds up in light metal and slows in the skin.</p>
+          <p><strong>Lights-out cells.</strong> Breakage and undercut monitors matter as much as the FO climb. Caron and Siemens both market unsupervised machining with tool-break detection alongside adaptive feed.</p>
+          <p><strong>Aerospace and medical hard metals.</strong> Cycle-time pressure tempts high FO caps; tool-cost pressure tempts tight load targets. The gate table above is how you negotiate both without pretending one dial fixes toolpath design.</p>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>Adaptive FO cannot fix a chatter-unstable speed. Use a stability lobe or an RPM navigator (Okuma Machining Navi, Mazak Smooth Ai Spindle) for that — see the chatter lesson.</li>
+            <li>A learning cut on the wrong tool or material teaches a bad envelope. Re-learn after insert grade or stock changes.</li>
+            <li>Max FO that is safe in air may still be unsafe into a clamp or thin wall. Clamps and hold-downs are part of the FO-max decision.</li>
+            <li>Vendor cycle-time percentages (Siemens references, CGTech "up to 25%") are case-specific. Measure on your part before quoting savings.</li>
+            <li>Power alone can miss micro-tool breakage; Caron documents strain and vibration channels for those cases. Match the sensor to the tool size.</li>
+          </ul>
+        </div>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your roughing program runs FO adaptive with max 150%. Cycle time dropped, but a thin wall chatters on the finish pass that shares the same FO channel. What do you change first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That pushes the finish pass even harder. Finish needs a different strategy, not a hotter roughing target.">Raise the load target so FO stays higher everywhere</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Adaptive FO is the wrong lever for regenerative chatter. Separate the finish tool&#x27;s limits and pick a stable speed.">Disable or tighten adaptive on the finish tool, and address chatter with speed/depth (lobe) rather than FO</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Roughing was not the failure mode named; you would give up metal removal without fixing finish chatter.">Lower spindle RPM on the roughing tool only</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A vendor demo learns a cut on a sharp tool, then you run production with a reused end mill. Extreme stops start firing mid-pocket. Likely cause?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Adaptive usually commands FO itself; a panel dial fight is possible but not the first story after a sharp-to-worn change.">The CNC feed override dial on the panel is stuck at 50%</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Learning must reflect the tools you will run — or wear limits must retire tools before they diverge that far.">The learned power envelope is too low for a worn tool, so normal worn cutting looks "extreme"</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Offline Force is independent; this symptom is a learned-envelope mismatch.">VERICUT Force was not run on the file</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">You already optimised the NC file with Force. Hard spots in a forging still burn inserts. What does online adaptive add?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Force set nominal feeds for the modelled stock. Live hard spots are exactly what FO adaptive is for.">Nothing — Force already set ideal feeds</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Offline plan + online reaction is the usual pairing.">Live FO reduction when spindle power rises above the target, plus breakage stop if it spikes</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That is chatter control, not load-based FO adaptive.">Automatic spindle-speed jumps to the next stability lobe</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, no third-party packages. A toy spindle-load plant and a proportional FO loop. Part 1 air→cut, Part 2 fixed FO vs adaptive on hard skin, Part 3 FO trajectory, Part 4 breakage hold, Part 5 light finish.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/cnc-adaptive-exercise.py" download="cnc-adaptive-exercise.py">Download cnc-adaptive-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 cnc-adaptive-exercise.py</code> · stdlib only · instant</span>
+          </div>
+          <p>Lines it printed when this lesson was written:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Air → engagement</td><td>mean load 62.7% · mean FO 112.5% · peak 100.9% · FO end 150%</td></tr>
+                <tr><td>2</td><td>Hard skin fixed vs adaptive</td><td>fixed peak 108.5% · adaptive peak 94.6% · adaptive mean FO 121.0%</td></tr>
+                <tr><td>3</td><td>FO trajectory hard skin</td><td>FO t=0.2s → 75% · t=5s → 150%</td></tr>
+                <tr><td>4</td><td>Breakage</td><td>feed hold True at t=2.05s</td></tr>
+                <tr><td>5</td><td>Light finish</td><td>mean FO 149.7% · FO end 150%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find <code>engagement_profile</code> and the FO update. Why does FO climb when load is near zero?</strong>
+              <details><summary>Answer</summary><p>With almost no engagement the measured load sits under target, so the proportional term pushes FO up until it hits fo_max. That is the air-cut speed-up.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>In Part 1, if you raise target from 80 to 95, does mean FO go up or down?</strong>
+              <details><summary>What you should see</summary><p>Mean FO rises: the loop is willing to cut harder before it throttles. Peak load also rises — you traded tool stress for time.</p></details></li>
+            <li><span class="ops-label">Task 3 · Break it</span><strong>Set FO_MAX = 100 and re-run Part 5. What happens to the light-finish speed-up?</strong>
+              <details><summary>What you should see</summary><p>FO can no longer climb above programmed feed, so the cycle-time proxy stops improving. Adaptive without headroom above 100% can only slow down, never speed up.</p></details></li>
+            <li><span class="ops-label">Task 4 · Build</span><strong>Add a counter of samples where FO is at fo_min or fo_max. On which parts does the loop spend real time saturated?</strong>
+              <details><summary>Check yourself</summary><p>Part 5 (and late Part 1) saturate at max; a heavier hard-skin case saturates at min. Saturation means the target is unreachable inside the clamps — retune target or clamps, or fix the toolpath.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Train vs operate workflows on Siemens ACM / OMATIVE</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the cnc adaptive control lesson: how learning cuts, materials libraries and per-tool envelopes are organised on 840D sl">Copy prompt</button></li>
+            <li><span>Power-over-time wear metrics vs peak power</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the cnc adaptive control lesson: when integrating power catches gradual wear that peak thresholds miss">Copy prompt</button></li>
+            <li><span>Pairing CAM dynamic milling with online FO adaptive</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the cnc adaptive control lesson: what chip-thinning already fixed vs what live FO still buys">Copy prompt</button></li>
+            <li><span>Sensor choice for micro-tools: strain and vibration beside power</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the cnc adaptive control lesson: why spindle power SNR fails on tiny end mills">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Toy plant used in the widget and practice set.</strong> Let e∈[0,1] be radial/axial engagement, H hardness, W wear, f the feed override in percent. Instantaneous load (%)</p>
+            <p class="lesson-formula">L = 1.15 · e · H · W · f</p>
+            <p><strong>Control step.</strong> With target L★ and gain γ (0.45 here):</p>
+            <p class="lesson-formula">f ← clip<sub>[f<sub>min</sub>, f<sub>max</sub>]</sub>( f + γ (L★ − L) )</p>
+            <p>If L ≥ L<sub>extreme</sub> (118 in the toy), set f = 0 (feed hold). Real products use learned envelopes, filters and per-tool sections; the equations above are only for the simulation.</p>
+            <p><strong>Vendor numbers cited as documented.</strong> OMATIVE ACM feed electives 0–150%; overload reaction typically 4–8 ms; learning cut + production pass for breakage. Caron extreme reaction within 5 ms. Siemens Turbo Energy reference: 6–12% cycle-time reduction; ~20% tool-cost reduction after six months. CGTech Force: vendor claim of up to 25% cycle-time reduction; outputs a <code>.opti</code> file.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://www.siemens.com/global/en/products/automation/industry-software/machine-tools-digitalization-machinum/adaptive-control-and-monitoring.html">Siemens ACM Suite product page</a>. Real-time feedrate optimisation, tool breakage detection, no NC program changes required, analytics dashboard.</li>
+            <li><a href="https://assets.new.siemens.com/siemens/assets/api/uuid:df586986-1746-4e55-9baf-4bbdd3b56ea7/acm_productinformation052018en.pdf">OMATIVE ACM product information for Siemens 840D sl (PDF)</a>. Feed electives 0–150%; spindle power internally; learning cut + production pass for breakage; overload reaction typically 4–8 ms.</li>
+            <li><a href="https://references.siemens.com/en/reference/turbo-energy-private-limited?id=37547">Siemens customer reference: Turbo Energy Pvt Ltd</a>. Reported 6–12% cycle-time reduction on several machines; ~20% tool-cost reduction after six months.</li>
+            <li><a href="https://www.caroneng.com/products/tmac/">Caron Engineering TMAC product page</a>. True spindle power (PT800); learn per tool/section; adaptive feed; wear / extreme / undercut; extreme stop within 5 ms; power-over-time wear.</li>
+            <li><a href="https://www.marposs.com/eng/product/adaptive-control-for-monitoring-systems">Marposs Adaptive Control for CTM / GEM</a>. Feed adjusted from DTA/spindle torque to an AC limit; CTM-FP-AC/2P and GEM F-AC; min/max feed bounds.</li>
+            <li><a href="https://www.okuma.com/machining-navi">Okuma Machining Navi</a>. Chatter monitoring with sensors; recommends or auto-adjusts spindle speed (L-g, M-g, M-i). Not a load-based FO loop.</li>
+            <li><a href="https://www.mazak.com/us-en/technology/accuracy/">Mazak Accuracy / Smooth Ai Spindle</a>. Vibration sensor + AI adjusts conditions on chatter; Ai Thermal Shield is thermal compensation.</li>
+            <li><a href="https://vericut.com/products/force-optimization">CGTech VERICUT Force</a>. Offline physics-based feed optimisation for near-constant chip thickness; .opti output; vendor benefit claims.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Load</strong></td><td>A CNC-reported fraction of rated spindle torque or power, often shown as a percentage on the control.</td></tr>
+              <tr><td><strong>Power</strong></td><td>Electrical power delivered to the spindle motor. Systems such as Caron TMAC measure three-phase power with a dedicated transducer (PT800 on their site).</td></tr>
+              <tr><td><strong>Tool condition monitoring</strong></td><td>Watching sensor signatures (power, vibration, strain) against learned limits to flag wear, missing stock or a broken tool.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-11-03</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the cnc adaptive control lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/cnc-adaptive-sim.js"></script>
+</body>
+</html>

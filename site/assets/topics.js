@@ -2,12 +2,21 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
-    id: "manufacturing/variable-lag-stage-linking",
-    title: "Joining stages when the delay varies: forge, heat treat, quench, lab",
+    id: "manufacturing/cnc-adaptive-control",
+    title: "CNC adaptive control: feed that follows the cut",
     area: "manufacturing",
-    summary: "When queues scramble the wait between stages, a fixed time window joins the wrong batch. Classic lag estimators, delay-guided attention, and how to measure link confidence.",
-    tags: ["genealogy", "time alignment", "quality prediction", "multistage"],
-    learned: "2026-10-29",
+    summary: "Spindle load drives feed override: faster in air, slower in hard metal, stop on breakage. How Siemens ACM, Caron TMAC and Marposs AC do it, and how offline Force differs.",
+    tags: ["CNC", "adaptive control", "tool monitoring", "feed override"],
+    learned: "2026-11-03",
+    interactive: true,
+  },
+  {
+    id: "manufacturing/chatter-stability-lobes",
+    title: "Chatter and stability lobe diagrams: where depth and speed are friends",
+    area: "manufacturing",
+    summary: "Regenerative chatter mapped as depth versus spindle speed. Read pockets and the unconditional floor, and what OEM chatter navigators actually change.",
+    tags: ["chatter", "stability lobes", "milling", "spindle speed"],
+    learned: "2026-11-03",
     interactive: true,
   },
   {
@@ -251,6 +260,15 @@ window.LEARNING_TOPICS = [
     summary: "Holding something at a target by reacting to how far off it is now, how long it's been off, and where it's heading.",
     tags: ["control", "manufacturing", "embedded"],
     learned: "2026-10-13",
+    interactive: true,
+  },
+  {
+    id: "manufacturing/variable-lag-stage-linking",
+    title: "Joining stages when the delay varies: forge, heat treat, quench, lab",
+    area: "manufacturing",
+    summary: "When queues scramble the wait between stages, a fixed time window joins the wrong batch. Classic lag estimators, delay-guided attention, and how to measure link confidence.",
+    tags: ["genealogy", "time alignment", "quality prediction", "multistage"],
+    learned: "2026-10-29",
     interactive: true,
   },
   {
