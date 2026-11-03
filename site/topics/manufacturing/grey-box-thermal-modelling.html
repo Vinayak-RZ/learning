@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Grey-box thermal modelling · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/grey-box-thermal-modelling">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Grey-box thermal modelling</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Grey-box thermal models: lumped loads, the Biot number and what sparse plant data can identify</h1>
+        <div class="ops-meta">When one temperature per load is enough, why radiation decides that at furnace temperatures, a physics core with a bounded learned residual, and how to tell which parameters your data can actually pin down · About 4–6 h with the practice set · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">digital twin</span>
+          <span class="ops-tag">heat transfer</span>
+          <span class="ops-tag">identification</span>
+          <span class="ops-tag">grey-box</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · Equipment models for a digital twin</div>
+          <ol>
+            <li aria-current="step"><strong>1 · Grey-box thermal models and identifiability</strong> <span class="ops-meta">you are here</span></li>
+            <li><a href="carburising-kinetics.html">2 · Carburising kinetics: diffusion with a surface flux</a></li>
+            <li><a href="../ai/kennedy-ohagan-calibration.html">3 · Kennedy–O'Hagan calibration and model discrepancy</a></li>
+            <li><a href="../electrical/casadi-acados-hands-on.html">4 · CasADi and acados hands-on: EKF, MHE, code generation</a></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">A grey-box furnace model is a small heat balance whose few parameters you fit to plant data, and it is only as good as two checks: the Biot number tells you whether one temperature per load is honest, and the sensitivity of your measurements to each parameter tells you which parameters the data can actually separate.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Think of warming a frozen pizza and a frozen turkey in the same oven. The pizza is thin: it is the same temperature all the way through at every moment, so one number describes it. The turkey is thick: the skin is hot while the middle is still frozen, so one number lies about it. And if you only ever watch the oven thermometer, you can't tell a weak heating element from a leaky door; both just make the oven work harder.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">A batch furnace heats a 1,000 kg steel load to 900 °C. You want a model that runs every second next to the plant: predict the furnace thermocouple, estimate the load temperature nobody measures, and say when the load has soaked. Build it from the physics up.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Write the heat balance node by node.</strong> Lump the furnace into a few <span class="term" data-def="A region treated as having a single temperature. A lumped model is a small network of nodes joined by heat flows.">nodes</span>: the gas and heating elements, the wall, the load. For each node: heat in minus heat out equals <span class="term" data-def="Energy needed to raise a body by one degree, in J/K. Mass times specific heat.">heat capacity</span> times rate of temperature change. Three nodes give three coupled equations, one state each.</li>
+            <li><span class="ops-label">Step 2</span><strong>Let radiation in, then linearise it.</strong> Above about 600 °C most heat reaches the load by <span class="term" data-def="Heat carried by light from hot surfaces. It grows with the fourth power of absolute temperature, so it dominates in hot furnaces.">radiation</span>, which goes as T⁴. Write it as an equivalent coefficient, <span class="term" data-def="The radiation heat-transfer coefficient: radiation written as h_rad × ΔT so it adds to convection. h_rad ≈ 4σεT³ near temperature T.">h_rad</span> ≈ 4σεT³, and add it to convection. At 900 °C with emissivity 0.7 that is about 256 W/m²K, more than ten times the convective 20.</li>
+            <li><span class="ops-label">Step 3</span><strong>Check whether one temperature per load is honest.</strong> The <span class="term" data-def="Bi = h·L / k: how fast heat arrives at the surface compared with how fast it can conduct inside. Bi below about 0.1 means the inside keeps up and one temperature describes the body.">Biot number</span> compares heat arriving at the surface with heat conducting inside: Bi = h·L / k, with L the <span class="term" data-def="Volume divided by heated surface area. For a slab heated on both faces it is the half-thickness.">characteristic length</span>. Below 0.1, a <span class="term" data-def="A load modelled as one node with one temperature. Valid when the Biot number is small.">lumped load</span> is fine. Above it, the surface runs ahead of the core and you need a <span class="term" data-def="A load split into several conduction nodes through its thickness, so surface and core can differ.">multi-node load</span>.</li>
+            <li><span class="ops-label">Step 4</span><strong>Notice the hidden limit: power.</strong> A furnace can't push heat faster than its burners or elements supply it. For a thin load the soak time is set by energy ÷ power; for a thick one, by conduction. The sim shows both: thin plates are power-limited, thick blocks are conduction-limited.</li>
+            <li><span class="ops-label">Step 5</span><strong>Fit the few parameters to plant data.</strong> Efficiency η, the loss conductance UA, the emissivity ε. Simulate with the logged power, compare to the thermocouples, adjust. Before trusting the fit, ask whether the data could have told the parameters apart. That is <span class="term" data-def="Whether the data can determine a parameter uniquely. Structural: possible even with perfect noise-free data. Practical: possible with the data you actually have.">identifiability</span>.</li>
+            <li><span class="ops-label">Step 6</span><strong>Measure identifiability with sensitivities.</strong> Nudge each parameter by 1% and see how much the predicted readings move: those are the <span class="term" data-def="How much a model output changes for a small change in a parameter. Stacked over all samples they form the sensitivity matrix S.">sensitivities</span>. Stack them into a matrix S; SᵀS / σ² is the <span class="term" data-def="FIM = SᵀS / σ². Its inverse is the smallest covariance any unbiased estimate can have. Large off-diagonal terms mean parameters trade off.">Fisher information</span>. Its inverse gives the best possible standard errors and the <span class="term" data-def="How strongly two estimated parameters trade off against each other. Near ±1 means the data only pins down a combination of them.">parameter correlation</span>. A correlation near ±1 means the data only sees a combination.</li>
+            <li><span class="ops-label">Step 7</span><strong>Let data correct the physics, inside a fence.</strong> Whatever the balance misses (an open port, a fixture, a sooty element) goes into a <span class="term" data-def="A learned correction added to the physics, squashed through tanh so it can never exceed a set size r_max. It fixes small errors without being able to overrule the physics.">bounded residual</span>: r = r_max·tanh(g(z)). The tanh keeps it small enough that it can never overrule the physics. The <a href="physics-plus-data-models.html">physics-plus-data lesson</a> has the idea; this lesson sizes the fence.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Three nodes, five heat flows</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    P["Power ηP"] --> G["Gas + elements"]
+    G -->|"convection + radiation"| L["Load"]
+    G -->|"UA_w"| W["Wall"]
+    W -->|"UA_amb"| A["Ambient"]
+    R["Residual r"] -.-> G
+    class L accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Each arrow is one term in the heat balance. The load is the node you care about and usually can't measure; the dashed arrow is the bounded learned correction on the gas node. If the load is thick, the Load box becomes a chain of nodes through its thickness.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Synthetic furnace</span><h2 class="ops-title" id="sim-title">Try it: when does one temperature lie?</h2></div>
+          </div>
+          <p class="lesson-lead">A cold 1,000 kg steel load is charged into a furnace already at setpoint (300 kW available). Thinner pieces mean more surface for the same mass. The dashed line is the lumped model; the solid lines are an 11-node slab. Try the presets in order.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-gb-preset="thin">1 · Thin plates, 10 mm</button>
+            <button type="button" class="ops-chip" data-gb-preset="bar">2 · 50 mm plate</button>
+            <button type="button" class="ops-chip" data-gb-preset="thick">3 · 100 mm block</button>
+            <button type="button" class="ops-chip" data-gb-preset="temper">4 · Same block, 500 °C</button>
+            <button type="button" class="ops-chip" data-gb-preset="bright">5 · Bright surface, ε 0.3</button>
+          </div>
+          <canvas class="lesson-chart" id="gb-chart" role="img" aria-label="Furnace gas, lumped load, slab surface and slab core temperatures over five hours after charging"></canvas>
+          <div class="lesson-readout" id="gb-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="gb-kpis"></div>
+          <div class="lesson-slider">
+            <label for="gb-L">Half-thickness</label>
+            <input id="gb-L" type="range" min="2" max="80" step="1" value="25">
+            <output for="gb-L" id="gb-L-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="gb-eps">Emissivity</label>
+            <input id="gb-eps" type="range" min="0.2" max="0.9" step="0.05" value="0.7">
+            <output for="gb-eps" id="gb-eps-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="gb-T">Setpoint</label>
+            <input id="gb-T" type="range" min="400" max="1000" step="25" value="900">
+            <output for="gb-T" id="gb-T-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Thin plates (5 mm half-thickness):</strong> Bi = 0.05. Surface and core stay within 8 °C; the lumped model and the slab agree to 2 minutes (37 vs 39 min). Soak time is set by power, not conduction.</li>
+              <li><strong>50 mm plate:</strong> Bi = 0.25. The surface leads the core by up to 32 °C during heat-up, but soak is only 2 minutes later (50 vs 52 min). The lumped model is wrong about the gradient, nearly right about soak.</li>
+              <li><strong>100 mm block:</strong> Bi = 0.49. A 67 °C surface–core gap and the core soaks 12 minutes after the lumped model says it has (79 vs 91 min). Use a multi-node load.</li>
+              <li><strong>Same block at 500 °C:</strong> radiation drops to about 73 W/m²K, so Bi falls to 0.17 and the gap to 18 °C. Heating is much slower (3 h 30 min) because less heat arrives. Same part, different validity, because h depends on temperature.</li>
+              <li><strong>Bright surface, ε 0.3:</strong> h_eff falls to 130 W/m²K and Bi to 0.12, but soak takes 85 instead of 52 minutes. Emissivity is a parameter worth identifying.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Is this load lumped, and what can the data tell you?</h2></div>
+          </div>
+          <p class="lesson-lead">A 50 mm steel plate (half-thickness L = 0.025 m), k = 28 W/mK, ε = 0.7, in a furnace at 900 °C.</p>
+          <p><strong>1. Radiation coefficient.</strong> T = 900 + 273 = 1,173 K. T³ = 1.615 × 10⁹. 4σεT³ = 4 × 5.67 × 10⁻⁸ × 0.7 × 1.615 × 10⁹ ≈ 256 W/m²K. Add convection 20: h_eff ≈ 276 W/m²K.</p>
+          <p><strong>2. Biot number.</strong> Bi = h·L / k = 276 × 0.025 / 28 ≈ 0.25. That is above 0.1, so the surface will run ahead of the core. For Bi = 0.1 at 900 °C you need L ≤ 0.1 × 28 / 276 ≈ 10 mm half-thickness. At 500 °C, h_eff ≈ 93 and the limit is 30 mm.</p>
+          <p><strong>3. Which limit sets soak time?</strong> Energy: m·c·ΔT = 1,000 × 650 × 860 ≈ 559 MJ. Delivered power at most ηP = 0.85 × 300 = 255 kW, so at least 559 / 0.255 ≈ 2,190 s ≈ 37 min. The surface time constant ρcL / h = 7,850 × 650 × 0.025 / 276 ≈ 460 s ≈ 8 min is shorter, so this load is mostly power-limited. That's why the sim's soak times differ by minutes while the surface–core gap is 32 °C.</p>
+          <p><strong>4. What the hold tells you.</strong> At a steady hold the power just replaces losses. The wall conductance 400 W/K and the outer 60 W/K are in series: 1 / (1/400 + 1/60) = 52.2 W/K. Losses are 52.2 × 870 ≈ 45 kW, so the logged power is 45 / 0.85 ≈ 53 kW. The hold sees only the ratio η / UA: a furnace with η = 0.95 and outer UA about 70 W/K would draw the same power. Separating them needs a transient where η and UA act differently, such as a cool-down with the power off (only UA acts).</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Data you have</th><th scope="col" class="num">corr(η, UA)</th><th scope="col" class="num">s.e. of ε</th></tr></thead>
+              <tbody>
+                <tr><td>Heat-up and hold, furnace TC</td><td class="num">+0.94</td><td class="num">6.8%</td></tr>
+                <tr><td>+ 4 h cool-down, power off</td><td class="num">+0.84</td><td class="num">5.5%</td></tr>
+                <tr><td>Heat-up + trailing load TC</td><td class="num">+0.91</td><td class="num">1.9%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>From the practice script (σ = 5 °C, one sample every 5 min). The cool-down breaks the η–UA trade-off; the load thermocouple is what pins emissivity. Plan the experiment around the parameter you need.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Identifiability in practice</span><h2 class="ops-title">Structural vs practical, and what to do about each</h2></div>
+          </div>
+          <p><strong>Structural identifiability</strong> asks: with perfect, noise-free data from this experiment, is there only one parameter set that fits? Bellman and Åström named the question in 1970. Example: if you never log power, only the product ηP appears, and η is structurally unidentifiable from the thermocouple alone, whatever the noise.</p>
+          <p><strong>Practical identifiability</strong> asks the same with your real, noisy, sparse data. The parameter can be determined in principle, but the data barely moves when it changes. Signs: wide standard errors, correlations above about 0.95, a Fisher matrix with a large condition number, or a flat <span class="term" data-def="The best fit you can get when one parameter is fixed at each value in turn and all the others are re-optimised. A flat profile means the data doesn't determine that parameter.">profile likelihood</span> (Raue et al., 2009).</p>
+          <p><strong>What helps.</strong> (1) Design the test: an empty-furnace cool-down separates the losses, a power step separates capacity from loss, a trailing thermocouple on one load separates emissivity. (2) Fix what the data can't see: put a prior from a sister furnace or the datasheet on it, label it Assumed, and say so in the output. (3) Reparameterise: fit the combination the data does see (η / UA) and carry the other part as a prior. (4) Re-check per mode: a parameter identifiable during heat-up may be invisible during a hold.</p>
+          <p><strong>Fisher numbers are optimistic.</strong> They assume the model structure is right and the noise is white. Real errors are correlated in time and partly structural, so real uncertainty is wider. Use them to compare experiments, then validate on held-out runs.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Batch heat-treat furnaces.</strong> Hardening, tempering and annealing furnaces are the classic three-node case. Most plants log setpoints and thermocouples but not power or fuel per zone, which is the first data gap to close: without it, efficiency and losses blur together.</p>
+          <p><strong>Reheating and forging furnaces.</strong> Thick billets have Bi well above 0.1 at 1,200 °C, so the model tracks a few nodes per billet; the "soak" question is about the core.</p>
+          <p><strong>Building and process thermal models.</strong> Grey-box RC networks with stochastic differential equations are standard in building energy (Kristensen, Madsen &amp; Jørgensen, 2004); the identification questions are identical.</p>
+          <p><strong>Digital twins with estimators.</strong> A model like this is what a Kalman filter or moving-horizon estimator runs on; see the <a href="../electrical/casadi-acados-hands-on.html">CasADi hands-on lesson</a>. Its soak estimate is a <a href="soft-sensors-hidden-temperature.html">soft sensor</a>; its predictions feed <a href="../electrical/model-predictive-control.html">MPC</a> and <a href="process-optimisation.html">recipe optimisation</a>, with uncertainty kept honest by <a href="../ai/conformal-prediction-under-drift.html">conformal intervals</a>.</p>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>Biot below 0.1 is a rule of thumb for a single body. A packed basket of parts behaves like a porous block with a much lower effective conductivity, so a basket of thin parts can still need several nodes.</li>
+            <li>h is not constant. It changes with temperature (radiation), with fan state, and with how loads shade each other; ε changes as scale grows. A fitted ε is an effective number for this furnace and this load pattern.</li>
+            <li>Fisher information is a local, best-case measure. With a wrong model or correlated errors, real uncertainty is wider and a parameter that looks identified can still drift between campaigns.</li>
+            <li>A bounded residual can only fix small errors. If the physics has the wrong structure (a missing heat path, a wrong sign), the residual saturates and the model stays wrong, which is the signal to fix the physics.</li>
+          </ul>
+        </div>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your furnace logs only setpoints and thermocouples. The fit gives η = 0.92, which seems high. What's the best next step?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Convergence says the optimiser stopped, not that η is determined. Without logged power, η and the losses trade off; a high η with a high loss can fit the same curve.">Accept it; the fit converged</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Logged power makes η structurally identifiable; a cool-down with power off isolates the losses. Then the η–UA correlation drops and η means something.">Log zone power and run an empty cool-down</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="There&#x27;s no visible error to absorb; the problem is that two parameters explain the same data. A residual makes the trade-off worse, not better.">Add a residual to absorb the error</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A forging billet is 150 mm in diameter, heated to 1,200 °C. Lumped or multi-node?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="At 1,200 °C radiation alone is several hundred W/m²K. With L = D/4 ≈ 37 mm and k ≈ 28, Bi is well above 0.1.">Lumped; steel conducts well</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Bi ≈ 0.4–0.6. The core lags the surface by tens of degrees during heating, and the core is what the forging press sees.">Multi-node, at least surface and core</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">You bound the residual at 30% of the physics derivative. During the long hold the residual does almost nothing, and holdout error stays high. Why?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="More features don&#x27;t help if the bound is near zero. At steady hold the physics derivative is close to zero, so 30% of it is close to zero too.">The residual needs more features</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Exactly what the practice script shows: relative bound 6.1 °C RMSE, a fixed absolute bound 3.3 °C. A fixed bound can flip the sign where the physics is tiny, so the choice is a real trade-off; set r_max per state and per mode.">The bound scales with the physics, which is near zero at hold</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code>. The radiation coefficient and Biot number, a lumped vs 11-node load, Fisher-information identifiability for three experiments, a bounded residual against a black-box ARX model, and the sign-flip check. The furnace is synthetic.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/greybox-thermal-exercise.py" download="greybox-thermal-exercise.py">Download greybox-thermal-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 greybox-thermal-exercise.py</code> · numpy only · about a second</span>
+          </div>
+          <p>Selected lines it printed when this lesson was written:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>h_rad at 900 °C, ε 0.7</td><td>256.3 W/m²K; Bi at 25 mm = 0.247</td></tr>
+                <tr><td>1</td><td>Half-thickness for Bi = 0.1</td><td>10.1 mm at 900 °C, 30.0 mm at 500 °C</td></tr>
+                <tr><td>2</td><td>50 mm half-thickness, charged hot</td><td>lumped 1.32 h, core 1.51 h, gap 66.7 °C</td></tr>
+                <tr><td>3</td><td>Heat-up only vs + cool-down</td><td>corr(η, UA) +0.940 → +0.837</td></tr>
+                <tr><td>3</td><td>+ trailing load TC</td><td>s.e. of ε 6.8% → 1.9%</td></tr>
+                <tr><td>4</td><td>Test at 950 °C, trained at 850 °C</td><td>physics 12.0, relative bound 6.1, absolute 3.3, ARX 70.6 °C RMSE</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find where radiation enters the model.</strong>
+              <details><summary>Answer</summary><p><code>h_rad(t_hot, t_cold, eps)</code> returns εσ(T₁² + T₂²)(T₁ + T₂), the exact factorisation of εσ(T₁⁴ − T₂⁴) / (T₁ − T₂). The simulator adds it to h_c each step, so the coefficient follows the temperatures.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Part 1: what does h_rad become at 500 °C, and how does the Bi = 0.1 thickness change?</strong>
+              <details><summary>What you should see</summary><p>73.4 W/m²K from 4σεT³, so h_eff ≈ 93 and the lumped limit triples from 10.1 mm to 30.0 mm. The same part can be lumped in a temper furnace and not in a hardening furnace.</p></details></li>
+            <li><span class="ops-label">Task 3 · Push</span><strong>Part 2: at what half-thickness does the core lag the lumped soak by more than 10 minutes?</strong>
+              <details><summary>What you should see</summary><p>Loop over L: 30 mm gives 3.0 min, 40 mm 6.2, 45 mm 8.8, 50 mm 11.7. So about 48 mm half-thickness for this furnace. Above that, a single-node load mis-states soak time by more than the usual soak tolerance.</p></details></li>
+            <li><span class="ops-label">Task 4 · Identify</span><strong>Part 3: why does the cool-down lower corr(η, UA) but barely help ε?</strong>
+              <details><summary>What you should see</summary><p>With power off, only the losses act, so UA is seen on its own (s.e. 2.5% → 0.7%). Emissivity sets heat flow to the load, which the furnace thermocouple sees only indirectly; the trailing load TC cuts its s.e. from 6.8% to 1.9%.</p></details></li>
+            <li><span class="ops-label">Task 5 · Break it</span><strong>Part 4: set <code>r_abs=0.2</code> (ten times larger). What happens to the test RMSE and to the sign rule?</strong>
+              <details><summary>What you should see</summary><p>Test RMSE improves again, to 1.6 °C, because the residual can now absorb the whole port loss. The price: the correction can now exceed the physics wherever the physics derivative is small, so it can flip the sign of dT/dt. Better fit is not the test; bound per state and per mode, and check for sign flips on the test run.</p></details></li>
+            <li><span class="ops-label">Task 6 · Build</span><strong>Add a structural check: drop power from the inputs (feed the closed-loop setpoint only) and recompute the Fisher matrix with η and P_max both free.</strong>
+              <details><summary>Check yourself</summary><p>Running <code>sensitivities(..., power=None)</code> with (η, P_max, UA, ε) free: the condition number goes from 7.3 × 10³ (three parameters) to 5.8 × 10⁵. While the heater is saturated only the product ηP_max is seen; outside saturation the controller hides both. Log power and the problem goes away.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Profile likelihood for the furnace parameters</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the grey-box thermal modelling lesson: profile likelihood for eta, UA and emissivity">Copy prompt</button></li>
+            <li><span>Optimal experiment design: choosing the step test</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the grey-box thermal modelling lesson: optimal experiment design for furnace identification">Copy prompt</button></li>
+            <li><span>Packed-bed effective conductivity for basket loads</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the grey-box thermal modelling lesson: effective conductivity of packed basket loads">Copy prompt</button></li>
+            <li><span>Stochastic grey-box models (SDEs) and how Q relates to model error</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the grey-box thermal modelling lesson: stochastic grey-box models and process noise">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Node balances.</strong> With gas T<sub>g</sub>, wall T<sub>w</sub>, load T<sub>L</sub>, delivered power ηP:</p>
+            <p class="lesson-formula">C<sub>g</sub> dT<sub>g</sub>/dt = ηP − h<sub>eff</sub>A<sub>L</sub>(T<sub>g</sub> − T<sub>L</sub>) − UA<sub>w</sub>(T<sub>g</sub> − T<sub>w</sub>) + r</p>
+            <p class="lesson-formula">C<sub>w</sub> dT<sub>w</sub>/dt = UA<sub>w</sub>(T<sub>g</sub> − T<sub>w</sub>) − UA<sub>amb</sub>(T<sub>w</sub> − T<sub>amb</sub>)</p>
+            <p class="lesson-formula">m c<sub>p</sub> dT<sub>L</sub>/dt = h<sub>eff</sub>A<sub>L</sub>(T<sub>g</sub> − T<sub>L</sub>)</p>
+            <p><strong>Radiation as a coefficient.</strong> εσ(T₁⁴ − T₂⁴) = εσ(T₁² + T₂²)(T₁ + T₂)(T₁ − T₂), so h<sub>rad</sub> = εσ(T₁² + T₂²)(T₁ + T₂) exactly, ≈ 4σεT̄³ when T₁ ≈ T₂ (temperatures in kelvin). h<sub>eff</sub> = h<sub>c</sub> + h<sub>rad</sub>.</p>
+            <p><strong>Biot and the lumped error.</strong> Bi = h<sub>eff</sub>L<sub>c</sub>/k with L<sub>c</sub> = V/A. For a slab in steady heating, the surface–centre difference is about (Bi/2) × (surface flux scale), so Bi = 0.1 means roughly a 5% internal spread of the driving difference; that is where the 0.1 rule comes from.</p>
+            <p><strong>Multi-node load.</strong> ρc ∂T/∂t = k ∂²T/∂x², with −k ∂T/∂x = h<sub>eff</sub>(T<sub>g</sub> − T<sub>s</sub>) at the surface and zero flux at the centre. The script uses 11 nodes and backward Euler, which is stable for any step; explicit Euler would need Δt ≤ Δx²ρc / (2k).</p>
+            <p><strong>Sensitivities and Fisher information.</strong> For outputs y<sub>k</sub>(θ) and noise σ, S<sub>ki</sub> = ∂y<sub>k</sub>/∂ ln θ<sub>i</sub> and F = SᵀS/σ². The Cramér–Rao bound says cov(θ̂) ⪰ F⁻¹; diagonal square roots are relative standard errors, and corr<sub>ij</sub> = (F⁻¹)<sub>ij</sub>/√((F⁻¹)<sub>ii</sub>(F⁻¹)<sub>jj</sub>). A large condition number of F means some direction in parameter space is nearly invisible.</p>
+            <p><strong>Bounded residual.</strong> r = r<sub>max</sub> tanh(g(z)/r<sub>max</sub>) behaves like g for small g and never exceeds r<sub>max</sub>. If r<sub>max</sub> &lt; |f<sub>phys</sub>| wherever the sign matters, the residual cannot flip dT/dt; a relative bound r<sub>max</sub> = α|f<sub>phys</sub>| (α &lt; 1) guarantees that but switches the residual off at steady state.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://ahtt.mit.edu/">Lienhard &amp; Lienhard, A Heat Transfer Textbook, 6th ed. (free online)</a>. Lumped capacity, the Biot number, transient conduction and radiation coefficients.</li>
+            <li><a href="https://doi.org/10.1016/0025-5564(70)90132-X">Bellman &amp; Åström, On structural identifiability, Mathematical Biosciences 7 (1970)</a>.</li>
+            <li><a href="https://doi.org/10.1093/bioinformatics/btp358">Raue et al., Structural and practical identifiability analysis of partially observed dynamical models by exploiting the profile likelihood, Bioinformatics 25 (2009)</a>.</li>
+            <li><a href="https://doi.org/10.1016/j.automatica.2003.10.001">Kristensen, Madsen &amp; Jørgensen, Parameter estimation in stochastic grey-box models, Automatica 40 (2004)</a>.</li>
+            <li><a href="https://doi.org/10.1007/1-84628-403-1">Bohlin, Practical Grey-box Process Identification, Springer (2006)</a>.</li>
+            <li><a href="https://arxiv.org/abs/2003.04919">Willard, Jia, Xu, Steinbach &amp; Kumar, Integrating Scientific Knowledge with Machine Learning for Engineering and Environmental Systems, ACM Computing Surveys (2022)</a>. Survey of physics-plus-ML hybrids, including residual models.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Nodes</strong></td><td>A region treated as having a single temperature. A lumped model is a small network of nodes joined by heat flows.</td></tr>
+              <tr><td><strong>Heat capacity</strong></td><td>Energy needed to raise a body by one degree, in J/K. Mass times specific heat.</td></tr>
+              <tr><td><strong>Radiation</strong></td><td>Heat carried by light from hot surfaces. It grows with the fourth power of absolute temperature, so it dominates in hot furnaces.</td></tr>
+              <tr><td><strong>H_rad</strong></td><td>The radiation heat-transfer coefficient: radiation written as h_rad × ΔT so it adds to convection. h_rad ≈ 4σεT³ near temperature T.</td></tr>
+              <tr><td><strong>Biot number</strong></td><td>Bi = h·L / k: how fast heat arrives at the surface compared with how fast it can conduct inside. Bi below about 0.1 means the inside keeps up and one temperature describes the body.</td></tr>
+              <tr><td><strong>Characteristic length</strong></td><td>Volume divided by heated surface area. For a slab heated on both faces it is the half-thickness.</td></tr>
+              <tr><td><strong>Lumped load</strong></td><td>A load modelled as one node with one temperature. Valid when the Biot number is small.</td></tr>
+              <tr><td><strong>Multi-node load</strong></td><td>A load split into several conduction nodes through its thickness, so surface and core can differ.</td></tr>
+              <tr><td><strong>Identifiability</strong></td><td>Whether the data can determine a parameter uniquely. Structural: possible even with perfect noise-free data. Practical: possible with the data you actually have.</td></tr>
+              <tr><td><strong>Sensitivities</strong></td><td>How much a model output changes for a small change in a parameter. Stacked over all samples they form the sensitivity matrix S.</td></tr>
+              <tr><td><strong>Fisher information</strong></td><td>FIM = SᵀS / σ². Its inverse is the smallest covariance any unbiased estimate can have. Large off-diagonal terms mean parameters trade off.</td></tr>
+              <tr><td><strong>Parameter correlation</strong></td><td>How strongly two estimated parameters trade off against each other. Near ±1 means the data only pins down a combination of them.</td></tr>
+              <tr><td><strong>Bounded residual</strong></td><td>A learned correction added to the physics, squashed through tanh so it can never exceed a set size r_max. It fixes small errors without being able to overrule the physics.</td></tr>
+              <tr><td><strong>Profile likelihood</strong></td><td>The best fit you can get when one parameter is fixed at each value in turn and all the others are re-optimised. A flat profile means the data doesn't determine that parameter.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <span></span>
+          <a class="ops-btn ops-btn--secondary" href="carburising-kinetics.html">Next: Carburising kinetics: diffusion with a surface flux →</a>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-21</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the grey-box thermal modelling lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/eqmod-chart.js"></script>
+<script src="../../assets/greybox-thermal-sim.js"></script>
+</body>
+</html>

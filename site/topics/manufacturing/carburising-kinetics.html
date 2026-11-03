@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Carburising kinetics · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/carburising-kinetics">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Carburising kinetics</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Carburising kinetics: diffusion with a surface flux, case depth, and what a profile can identify</h1>
+        <div class="ops-meta">Fick's law in one dimension, the mass-transfer boundary J = β(Cp − Cs), carbon diffusivity that rises with temperature and carbon, a finite-difference solver, and fitting D and β from measured profiles · About 3 h with the practice set · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">digital twin</span>
+          <span class="ops-tag">heat treatment</span>
+          <span class="ops-tag">diffusion</span>
+          <span class="ops-tag">identification</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · Equipment models for a digital twin</div>
+          <ol>
+            <li><a href="grey-box-thermal-modelling.html">1 · Grey-box thermal models and identifiability</a></li>
+            <li aria-current="step"><strong>2 · Carburising kinetics: diffusion with a surface flux</strong> <span class="ops-meta">you are here</span></li>
+            <li><a href="../ai/kennedy-ohagan-calibration.html">3 · Kennedy–O'Hagan calibration and model discrepancy</a></li>
+            <li><a href="../electrical/casadi-acados-hands-on.html">4 · CasADi and acados hands-on: EKF, MHE, code generation</a></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Carbon gets into a carburised part through two resistances in series, a surface step governed by the mass-transfer coefficient β and diffusion inward governed by D, so the case depth you measure depends on both, and a single case-depth number can't tell you which one to blame.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Think of filling a sponge from a dripping tap. How fast the tap drips is the surface step (β); how fast water spreads through the sponge is diffusion (D). Early on, the tap is the bottleneck and the sponge's top is never fully wet. Later, the top is soaked and spreading is the bottleneck. If all you know is how far the wet patch reached, a slow tap and a dense sponge look the same.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">A gear steel with 0.20% carbon sits at 925 °C in an atmosphere whose carbon potential is 0.90%. After four hours, how deep is the case, and which knob would change it?</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Name the goal: carbon at depth.</strong> Carburising adds carbon to the surface layer so it hardens after quench. The <span class="term" data-def="Cp: the carbon content the steel surface would reach if it came to equilibrium with the furnace atmosphere. Set by the atmosphere composition and temperature, and controlled with an oxygen probe.">carbon potential</span> Cp is what the atmosphere is trying to push the surface to. The result is judged by <span class="term" data-def="The depth below the surface where carbon (or hardness) falls to a set threshold. Here: depth to 0.40 wt% carbon.">case depth</span>: here, the depth where carbon falls to 0.40%.</li>
+            <li><span class="ops-label">Step 2</span><strong>Carbon spreads inward by diffusion.</strong> <span class="term" data-def="∂C/∂t = ∂/∂x (D ∂C/∂x): carbon concentration changes where the diffusion flux is uneven. In one dimension it describes carbon moving from the surface into the part.">Fick's second law</span> says carbon moves from high to low concentration at a rate set by the <span class="term" data-def="D: how fast carbon spreads through the steel, in m²/s. About 10⁻¹¹ m²/s in austenite at 925 °C.">diffusivity</span> D. Distance goes like √(D·t): four times the time for twice the depth.</li>
+            <li><span class="ops-label">Step 3</span><strong>D depends on temperature and on carbon.</strong> D follows an <span class="term" data-def="A rate that grows as exp(−Q/RT): a small rise in temperature gives a large rise in rate, because only atoms with enough energy can jump.">Arrhenius law</span>: 925 → 950 °C raises it by about 35%. It also rises with carbon content, so carbon moves faster near the rich surface. That makes the problem nonlinear, which is why a numerical solver is used.</li>
+            <li><span class="ops-label">Step 4</span><strong>The surface is a second bottleneck.</strong> Carbon must first cross from gas to steel. The flux in is J = β(Cp − Cs), where <span class="term" data-def="The mass-transfer coefficient: how fast carbon crosses from the atmosphere into the surface per unit of carbon gap, in m/s. Of order 10⁻⁷ m/s (10⁻⁵ cm/s).">β</span> is the <span class="term" data-def="β in J = β(Cp − Cs): the surface flux per unit difference between the carbon potential and the actual surface carbon.">mass-transfer coefficient</span> and Cs is the actual surface carbon. Cs lags Cp: after 4 h here it reaches 0.81%, not 0.90%.</li>
+            <li><span class="ops-label">Step 5</span><strong>Solve it on a grid.</strong> Split the top 3 mm into 61 slices and step forward in time. A <span class="term" data-def="Approximating derivatives by differences between neighbouring grid points, turning the PDE into many coupled equations.">finite-difference</span> scheme with <span class="term" data-def="An implicit time step: the new values appear on both sides, so you solve a small linear system each step. Stable for any step size.">backward Euler</span> solves a small tridiagonal system each step and stays stable whatever the time step.</li>
+            <li><span class="ops-label">Step 6</span><strong>Fit D and β from measured profiles.</strong> Lab <span class="term" data-def="Carbon content measured at several depths, by machining thin layers or by spectrometry on a taper section. The richest label you can get from a carburised part.">carbon profiles</span> give carbon at many depths. Adjust a scale on D and the value of β until the model matches. With one case depth, only a combination is <span class="term" data-def="Determinable uniquely from the data. Two unknowns from one number is not.">identifiable</span>; with profiles at two times, both are.</li>
+            <li><span class="ops-label">Step 7</span><strong>Use it in the furnace twin.</strong> The model turns furnace data (temperature, measured Cp over time) into a predicted case depth for each load, a soft sensor that the lab checks later. Fitted D and β are rows per alloy and atmosphere, with their uncertainty.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Two resistances in series</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    A["Atmosphere Cp"] -->|"β (Cp − Cs)"| S["Surface Cs"]
+    S -->|"D ∂C/∂x"| I["Steel interior"]
+    T["Temperature"] -.-> D["D(T, C)"]
+    D -.-> I
+    I --> CD["Case depth"]
+    class CD accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Carbon crosses the surface at a rate set by β and the gap Cp − Cs, then diffuses inward at a rate set by D, which itself depends on temperature and on carbon. Case depth is the one number most plants record, and it sits after both steps.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Finite-difference solver</span><h2 class="ops-title" id="sim-title">Try it: which resistance is in charge?</h2></div>
+          </div>
+          <p class="lesson-lead">The blue line is the carbon profile with a realistic surface step. The dashed line is the same steel if the surface were held exactly at Cp (β → ∞). The vertical line is the case depth. Try the presets in order.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-cb-preset="std">1 · 925 °C, 4 h</button>
+            <button type="button" class="ops-chip" data-cb-preset="short">2 · Short cycle, 1 h</button>
+            <button type="button" class="ops-chip" data-cb-preset="slow">3 · Sluggish atmosphere, β ÷ 4</button>
+            <button type="button" class="ops-chip" data-cb-preset="slow12">4 · Sluggish, 12 h</button>
+            <button type="button" class="ops-chip" data-cb-preset="hot">5 · Hotter, 950 °C</button>
+          </div>
+          <canvas class="lesson-chart" id="cb-chart" role="img" aria-label="Carbon content against depth, with and without the surface mass-transfer resistance, and the case depth marked"></canvas>
+          <div class="lesson-readout" id="cb-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="cb-kpis"></div>
+          <div class="lesson-slider">
+            <label for="cb-T">Temperature</label>
+            <input id="cb-T" type="range" min="850" max="980" step="5" value="925">
+            <output for="cb-T" id="cb-T-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="cb-Cp">Carbon potential</label>
+            <input id="cb-Cp" type="range" min="0.6" max="1.2" step="0.05" value="0.9">
+            <output for="cb-Cp" id="cb-Cp-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="cb-h">Time</label>
+            <input id="cb-h" type="range" min="0.5" max="12" step="0.5" value="4">
+            <output for="cb-h" id="cb-h-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="cb-b">β multiplier</label>
+            <input id="cb-b" type="range" min="0" max="100" step="1" value="50">
+            <output for="cb-b" id="cb-b-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>925 °C, 4 h:</strong> surface carbon 0.81%, case depth 0.65 mm. Holding the surface at Cp would give 0.78 mm, so the surface step costs 17% of the depth.</li>
+              <li><strong>1 h:</strong> case 0.28 mm against 0.39 ideal, a 28% shortfall. Early on the surface step matters most.</li>
+              <li><strong>β ÷ 4:</strong> surface carbon only 0.63% and case 0.42 mm, 46% short. Same steel, same temperature, same Cp setpoint: the atmosphere just delivers carbon more slowly.</li>
+              <li><strong>Sluggish, 12 h:</strong> case 0.92 mm against 1.34 ideal (32% short). Time shrinks the surface penalty but doesn't remove it.</li>
+              <li><strong>950 °C, 4 h:</strong> case 0.73 mm, about 12% deeper than at 925 °C, because D rises steeply with temperature.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Diffusivity, depth and the surface penalty on paper</h2></div>
+          </div>
+          <p class="lesson-lead">925 °C = 1,198 K, base carbon 0.20%, Cp = 0.90%, 4 h = 14,400 s, β = 1.5 × 10⁻⁷ m/s.</p>
+          <p><strong>1. Diffusivity at the core carbon.</strong> D = 0.47 · e<sup>−1.6 × 0.2</sup> · e<sup>−(37,000 − 6,600 × 0.2) / (1.987 × 1,198)</sup> cm²/s = 0.47 × 0.726 × e<sup>−14.99</sup> ≈ 0.341 × 3.10 × 10⁻⁷ ≈ 1.06 × 10⁻⁷ cm²/s = 1.06 × 10⁻¹¹ m²/s. At 0.8% carbon it doubles to 2.1 × 10⁻¹¹.</p>
+          <p><strong>2. Diffusion length.</strong> √(D·t) = √(1.06 × 10⁻¹¹ × 14,400) ≈ 3.9 × 10⁻⁴ m = 0.39 mm.</p>
+          <p><strong>3. Ideal case depth, constant D.</strong> With the surface held at Cp, C(x) = Cp − (Cp − C₀) erf(x / 2√(Dt)). Set C = 0.40: erf(z) = (0.90 − 0.40) / (0.90 − 0.20) = 0.714, so z ≈ 0.75 and x ≈ 2 × 0.75 × 0.39 ≈ 0.59 mm. The solver gives 0.78 mm because D is higher where carbon is higher: the constant-D answer underestimates.</p>
+          <p><strong>4. How big is the surface penalty?</strong> The dimensionless group β√(t/D) = 1.5 × 10⁻⁷ × √(14,400 / 1.06 × 10⁻¹¹) ≈ 5.5. For constant D, the classic solution gives the surface fraction 1 − e<sup>h²</sup> erfc(h) ≈ 1 − 1/(h√π) ≈ 0.90 for h = 5.5. So Cs ≈ 0.20 + 0.70 × 0.90 ≈ 0.83%. The solver, with variable D, gives 0.81%. A large h (say above 10) means the surface is effectively at Cp and β drops out.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Time</th><th scope="col" class="num">Case depth, mm</th><th scope="col" class="num">depth / √t</th><th scope="col" class="num">Surface %C</th></tr></thead>
+              <tbody>
+                <tr><td>1 h</td><td class="num">0.28</td><td class="num">0.277</td><td class="num">0.737</td></tr>
+                <tr><td>4 h</td><td class="num">0.65</td><td class="num">0.323</td><td class="num">0.811</td></tr>
+                <tr><td>12 h</td><td class="num">1.20</td><td class="num">0.348</td><td class="num">0.847</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>From the practice script. Depth grows nearly as √t, but depth / √t creeps up as the surface catches up with Cp: a pure √t rule (such as Harris's classic rule of thumb) bakes in a fixed surface condition.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Identifiability</span><h2 class="ops-title">Why case depth alone can't separate D and β</h2></div>
+          </div>
+          <p><strong>One number, two unknowns.</strong> A single case depth from one cycle is matched by a whole curve of (D, β) pairs: higher D with lower β, or the reverse. The practice script's Fisher matrix for that design has rank 1. That is structural, not a matter of more care in the lab.</p>
+          <p><strong>Several times help, a little.</strong> Case depths from cycles of 1, 4 and 8 h separate them in principle, but with ±0.03 mm measurement error the standard errors are 18% on D and 53% on β, with correlation −0.95. Usable for D, not for β.</p>
+          <p><strong>Profiles help a lot.</strong> Fifteen carbon readings through one 4 h profile cut the errors to 7% and 13%, correlation −0.67. Profiles at 1 h and 8 h: 5% and 9%. The near-surface shape carries β; the tail carries D.</p>
+          <p><strong>Separate experiments help most.</strong> Thin <span class="term" data-def="Thin foil carburised alongside the load. It saturates through its thickness quickly, so its weight gain measures surface carbon and the surface flux directly.">shim stock</span> carburised with the load reads surface carbon directly, which pins β without needing D. Karabelchtchikova and Sisson's direct flux integration does the same from a measured profile: integrate the carbon gained to get the flux, then divide by Cp − Cs.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Gas carburising and carbonitriding furnaces.</strong> Gears, shafts and bearings. The furnace controller holds Cp with an oxygen probe; the lab reports case depth per lot, days later. A diffusion model turns the furnace's recorded temperature and Cp into a predicted case depth per load: a <a href="soft-sensors-hidden-temperature.html">soft sensor</a> that the lab later checks.</p>
+          <p><strong>Boost–diffuse recipes.</strong> Run at high Cp to push carbon in fast, then at lower Cp to let it spread and bring the surface down below the carbide limit. Choosing the split is an <a href="process-optimisation.html">optimisation</a> over this model, and <a href="../electrical/model-predictive-control.html">MPC</a> can adjust it as the load runs.</p>
+          <p><strong>Calibrating per alloy and per furnace.</strong> D depends on alloying elements, β on the atmosphere, flow and surface condition (Karabelchtchikova, Brown and Sisson studied surface roughness). Fitting both, with uncertainty, is the job of <a href="../ai/kennedy-ohagan-calibration.html">Bayesian calibration</a>; the identifiability questions are the same as for the <a href="grey-box-thermal-modelling.html">furnace heat balance</a>.</p>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>One dimension assumes a flat surface. Gear tips, small radii and holes carburise differently (corners get carbon from two sides), so case depth varies around a part.</li>
+            <li>The diffusivity correlation used here is for plain carbon austenite. Alloying elements (chromium, nickel, molybdenum) change D and the carbon activity, so fit a correction per alloy rather than trusting the formula.</li>
+            <li>Cp is what the probe and controller compute, using their own formula and gas assumptions. If the formula is off, the fitted β absorbs the error, which is fine for prediction but wrong as a physical number.</li>
+            <li>Case depth is usually specified by hardness, not carbon. Converting carbon to hardness after quench depends on the quench and the alloy, which needs its own model.</li>
+          </ul>
+        </div>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Lots from one furnace come out 10% shallow, but temperature and the Cp record look normal. Two engineers propose 'D is lower for this steel batch' and 'the atmosphere's β has dropped'. What settles it?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A longer cycle changes both effects in similar directions; with only case depth you still see one number per run.">Run a longer cycle and compare case depth</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Shim stock reads surface carbon, which only β affects for a given Cp; a profile shows a low surface (β) or a short tail (D). Either breaks the tie.">A shim-stock test or a full carbon profile</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That may restore depth but hides the cause, and a higher Cp risks carbides at the surface if the real cause was D.">Raise Cp until the depth is back</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A recipe is moved from 925 °C to 950 °C to save time. Roughly how much time does it save for the same case depth?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That would be true if D rose in proportion to absolute temperature. It&#x27;s exponential: D rises by about 35% for these 25 °C.">About 3%</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Depth goes as √(Dt), so the same depth needs t × D_925/D_950 ≈ t / 1.35, about 26% less time. The surface step adds a bit of non-linearity, which the solver handles.">About a quarter</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your model was fitted on 4 h cycles. It is now asked about a 1 h cycle. Which parameter's error will hurt most?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="D matters at every time, but a 4 h fit already constrains D reasonably well.">D</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Short cycles are surface-limited (28% depth penalty at 1 h vs 17% at 4 h), and β is the worse-identified parameter from 4 h data. Extrapolating to short cycles exposes it.">β</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code>. The diffusivity correlation, a backward-Euler solver with the mass-transfer boundary, case depth vs time, the effect of β, Fisher-information identifiability for four data designs, and a Gauss–Newton fit of D and β. Data are synthetic.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/carburising-exercise.py" download="carburising-exercise.py">Download carburising-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 carburising-exercise.py</code> · numpy only · a few seconds</span>
+          </div>
+          <p>Selected lines it printed when this lesson was written:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>D at 925 °C, 0.2 / 0.8 %C</td><td>1.06 × 10⁻¹¹ / 2.14 × 10⁻¹¹ m²/s</td></tr>
+                <tr><td>2</td><td>925 °C, Cp 0.90, 4 h</td><td>Cs 0.811, case 0.65 mm (ideal 0.78)</td></tr>
+                <tr><td>4</td><td>β × 0.25 → × 4 at 4 h</td><td>case 0.42 → 0.74 mm</td></tr>
+                <tr><td>5</td><td>One case depth</td><td>Fisher rank 1: only a combination</td></tr>
+                <tr><td>5</td><td>Two profiles, 1 h + 8 h</td><td>s.e. D 5.1%, β 8.7%, corr −0.60</td></tr>
+                <tr><td>6</td><td>Fit to noisy profiles</td><td>D × 1.173 (truth 1.15), β 2.02 × 10⁻⁵ cm/s (truth 2.00)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find the surface boundary condition in <code>carburise()</code>.</strong>
+              <details><summary>Answer</summary><p>The <code>else</code> branch: a half-cell balance at node 0, (Δx/2) dC/dt = β(Cp − C₀) − D(C₀ − C₁)/Δx, written implicitly. That gives <code>b[0] = 1 + gβ + 2rD</code> and <code>d[0] = C[0] + gβCp</code>. Setting <code>dirichlet=True</code> replaces it with C₀ = Cp.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Part 3: if depth went exactly as √t, what would 12 h give from the 4 h depth?</strong>
+              <details><summary>What you should see</summary><p>0.65 × √3 ≈ 1.12 mm. The solver gives 1.20 mm because the surface keeps rising (0.811 → 0.847), so depth / √t grows from 0.323 to 0.348.</p></details></li>
+            <li><span class="ops-label">Task 3 · Push</span><strong>Part 4: at what β multiplier does the 4 h case reach 95% of the ideal 0.78 mm?</strong>
+              <details><summary>What you should see</summary><p>About 0.74 mm is needed, which the × 4 row reaches (0.74 mm). Beyond that, β barely matters and a profile carries little information about it.</p></details></li>
+            <li><span class="ops-label">Task 4 · Identify</span><strong>Part 5: why does adding the 1 h profile help β more than D?</strong>
+              <details><summary>What you should see</summary><p>At 1 h the surface is far from Cp (0.74%), so the profile shape near the surface is sensitive to β. The 8 h profile is mostly about the diffusion tail, which pins D. Together, the s.e. for β falls from 12.8% to 8.7%.</p></details></li>
+            <li><span class="ops-label">Task 5 · Break it</span><strong>Part 6: fit using only the 8 h profile. What happens to the β error?</strong>
+              <details><summary>What you should see</summary><p>Compute it with <code>fim(th, [(8, 'profile')], sig)</code>: s.e. of β is 15.0% (vs 8.7% with both profiles, 12.8% with one 4 h profile) and D 6.5%, correlation −0.73. At 8 h the surface is closer to Cp, so β has less effect on what you measure.</p></details></li>
+            <li><span class="ops-label">Task 6 · Build</span><strong>Add a boost–diffuse schedule: <code>schedule=[(3, 1.10), (1, 0.80)]</code>. Compare surface carbon and case depth with a flat 4 h at 0.90.</strong>
+              <details><summary>Check yourself</summary><p>Boost–diffuse gives case depth 0.76 mm with surface carbon 0.76%; the flat 0.90% cycle gives 0.65 mm with 0.81%. More depth and a lower surface in the same 4 h: the boost pushes carbon in while the gap Cp − Cs is large, and the diffuse step lets it spread. During the boost the surface goes higher, so check it against your carbide limit.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Carbon activity in alloy steels and how alloying shifts D</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the carburising kinetics lesson: alloy effects on carbon activity and diffusivity">Copy prompt</button></li>
+            <li><span>Boost–diffuse recipe optimisation with this solver</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the carburising kinetics lesson: optimising a boost-diffuse schedule">Copy prompt</button></li>
+            <li><span>From carbon profile to hardness after quench</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the carburising kinetics lesson: carbon to hardness after quench">Copy prompt</button></li>
+            <li><span>Direct flux integration for estimating β from a profile</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the carburising kinetics lesson: direct flux integration for beta">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Model.</strong> For depth x ≥ 0 and carbon C(x, t) in wt%:</p>
+            <p class="lesson-formula">∂C/∂t = ∂/∂x ( D(T, C) ∂C/∂x ),  −D ∂C/∂x |<sub>x=0</sub> = β (C<sub>p</sub> − C<sub>s</sub>),  C(∞, t) = C(x, 0) = C₀</p>
+            <p><strong>Diffusivity.</strong> A Tibbetts-type correlation for austenite: D = 0.47 e<sup>−1.6C</sup> exp(−(37,000 − 6,600C)/(RT)) cm²/s with R = 1.987 cal/(mol K) and T in kelvin. The C-dependence makes the PDE nonlinear.</p>
+            <p><strong>Constant-D solutions.</strong> With C<sub>s</sub> = C<sub>p</sub> fixed: C = C<sub>p</sub> − (C<sub>p</sub> − C₀) erf(x / 2√(Dt)). With the flux boundary, the classic result (Crank) is (C − C₀)/(C<sub>p</sub> − C₀) = erfc(x/2√(Dt)) − e<sup>hx + h²Dt</sup> erfc(x/2√(Dt) + h√(Dt)), with h = β/D. At the surface this is 1 − e<sup>H²</sup> erfc(H), H = β√(t/D).</p>
+            <p><strong>Discretisation.</strong> Nodes x<sub>i</sub> = iΔx, faces with D<sub>i+½</sub> = (D<sub>i</sub> + D<sub>i+1</sub>)/2 evaluated at the previous step (lagged). Backward Euler gives a tridiagonal system per step: −rD<sub>i−½</sub>C<sub>i−1</sub> + (1 + r(D<sub>i−½</sub> + D<sub>i+½</sub>))C<sub>i</sub> − rD<sub>i+½</sub>C<sub>i+1</sub> = C<sub>i</sub><sup>old</sup>, r = Δt/Δx². The surface node uses a half-cell flux balance. Explicit Euler would need Δt ≤ Δx²/(2D<sub>max</sub>): 28.5 s at Δx = 50 µm, but 7 s if you halve Δx; backward Euler has no such limit.</p>
+            <p><strong>Identifiability.</strong> With θ = (ln f<sub>D</sub>, ln β) and readings y<sub>k</sub>, S<sub>k·</sub> = ∂y<sub>k</sub>/∂θ, F = SᵀΣ⁻¹S. A single scalar reading gives rank(F) = 1. Correlation −0.95 for three case depths means the data mostly see a combination like f<sub>D</sub>β<sup>a</sup>.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://doi.org/10.1063/1.328314">Tibbetts, Diffusivity of carbon in iron and steels at high temperatures, Journal of Applied Physics 51 (1980)</a>. The correlation is used here in the form commonly quoted in carburising models; check the paper for its range of validity.</li>
+            <li><a href="https://digitalcommons.wpi.edu/cgi/viewcontent.cgi?article=1423&amp;context=etd-dissertations">Karabelchtchikova, Fundamentals of Mass Transfer in Gas Carburizing, PhD thesis, Worcester Polytechnic Institute (2007)</a>. Mass-transfer coefficient and diffusivity from measured profiles. Only the catalogue page and abstract were read for this lesson; the β value used here is illustrative, of the order this literature reports.</li>
+            <li><a href="https://doi.org/10.4028/www.scientific.net/ddf.266.171">Karabelchtchikova &amp; Sisson, Calculation of Gas Carburizing Kinetics from Carbon Concentration Profiles based on Direct Flux Integration, Defect and Diffusion Forum 266 (2007)</a>.</li>
+            <li><a href="https://doi.org/10.3139/105.100466">Karabelchtchikova, Brown &amp; Sisson, Effect of surface roughness on the kinetics of mass transfer during gas carburizing, HTM Journal of Heat Treatment and Materials (2008)</a>.</li>
+            <li><a href="https://ahtt.mit.edu/">Lienhard &amp; Lienhard, A Heat Transfer Textbook, 6th ed. (free online)</a>. Mass transfer and the analogy with transient conduction.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Carbon potential</strong></td><td>Cp: the carbon content the steel surface would reach if it came to equilibrium with the furnace atmosphere. Set by the atmosphere composition and temperature, and controlled with an oxygen probe.</td></tr>
+              <tr><td><strong>Case depth</strong></td><td>The depth below the surface where carbon (or hardness) falls to a set threshold. Here: depth to 0.40 wt% carbon.</td></tr>
+              <tr><td><strong>Fick's second law</strong></td><td>∂C/∂t = ∂/∂x (D ∂C/∂x): carbon concentration changes where the diffusion flux is uneven. In one dimension it describes carbon moving from the surface into the part.</td></tr>
+              <tr><td><strong>Diffusivity</strong></td><td>D: how fast carbon spreads through the steel, in m²/s. About 10⁻¹¹ m²/s in austenite at 925 °C.</td></tr>
+              <tr><td><strong>Arrhenius law</strong></td><td>A rate that grows as exp(−Q/RT): a small rise in temperature gives a large rise in rate, because only atoms with enough energy can jump.</td></tr>
+              <tr><td><strong>Β</strong></td><td>The mass-transfer coefficient: how fast carbon crosses from the atmosphere into the surface per unit of carbon gap, in m/s. Of order 10⁻⁷ m/s (10⁻⁵ cm/s).</td></tr>
+              <tr><td><strong>Mass-transfer coefficient</strong></td><td>β in J = β(Cp − Cs): the surface flux per unit difference between the carbon potential and the actual surface carbon.</td></tr>
+              <tr><td><strong>Finite-difference</strong></td><td>Approximating derivatives by differences between neighbouring grid points, turning the PDE into many coupled equations.</td></tr>
+              <tr><td><strong>Backward Euler</strong></td><td>An implicit time step: the new values appear on both sides, so you solve a small linear system each step. Stable for any step size.</td></tr>
+              <tr><td><strong>Carbon profiles</strong></td><td>Carbon content measured at several depths, by machining thin layers or by spectrometry on a taper section. The richest label you can get from a carburised part.</td></tr>
+              <tr><td><strong>Identifiable</strong></td><td>Determinable uniquely from the data. Two unknowns from one number is not.</td></tr>
+              <tr><td><strong>Shim stock</strong></td><td>Thin foil carburised alongside the load. It saturates through its thickness quickly, so its weight gain measures surface carbon and the surface flux directly.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="grey-box-thermal-modelling.html">← Previous: Grey-box thermal models and identifiability</a>
+          <a class="ops-btn ops-btn--secondary" href="../ai/kennedy-ohagan-calibration.html">Next: Kennedy–O'Hagan calibration and model discrepancy →</a>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-21</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the carburising kinetics lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/eqmod-chart.js"></script>
+<script src="../../assets/carburising-sim.js"></script>
+</body>
+</html>

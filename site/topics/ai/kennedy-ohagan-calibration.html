@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Kennedy–O'Hagan calibration · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="ai/kennedy-ohagan-calibration">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=ai">AI</a><span class="sep">/</span>
+      <span aria-current="page">Kennedy–O'Hagan calibration</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">AI · Lesson</div>
+        <h1 class="ops-display">Kennedy–O'Hagan calibration: fitting a physics model that you know is wrong</h1>
+        <div class="ops-meta">Bayesian calibration of simulator parameters, a Gaussian-process model discrepancy, why discrepancy and parameters get confounded, what fixes it, and a practical recipe for plant models · About 3 h with the practice set · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-5">AI</span>
+          <span class="ops-tag">digital twin</span>
+          <span class="ops-tag">Bayesian</span>
+          <span class="ops-tag">Gaussian process</span>
+          <span class="ops-tag">uncertainty</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · Equipment models for a digital twin</div>
+          <ol>
+            <li><a href="../manufacturing/grey-box-thermal-modelling.html">1 · Grey-box thermal models and identifiability</a></li>
+            <li><a href="../manufacturing/carburising-kinetics.html">2 · Carburising kinetics: diffusion with a surface flux</a></li>
+            <li aria-current="step"><strong>3 · Kennedy–O'Hagan calibration and model discrepancy</strong> <span class="ops-meta">you are here</span></li>
+            <li><a href="../electrical/casadi-acados-hands-on.html">4 · CasADi and acados hands-on: EKF, MHE, code generation</a></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Every simulator is wrong somewhere, so calibrating its parameters without a model-discrepancy term makes you confidently wrong; Kennedy–O'Hagan adds a learned discrepancy function so the uncertainty is honest, but the discrepancy can then imitate a parameter change, so you need physical knowledge about the discrepancy to learn the parameter itself.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>You set a bathroom scale's calibration knob by weighing yourself in shoes, assuming you're barefoot. Turn the knob until the scale reads your weight and you've hidden the shoes inside the calibration: every later reading is off. Admit there may be shoes, but say nothing about them, and the scale can't tell a heavy pair from a wrong knob. Tell it the shoes weigh about 1 kg and it can set the knob properly.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">A furnace simulator says hold power grows in a straight line with temperature: η(x, θ) = θ·x, with θ a loss coefficient. Reality bends a little at high temperature, because some loss paths grow faster than linearly. You have 11 field measurements. What is θ, and how sure should you be?</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Name the parts.</strong> A <span class="term" data-def="A physics or engineering model η(x, θ) that maps controllable inputs x and uncertain parameters θ to an output. It may be slow, and it is never exactly right.">simulator</span> η(x, θ) has inputs x you control and <span class="term" data-def="θ: the uncertain physical constants of the simulator (a loss coefficient, an emissivity, a diffusivity) that you want to learn from field data.">calibration parameters</span> θ you don't know. <span class="term" data-def="Measurements of the real system, y = reality + noise, at a few inputs x.">Field data</span> y are noisy measurements of reality at a few x.</li>
+            <li><span class="ops-label">Step 2</span><strong>Calibrate the naive way.</strong> Choose θ so the simulator matches the data, by least squares or a Bayesian posterior that assumes y = η(x, θ) + noise. With 11 points and low noise it gives θ = 0.563 ± 0.001. The true value is 0.65: the answer is 70 standard deviations off, and the interval says it is certain.</li>
+            <li><span class="ops-label">Step 3</span><strong>Admit the model is wrong.</strong> Kennedy and O'Hagan (2001) write reality = η(x, θ) + δ(x), where δ is the <span class="term" data-def="δ(x): the difference between reality and the simulator at the best parameter values. A function of the inputs, not random noise.">model discrepancy</span>, an unknown function. They give it a <span class="term" data-def="A probability distribution over smooth functions, set by a mean and a covariance (kernel). It lets you say "δ is smooth and about this size" without saying its shape.">Gaussian process</span> prior: smooth, size about s, wiggle length about ℓ.</li>
+            <li><span class="ops-label">Step 4</span><strong>Watch the confounding.</strong> Now θ x + δ(x) fits the data for many θ: a lower θ with a δ that rises, a higher θ with a δ that falls. The data can't tell them apart. This is <span class="term" data-def="When two parts of a model can trade off so that many combinations fit the data equally well. Here the parameter θ and the discrepancy δ.">confounding</span>. With a vague prior on δ, θ = 0.534 ± 0.045: honest width, still centred wrong.</li>
+            <li><span class="ops-label">Step 5</span><strong>Tell the discrepancy what physics knows.</strong> Here, both reality and the simulator are zero at x = 0, and θ is defined as the slope at x = 0. So δ(0) = 0 and δ′(0) = 0. Put that into the GP prior and θ = 0.634 ± 0.024: the truth is inside the interval. Brynjarsdóttir and O'Hagan (2014) show this is the general lesson: realistic prior knowledge about δ is what makes θ learnable.</li>
+            <li><span class="ops-label">Step 6</span><strong>Predict with both pieces.</strong> For prediction, use θ and δ together: <span class="term" data-def="The distribution of a future observation after learning from data, averaging over the uncertainty in θ and δ.">posterior predictive</span> = η(x, θ) + δ(x), integrated over both. Inside the data range this is accurate whatever happened to θ. Outside it, δ falls back to its prior, and the uncertainty band widens.</li>
+            <li><span class="ops-label">Step 7</span><strong>Use an emulator when the simulator is slow.</strong> Calibration needs thousands of simulator runs. If one run takes minutes, fit a second GP, an <span class="term" data-def="A fast statistical stand-in for a slow simulator, usually a Gaussian process trained on a designed set of simulator runs. It also reports its own interpolation uncertainty.">emulator</span>, to a few hundred designed runs and calibrate against that. This is the full Kennedy–O'Hagan setup.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">What the data actually sees</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    X["Input x"] --> S["Simulator η(x, θ)"]
+    TH["Parameters θ"] --> S
+    S --> P(("+"))
+    D["Discrepancy δ(x)"] --> P
+    P --> R["Reality ζ(x)"]
+    R --> Y["Field data y"]
+    N["Noise ε"] --> Y
+    class TH accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Data only ever see the sum η(x, θ) + δ(x) plus noise. θ, the parameter you care about, and δ, the part you don't model, enter through the same "+". That is why they confound unless you say something about δ.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Exact Gaussian maths</span><h2 class="ops-title" id="sim-title">Try it: calibrate a model that bends less than reality</h2></div>
+          </div>
+          <p class="lesson-lead">Dots are field data (x from 0.2 to 4). The dashed curve is reality; the orange line is the simulator at the fitted θ; the blue line and band are the prediction. Beyond the vertical line there is no data. The lower chart is the posterior for θ, with the true value in green.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-koh-preset="right">1 · Model is right</button>
+            <button type="button" class="ops-chip" data-koh-preset="wrong">2 · Model wrong, no δ</button>
+            <button type="button" class="ops-chip" data-koh-preset="vague">3 · Add a vague δ</button>
+            <button type="button" class="ops-chip" data-koh-preset="phys">4 · Add what physics knows</button>
+            <button type="button" class="ops-chip" data-koh-preset="lots">5 · 161 points, no δ</button>
+          </div>
+          <div class="ops-actions" role="group" aria-label="Discrepancy model" style="margin-top: var(--space-2)">
+            <span class="ops-meta">Discrepancy:</span>
+            <button type="button" class="ops-chip" data-koh-method="none">None</button>
+            <button type="button" class="ops-chip" data-koh-method="vague">Vague GP</button>
+            <button type="button" class="ops-chip" data-koh-method="constrained">GP, δ(0) = δ′(0) = 0</button>
+          </div>
+          <canvas class="lesson-chart" id="koh-fit" role="img" aria-label="Field data, reality, the calibrated simulator and the prediction band from x = 0 to 8"></canvas>
+          <canvas class="lesson-chart" id="koh-post" role="img" aria-label="Posterior density of the calibration parameter theta with the true value marked" style="margin-top: var(--space-3)"></canvas>
+          <div class="lesson-readout" id="koh-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="koh-kpis"></div>
+          <div class="lesson-slider">
+            <label for="koh-c">Model error (bend)</label>
+            <input id="koh-c" type="range" min="0" max="0.1" step="0.005" value="0.05">
+            <output for="koh-c" id="koh-c-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="koh-n">Field points</label>
+            <input id="koh-n" type="range" min="5" max="161" step="2" value="11">
+            <output for="koh-n" id="koh-n-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="koh-sig">Noise sd</label>
+            <input id="koh-sig" type="range" min="0.005" max="0.05" step="0.005" value="0.01">
+            <output for="koh-sig" id="koh-sig-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="koh-s">Prior size of δ</label>
+            <input id="koh-s" type="range" min="0" max="100" step="1" value="59">
+            <output for="koh-s" id="koh-s-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Model is right:</strong> θ = 0.651 ± 0.001; the truth is 0.6 sd away. Without model error, plain calibration works, and the prediction at x = 8 (5.21) matches reality (5.20).</li>
+              <li><strong>Model wrong, no δ:</strong> θ = 0.563 ± 0.001, 70 sd from the truth. At x = 8 it predicts 4.51 ± 0.01 against reality 3.71: confidently wrong both ways.</li>
+              <li><strong>Vague δ:</strong> θ = 0.534 ± 0.045. The interval is 40 times wider but still misses (2.6 sd). The prediction at x = 8 is 4.26 ± 0.40: honest-ish, because the band widened.</li>
+              <li><strong>What physics knows:</strong> with δ(0) = δ′(0) = 0, θ = 0.634 ± 0.024 and the truth is 0.7 sd away. The parameter now means something. Far outside the data, the prediction is still poor (5.04 ± 0.27 vs 3.71), because nothing tells δ how to grow there.</li>
+              <li><strong>161 points, no δ:</strong> θ = 0.566 ± 0.0003. More data only shrinks the interval around the wrong value: 250 sd off.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Three points, by hand</h2></div>
+          </div>
+          <p class="lesson-lead">Reality ζ(x) = 0.65x / (1 + x/20). Take noise-free points at x = 1, 2, 4: y = 0.619, 1.182, 2.167. The simulator is θx.</p>
+          <p><strong>1. Least squares.</strong> For y = θx the best θ is Σxy / Σx². Σxy = 1 × 0.619 + 2 × 1.182 + 4 × 2.167 = 11.65. Σx² = 1 + 4 + 16 = 21. θ̂ = 11.65 / 21 = 0.555.</p>
+          <p><strong>2. Its claimed precision.</strong> With noise sd 0.01, sd(θ̂) = 0.01 / √21 = 0.0022. The true 0.65 is (0.65 − 0.555) / 0.0022 ≈ 43 sd away. The interval is tight because it only counts noise, not model error.</p>
+          <p><strong>3. Look at the residuals.</strong> y − θ̂x = +0.064, +0.072, −0.052. Noise would scatter randomly around zero; these go up then down. A smooth, systematic pattern in residuals is the fingerprint of discrepancy.</p>
+          <p><strong>4. Where is θ visible?</strong> θ is the slope at x = 0, where the bend hasn't started: y(1)/1 = 0.619 is already closer to 0.65 than the fit is. The far point x = 4 has the most leverage on least squares (it carries 16 of the 21 in Σx²) and the most discrepancy. Kennedy–O'Hagan with δ(0) = δ′(0) = 0 does this weighting for you: it trusts the near-zero points for θ and lets δ explain the far ones.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Method (11 points)</th><th scope="col" class="num">θ ± sd</th><th scope="col" class="num">Coverage of 95% interval</th></tr></thead>
+              <tbody>
+                <tr><td>No discrepancy</td><td class="num">0.563 ± 0.001</td><td class="num">0.000</td></tr>
+                <tr><td>Vague GP δ</td><td class="num">0.534 ± 0.045</td><td class="num">0.020</td></tr>
+                <tr><td>GP with δ(0) = δ′(0) = 0</td><td class="num">0.634 ± 0.024</td><td class="num">0.767</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Coverage is over 400 noise seeds in the practice script. Even the best version covers 77%, not 95%, with fixed GP settings: the prior on δ is still an assumption.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practical recipe</span><h2 class="ops-title">Calibrating a plant model, step by step</h2></div>
+          </div>
+          <ol>
+            <li><strong>Decide what θ means physically</strong>, before seeing data: "the loss conductance at the wall", "the slope at zero load". If you can't say, you can't calibrate it, only tune it.</li>
+            <li><strong>Write down what you know about δ</strong>: where it must be zero (an empty furnace at ambient), its sign or rough size, whether it's smooth in time or depends on load. Encode it in the GP mean, kernel or constraints.</li>
+            <li><strong>Check identifiability first</strong> with sensitivities, as in the <a href="../manufacturing/grey-box-thermal-modelling.html">grey-box thermal lesson</a>. If θ is not identifiable without δ, it won't be with δ.</li>
+            <li><strong>Emulate if slow.</strong> Run the simulator on a space-filling design over (x, θ), fit a GP emulator, check it on held-out runs.</li>
+            <li><strong>Calibrate</strong> with MCMC (PyMC or Stan) or, for linear-Gaussian cases like this, in closed form. Keep the posterior samples, not just a point.</li>
+            <li><strong>Validate predictions, not parameters.</strong> Hold out whole runs, check interval coverage (85–95% for nominal 90%), and compare with a plain baseline. Conformal methods (<a href="conformal-prediction-under-drift.html">conformal lesson</a>) can then keep intervals honest as the plant drifts.</li>
+            <li><strong>Report θ with its caveat.</strong> Mark parameters that were confounded and only fixed by a prior as assumed, not measured.</li>
+          </ol>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Engineering simulators.</strong> Kennedy and O'Hagan's framework and Higdon et al.'s extension to many outputs are used for nuclear, climate, crash and materials models, whenever expensive simulators meet sparse experiments.</p>
+          <p><strong>Plant digital twins.</strong> Fitting a furnace's loss coefficients, a carburising atmosphere's β and D (<a href="../manufacturing/carburising-kinetics.html">carburising lesson</a>), or a compressor's curve to plant data. The discrepancy term is where the "learned residual" of a <a href="../manufacturing/physics-plus-data-models.html">physics-plus-data model</a> lives, with a prior that says how big it may be.</p>
+          <p><strong>Decision models.</strong> Calibrated uncertainty feeds <a href="../manufacturing/process-optimisation.html">recipe optimisation</a> and <a href="../electrical/model-predictive-control.html">MPC</a>: an overconfident model leads to aggressive setpoints near limits.</p>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>The example is linear in θ with fixed GP settings, so the posterior is exact and Gaussian. Real simulators are nonlinear, and the GP hyperparameters (size s, length ℓ) must be learned or given priors, which brings its own identifiability problems.</li>
+            <li>A discrepancy GP fills gaps inside the data. Outside it, δ returns to its prior mean, so predictions far from the data rely on the simulator alone, and their bands are only as honest as your prior on δ.</li>
+            <li>"True θ" exists only once you define it. Without a constraint, the θ that best fits depends on the data range and the kernel. Tuo and Wu (2015) and Plumlee (2017) propose definitions (the L₂-best θ, or δ orthogonal to the simulator's gradient) that make it well posed.</li>
+          </ul>
+        </div>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A fitted emissivity comes back with a very tight interval but differs from the handbook value by 30%. What's your first suspicion?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Possible, but a tight interval that disagrees with physics is the textbook symptom of missing discrepancy. Check that first.">The handbook is wrong for this furnace</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="With no δ, every model error flows into the parameters, and more data only tightens the interval. Look at the residuals for a smooth pattern.">The model is missing something, and emissivity is absorbing it</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Part 5 of the practice set: with 161 points the interval only shrinks around the wrong value.">Not enough data</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">You add a GP discrepancy with a wide, vague prior. The interval on θ becomes huge. Is that a failure?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="It&#x27;s working as designed: it is telling you the data can&#x27;t separate θ from δ.">Yes; the method doesn't work</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Vague δ prior means the data alone can&#x27;t pin θ. Add what you know (zeros, sign, size, smoothness), or design data where δ is known to be small.">No; it is honest about confounding, and it asks for prior knowledge about δ</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your only goal is good predictions inside the operating range. Do you need to get θ right?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Not for interpolation. In the sim, the vague and constrained versions predict x = 2 almost equally well (1.177 and 1.178, reality 1.182).">Yes, always</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Inside the data, θ and δ compensate. θ matters when you extrapolate, transfer it to another furnace, or interpret it physically.">No, the sum η + δ is what predicts; θ matters for extrapolation and for using θ elsewhere</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code>. Calibration without discrepancy, with a vague GP discrepancy and with a constrained one; coverage over 400 seeds; what more data does; and predictions inside and outside the data. The same random generator as the browser sim, so the numbers match.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/koh-calibration-exercise.py" download="koh-calibration-exercise.py">Download koh-calibration-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 koh-calibration-exercise.py</code> · numpy only · under a second</span>
+          </div>
+          <p>Selected lines it printed when this lesson was written:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Least squares, no δ</td><td>θ = 0.5634 ± 0.0012, truth 69.5 sd away</td></tr>
+                <tr><td>2</td><td>Vague GP, s = 0.2</td><td>θ = 0.5337 ± 0.0446</td></tr>
+                <tr><td>3</td><td>Constrained GP, s = 0.2</td><td>θ = 0.6339 ± 0.0242</td></tr>
+                <tr><td>4</td><td>Coverage, 400 seeds</td><td>0.000 / 0.020 / 0.767</td></tr>
+                <tr><td>5</td><td>161 points, no δ</td><td>θ = 0.5661 ± 0.0003</td></tr>
+                <tr><td>6</td><td>Predict x = 8 (reality 3.714)</td><td>4.507 ± 0.010 / 4.262 ± 0.400 / 5.037 ± 0.274</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find the line that makes this Kennedy–O'Hagan rather than least squares.</strong>
+              <details><summary>Answer</summary><p><code>S = S + delta_cov(x, x, s, l, constrained)</code> in <code>calibrate()</code>. The data covariance becomes noise plus the discrepancy's covariance, so nearby residuals are allowed to be correlated, which is what a smooth model error looks like.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Part 2: what happens to θ's interval as the prior size s of δ grows from 0.05 to 1.0?</strong>
+              <details><summary>What you should see</summary><p>It widens: ±0.012, ±0.045, ±0.205. A bigger possible discrepancy can explain more of the data, so less is left to inform θ. The mean barely moves toward the truth.</p></details></li>
+            <li><span class="ops-label">Task 3 · Push</span><strong>Part 3: with the constraint, what happens as s grows?</strong>
+              <details><summary>What you should see</summary><p>θ = 0.584, 0.634, 0.677 for s = 0.05, 0.2, 1.0. Too small an s forces the bend back into θ; too large lets δ wander. The constraint helps most when s is about the size of the real discrepancy (here about 0.4 at x = 4).</p></details></li>
+            <li><span class="ops-label">Task 4 · Break it</span><strong>Part 4: why is the constrained coverage 0.767 and not 0.95?</strong>
+              <details><summary>What you should see</summary><p>The GP settings (s = 0.2, ℓ = 1.5) are fixed rather than learned, and the true δ is not a typical draw from that GP. Coverage depends on the prior on δ being right, which is the method's central assumption.</p></details></li>
+            <li><span class="ops-label">Task 5 · Extrapolate</span><strong>Part 6: the constrained version has the best θ but the worst prediction at x = 8. Why?</strong>
+              <details><summary>What you should see</summary><p>At x = 8, δ is far from data and reverts toward zero, so the prediction is close to θ × 8 = 5.07. Reality has bent to 3.71. A better θ doesn't fix a simulator that's structurally wrong far away; only better physics, or data there, does.</p></details></li>
+            <li><span class="ops-label">Task 6 · Build</span><strong>Replace the straight-line simulator with a slow one and an emulator: run θx on a 10 × 10 grid of (x, θ), fit a GP emulator, and calibrate against it.</strong>
+              <details><summary>Check yourself</summary><p>The script doesn't include this one; it is open-ended. Because θx is linear, a GP emulator trained on the grid should reproduce it closely, so check its error on held-out (x, θ) pairs first, then compare your θ with Part 3. When an emulator is not exact, add its predictive variance to S so its error is counted.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Learning the GP hyperparameters, and modular vs full Bayes</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the kennedy–o'hagan calibration lesson: learning GP hyperparameters and modularisation">Copy prompt</button></li>
+            <li><span>Orthogonal discrepancy (Plumlee) and L2 calibration (Tuo and Wu)</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the kennedy–o'hagan calibration lesson: orthogonal discrepancy and L2 calibration">Copy prompt</button></li>
+            <li><span>Building a GP emulator for a slow furnace simulator</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the kennedy–o'hagan calibration lesson: building a GP emulator for a slow simulator">Copy prompt</button></li>
+            <li><span>Calibration with PyMC and a CasADi model with gradients</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the kennedy–o'hagan calibration lesson: PyMC calibration with a CasADi model">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Model.</strong> For field inputs x<sub>i</sub>, observations y<sub>i</sub> = η(x<sub>i</sub>, θ) + δ(x<sub>i</sub>) + ε<sub>i</sub>, with ε<sub>i</sub> ~ N(0, σ²) and δ ~ GP(0, k). Here k(x, x′) = s² exp(−(x − x′)² / 2ℓ²).</p>
+            <p><strong>Marginal likelihood.</strong> Integrating out δ: y | θ ~ N(η(x, θ), Σ) with Σ = σ²I + K, K<sub>ij</sub> = k(x<sub>i</sub>, x<sub>j</sub>). Without δ, Σ = σ²I and every residual is treated as independent noise.</p>
+            <p><strong>Linear simulator.</strong> With η = θx and a flat prior, the posterior is Gaussian: θ | y ~ N(xᵀΣ⁻¹y / xᵀΣ⁻¹x, 1 / xᵀΣ⁻¹x). This is generalised least squares; K's correlations down-weight clusters of residuals that move together.</p>
+            <p><strong>Constraints on δ.</strong> δ(0) and δ′(0) are jointly Gaussian with δ, with cov(δ(x), δ′(0)) = k(x, 0) · x/ℓ² and var(δ′(0)) = s²/ℓ². Conditioning on both being zero gives K<sub>c</sub> = K − k<sub>x</sub>K<sub>00</sub>⁻¹k<sub>x</sub>ᵀ, used in place of K.</p>
+            <p><strong>Prediction.</strong> At new x*: mean θ̂x* + k*ᵀΣ⁻¹(y − θ̂x); variance k** − k*ᵀΣ⁻¹k* + sd(θ)²(x* − k*ᵀΣ⁻¹x)². The second term is the θ uncertainty, propagated through what δ can't absorb.</p>
+            <p><strong>Full Kennedy–O'Hagan.</strong> With a slow simulator, η is itself a GP emulator fitted to simulator runs (x<sub>j</sub>, θ<sub>j</sub>), and the joint likelihood couples simulator and field data. Hyperparameters are estimated first (Kennedy and O'Hagan's modular approach) or sampled jointly with θ by MCMC. Plumlee's orthogonality condition, ∫ δ(x) ∂η(x, θ)/∂θ dx = 0, is another way to make θ identifiable.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://doi.org/10.1111/1467-9868.00294">Kennedy &amp; O'Hagan, Bayesian Calibration of Computer Models, Journal of the Royal Statistical Society B 63 (2001)</a>.</li>
+            <li><a href="https://doi.org/10.1088/0266-5611/30/11/114007">Brynjarsdóttir &amp; O'Hagan, Learning about physical parameters: the importance of model discrepancy, Inverse Problems 30 (2014)</a>. The idea behind this lesson's example (a simulator θx against a bending reality).</li>
+            <li><a href="https://doi.org/10.1137/S1064827503426693">Higdon, Kennedy, Cavendish, Cafeo &amp; Ryne, Combining Field Data and Computer Simulations for Calibration and Prediction, SIAM Journal on Scientific Computing 26 (2004)</a>.</li>
+            <li><a href="https://doi.org/10.1214/15-AOS1314">Tuo &amp; Wu, Efficient calibration for imperfect computer models, Annals of Statistics 43 (2015)</a>.</li>
+            <li><a href="https://doi.org/10.1080/01621459.2016.1211016">Plumlee, Bayesian Calibration of Inexact Computer Models, Journal of the American Statistical Association 112 (2017)</a>.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Simulator</strong></td><td>A physics or engineering model η(x, θ) that maps controllable inputs x and uncertain parameters θ to an output. It may be slow, and it is never exactly right.</td></tr>
+              <tr><td><strong>Calibration parameters</strong></td><td>θ: the uncertain physical constants of the simulator (a loss coefficient, an emissivity, a diffusivity) that you want to learn from field data.</td></tr>
+              <tr><td><strong>Field data</strong></td><td>Measurements of the real system, y = reality + noise, at a few inputs x.</td></tr>
+              <tr><td><strong>Model discrepancy</strong></td><td>δ(x): the difference between reality and the simulator at the best parameter values. A function of the inputs, not random noise.</td></tr>
+              <tr><td><strong>Confounding</strong></td><td>When two parts of a model can trade off so that many combinations fit the data equally well. Here the parameter θ and the discrepancy δ.</td></tr>
+              <tr><td><strong>Posterior predictive</strong></td><td>The distribution of a future observation after learning from data, averaging over the uncertainty in θ and δ.</td></tr>
+              <tr><td><strong>Emulator</strong></td><td>A fast statistical stand-in for a slow simulator, usually a Gaussian process trained on a designed set of simulator runs. It also reports its own interpolation uncertainty.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="../manufacturing/carburising-kinetics.html">← Previous: Carburising kinetics: diffusion with a surface flux</a>
+          <a class="ops-btn ops-btn--secondary" href="../electrical/casadi-acados-hands-on.html">Next: CasADi and acados hands-on: EKF, MHE, code generation →</a>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-21</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the kennedy–o'hagan calibration lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/eqmod-chart.js"></script>
+<script src="../../assets/koh-calibration-sim.js"></script>
+</body>
+</html>
