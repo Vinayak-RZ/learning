@@ -1,12 +1,16 @@
 // Library catalogue. The agent appends one entry per lesson; newest first.
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
-{
+  {
     id: "manufacturing/bottleneck-scheduling-cp-sat",
     title: "Bottleneck scheduling: from drum-buffer-rope to a CP-SAT re-plan of a heat-treatment furnace",
     area: "manufacturing",
     summary: "Infinite vs finite loading, why an hour lost at the bottleneck is lost for the plant, and a CP-SAT model with changeovers, frozen orders and repair after a breakdown. Runnable OR-Tools script, all run.",
     tags: ["scheduling", "theory of constraints", "constraint programming"],
+    learned: "2026-10-21",
+    interactive: true,
+  },
+  {
     id: "electrical/casadi-acados-hands-on",
     title: "CasADi and acados hands-on: an EKF, an MHE and real-time code from one model",
     area: "electrical",
@@ -15,7 +19,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-21",
     interactive: true,
   },
-{
+  {
     id: "ai/kennedy-ohagan-calibration",
     title: "Kennedy–O'Hagan calibration: fitting a physics model you know is wrong",
     area: "ai",
@@ -24,7 +28,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-21",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/carburising-kinetics",
     title: "Carburising kinetics: diffusion with a surface flux, case depth and identifiability",
     area: "manufacturing",
@@ -33,7 +37,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-21",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/grey-box-thermal-modelling",
     title: "Grey-box thermal models: lumped loads, the Biot number and identifiability",
     area: "manufacturing",
@@ -42,7 +46,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-21",
     interactive: true,
   },
-{
+  {
     id: "ai/base-rates-and-alarm-precision",
     title: "Base rates and alarm precision: why a good detector can be mostly wrong",
     area: "ai",
@@ -51,7 +55,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-20",
     interactive: true,
   },
-{
+  {
     id: "software/edge-runtimes-for-plants",
     title: "Edge runtimes for plants: keep working when the network doesn't",
     area: "software",
@@ -60,7 +64,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-19",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/process-optimisation",
     title: "Process optimisation: finding the best setpoint without breaking the spec",
     area: "manufacturing",
@@ -69,7 +73,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-19",
     interactive: true,
   },
-{
+  {
     id: "software/ot-protocols",
     title: "OT protocols: how plant data actually leaves the machine",
     area: "software",
@@ -78,7 +82,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-19",
     interactive: true,
   },
-{
+  {
     id: "ai/time-series-forecasting-for-plants",
     title: "Time-series forecasting for plants: beat the baseline, honestly",
     area: "ai",
@@ -87,7 +91,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-19",
     interactive: true,
   },
-{
+  {
     id: "ai/causal-inference-for-plants",
     title: "Causal inference for plant data: what happens if I turn the knob?",
     area: "ai",
@@ -96,7 +100,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-19",
     interactive: true,
   },
-{
+  {
     id: "electrical/model-predictive-control",
     title: "Model predictive control: steering by looking ahead",
     area: "electrical",
@@ -105,7 +109,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-19",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/governed-investigation-agents",
     title: "Governed investigation agents: commit to the tests before you see the answers",
     area: "manufacturing",
@@ -114,16 +118,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-19",
     interactive: true,
   },
-{
-    id: "ai/counterfactual-explanations-cards",
-    title: "Counterfactual explanations: how a card should disagree with you",
-    area: "ai",
-    summary: "\"If X had been different\" lines made people switch to an AI more often, in a study with no right answers. Compute the line from a Jacobian, clip it, score it on reliance.",
-    tags: ["explanations", "human review", "heat treatment"],
-    learned: "2026-10-19",
-    interactive: true,
-  },
-{
+  {
     id: "software/e-graphs-equality-saturation",
     title: "E-graphs and equality saturation: keep every rewrite, choose later",
     area: "software",
@@ -132,7 +127,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-19",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/soft-sensors-hidden-temperature",
     title: "Soft sensors: estimating the temperature you can't measure",
     area: "manufacturing",
@@ -141,7 +136,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-19",
     interactive: true,
   },
-{
+  {
     id: "ai/drl-smart-forging",
     title: "Deep RL for zero-defect smart forging: a twin, a reward and a warm hold",
     area: "ai",
@@ -150,7 +145,16 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-19",
     interactive: true,
   },
-{
+  {
+    id: "ai/counterfactual-explanations-cards",
+    title: "Counterfactual explanations: how a card should disagree with you",
+    area: "ai",
+    summary: "\"If X had been different\" lines made people switch to an AI more often, in a study with no right answers. Compute the line from a Jacobian, clip it, score it on reliance.",
+    tags: ["explanations", "human review", "heat treatment"],
+    learned: "2026-10-19",
+    interactive: true,
+  },
+  {
     id: "ai/automation-bias-human-review",
     title: "Automation bias: design review so \"no\" is as easy as \"yes\"",
     area: "ai",
@@ -159,7 +163,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-18",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/self-improving-loop",
     title: "A loop that improves only when a person promotes it",
     area: "manufacturing",
@@ -168,7 +172,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-17",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/offline-rl-and-policy-evaluation",
     title: "Learn a small correction from logs, then estimate it",
     area: "manufacturing",
@@ -177,7 +181,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-17",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/rl-environment-vs-world-model",
     title: "Practice on a trusted simulator before dreaming the furnace",
     area: "manufacturing",
@@ -186,7 +190,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-17",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/physics-plus-data-models",
     title: "Physics plus a correction from the plant's own data",
     area: "manufacturing",
@@ -195,7 +199,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-17",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/safety-filter-and-causal-proof",
     title: "A safety filter, then proof in the plant's own numbers",
     area: "manufacturing",
@@ -204,7 +208,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-17",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/one-connector-many-products",
     title: "One connector, only the products that are installed",
     area: "manufacturing",
@@ -213,7 +217,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-17",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/always-on-plant-agent",
     title: "The always-on plant agent",
     area: "manufacturing",
@@ -222,7 +226,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-17",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/four-products-one-plant",
     title: "Four products on one plant",
     area: "manufacturing",
@@ -231,7 +235,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-17",
     interactive: true,
   },
-{
+  {
     id: "ai/contextual-bandits-accept-decline",
     title: "Contextual bandits for accept/decline loops: log why, not just yes",
     area: "ai",
@@ -240,7 +244,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-16",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/multivariate-spc",
     title: "Multivariate SPC: watching the shape, not just the numbers",
     area: "manufacturing",
@@ -249,7 +253,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-16",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/statistical-process-control",
     title: "Statistical process control: hearing the process's own voice",
     area: "manufacturing",
@@ -258,7 +262,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-16",
     interactive: true,
   },
-{
+  {
     id: "ai/conformal-prediction-under-drift",
     title: "Conformal prediction under drift: error bars that keep their promise",
     area: "ai",
@@ -267,7 +271,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-15",
     interactive: true,
   },
-{
+  {
     id: "manufacturing/evidence-grounded-rca-agents",
     title: "Root-cause agents that only rank what the data proves",
     area: "manufacturing",
@@ -276,7 +280,7 @@ window.LEARNING_TOPICS = [
     learned: "2026-10-15",
     interactive: true,
   },
-{
+  {
     id: "electrical/pid-controller",
     title: "How a PID controller keeps things steady",
     area: "electrical",
