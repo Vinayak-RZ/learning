@@ -2,6 +2,42 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "electrical/casadi-acados-hands-on",
+    title: "CasADi and acados hands-on: an EKF, an MHE and real-time code from one model",
+    area: "electrical",
+    summary: "One furnace model written in CasADi gives exact Jacobians for an EKF, an MHE with bounds, generated C with fixed cost, and an acados real-time MPC. Runnable exercises, all run.",
+    tags: ["digital twin", "estimation", "code generation"],
+    learned: "2026-10-21",
+    interactive: true,
+  },
+  {
+    id: "ai/kennedy-ohagan-calibration",
+    title: "Kennedy–O'Hagan calibration: fitting a physics model you know is wrong",
+    area: "ai",
+    summary: "Bayesian calibration with a Gaussian-process model discrepancy, why the discrepancy and the parameters confound, what physical knowledge fixes it, and a practical recipe for plant models.",
+    tags: ["digital twin", "Bayesian", "uncertainty"],
+    learned: "2026-10-21",
+    interactive: true,
+  },
+  {
+    id: "manufacturing/carburising-kinetics",
+    title: "Carburising kinetics: diffusion with a surface flux, case depth and identifiability",
+    area: "manufacturing",
+    summary: "Fick's law with the mass-transfer boundary J = β(Cp − Cs), carbon diffusivity that rises with temperature and carbon, a finite-difference solver, and why one case depth can't separate D from β.",
+    tags: ["digital twin", "heat treatment", "diffusion"],
+    learned: "2026-10-21",
+    interactive: true,
+  },
+  {
+    id: "manufacturing/grey-box-thermal-modelling",
+    title: "Grey-box thermal models: lumped loads, the Biot number and identifiability",
+    area: "manufacturing",
+    summary: "A furnace heat balance with radiation, when one temperature per load is honest, a bounded learned residual, and which parameters sparse plant data can actually pin down.",
+    tags: ["digital twin", "heat transfer", "identification"],
+    learned: "2026-10-21",
+    interactive: true,
+  },
+  {
     id: "ai/base-rates-and-alarm-precision",
     title: "Base rates and alarm precision: why a good detector can be mostly wrong",
     area: "ai",
