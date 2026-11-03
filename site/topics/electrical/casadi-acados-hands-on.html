@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>CasADi and acados hands-on · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="electrical/casadi-acados-hands-on">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=electrical">Electrical</a><span class="sep">/</span>
+      <span aria-current="page">CasADi and acados hands-on</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Electrical · Lesson</div>
+        <h1 class="ops-display">CasADi and acados hands-on: an EKF, an MHE and real-time code from one furnace model</h1>
+        <div class="ops-meta">Write the model once as symbolic expressions; get exact Jacobians for an extended Kalman filter, an optimisation-based moving-horizon estimator, generated C for the plant computer, and a real-time MPC with acados · About a day with the exercises · Interactive · Worked example · Runnable Python (CasADi, optional acados)</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-2">Electrical</span>
+          <span class="ops-tag">digital twin</span>
+          <span class="ops-tag">estimation</span>
+          <span class="ops-tag">code generation</span>
+          <span class="ops-tag">MPC</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · Equipment models for a digital twin</div>
+          <ol>
+            <li><a href="../manufacturing/grey-box-thermal-modelling.html">1 · Grey-box thermal models and identifiability</a></li>
+            <li><a href="../manufacturing/carburising-kinetics.html">2 · Carburising kinetics: diffusion with a surface flux</a></li>
+            <li><a href="../ai/kennedy-ohagan-calibration.html">3 · Kennedy–O'Hagan calibration and model discrepancy</a></li>
+            <li aria-current="step"><strong>4 · CasADi and acados hands-on: EKF, MHE, code generation</strong> <span class="ops-meta">you are here</span></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Write the plant model once as CasADi symbolic expressions with a fixed-step integrator, and the same definition gives you exact Jacobians for an EKF, an optimisation problem for moving-horizon estimation, and plain C with fixed memory and timing that acados can turn into a real-time solver.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Think of a recipe written in a precise shorthand instead of a cookbook's prose. From the shorthand you can print a shopping list, compute calories, scale it for twelve or print a laminated card for the kitchen wall, without rewriting the recipe each time. CasADi's expressions are the shorthand; the EKF, the MHE and the generated C are the printouts.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Take the furnace from the <a href="../manufacturing/grey-box-thermal-modelling.html">grey-box thermal lesson</a>, cut down to the gas temperature T_g, a hidden load temperature T_L and a slowly falling heater efficiency η. Only the furnace thermocouple is measured. Build an estimator that runs every 10 s and a controller, from one model definition.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Write the model as symbols, not numbers.</strong> In CasADi you build the right-hand side ẋ = f(x, u) from symbolic variables. The result is an <span class="term" data-def="A tree of operations (add, multiply, exp, ...) that CasADi builds from your formulas. It can be differentiated, simplified and turned into C.">expression graph</span> that CasADi can differentiate exactly by <span class="term" data-def="Computing exact derivatives of a program by applying the chain rule to each operation. Not numerical finite differences, not symbolic algebra by hand.">automatic differentiation</span>, evaluate fast, or print as C.</li>
+            <li><span class="ops-label">Step 2</span><strong>Choose a fixed-step integrator.</strong> Turn the ODE into a discrete step x<sub>k+1</sub> = F(x<sub>k</sub>, u<sub>k</sub>). A <span class="term" data-def="A method that always takes the same steps (for example one RK4 step per 10 s), so its cost and memory are known in advance.">fixed-step integrator</span> such as <span class="term" data-def="The classic fourth-order Runge–Kutta method: four evaluations of f per step, error shrinking as the fourth power of the step.">RK4</span> or <span class="term" data-def="An implicit integrator that fits a polynomial through a few points inside each step and solves for it. Handles stiff systems well.">collocation</span> always does the same work. An <span class="term" data-def="A method such as CVODES that chooses its own steps to meet an error tolerance, so its run time varies with the state.">adaptive integrator</span> like CVODES is more accurate per effort but its work varies, which a real-time loop can't afford.</li>
+            <li><span class="ops-label">Step 3</span><strong>Build the EKF from the step and its Jacobian.</strong> An <span class="term" data-def="EKF: a Kalman filter for nonlinear models. It linearises the step F around the current estimate each time, using the Jacobian, to propagate uncertainty.">extended Kalman filter</span> predicts with F, propagates the covariance with the <span class="term" data-def="The matrix of partial derivatives ∂F/∂x: how each next state responds to each current state. CasADi gives it exactly.">Jacobian</span> A = ∂F/∂x, then corrects with the thermocouple. The slowly drifting η is added as an extra state that follows a <span class="term" data-def="A state that changes only by small random steps. Used for slowly drifting parameters such as efficiency or fouling.">random walk</span>: the filter tracks it from data.</li>
+            <li><span class="ops-label">Step 4</span><strong>Check the filter is honest.</strong> After each update, the <span class="term" data-def="The difference between the measurement and the filter's prediction of it, just before the update.">innovation</span> divided by its predicted variance is the <span class="term" data-def="Normalised innovation squared: innovation² / predicted innovation variance. For a consistent filter it averages 1 and lies in its χ² 95% band about 95% of the time.">NIS</span>. A consistent filter averages 1. Much larger means you claimed too little noise; much smaller, too much.</li>
+            <li><span class="ops-label">Step 5</span><strong>Write the MHE as an optimisation.</strong> <span class="term" data-def="MHE: estimate the states over the last N samples by solving an optimisation that fits the measurements, penalises process noise, and respects bounds. Re-solved at every step.">Moving-horizon estimation</span> fits the last N measurements by choosing the states and noise in that window, with an <span class="term" data-def="The penalty in MHE that summarises everything before the window: how far the window's first state may move from the previous estimate.">arrival cost</span> for everything before. Bounds like 0.5 ≤ η ≤ 1 go in as constraints, which an EKF can't do. CasADi's Opti builds it from the same F; IPOPT solves it.</li>
+            <li><span class="ops-label">Step 6</span><strong>Generate C.</strong> <span class="term" data-def="Printing a CasADi function as self-contained C source with no dynamic memory, so it can be compiled for a plant computer and called at fixed cost.">Code generation</span> prints F and its Jacobian as plain C with work memory sized up front. Compile it, load it back, and check it matches the symbolic version exactly. This C is what a plant-side runtime calls each step.</li>
+            <li><span class="ops-label">Step 7</span><strong>Hand the model to acados for real time.</strong> <span class="term" data-def="An open-source framework that takes a CasADi model, generates C for integrators and optimal-control solvers, and solves MPC and MHE problems in micro- to milliseconds.">acados</span> takes the same expressions and generates an integrator and an optimal-control solver. With <span class="term" data-def="Real-time iteration: do one sequential-quadratic-programming step per sample instead of solving to convergence, warm-started from the last solution. Bounded, predictable time.">SQP-RTI</span> and the HPIPM QP solver it does one bounded-time step per sample. The same tool serves <a href="model-predictive-control.html">MPC</a> and MHE.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">One model, four uses</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    M["CasADi model f(x, u)"] --> F["Fixed-step F"]
+    F --> E["EKF"]
+    F --> H["MHE (Opti)"]
+    F --> C["Generated C"]
+    M --> A["acados solver"]
+    C --> R["Plant runtime"]
+    A --> R
+    class M accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The model is written once. The fixed-step F and its exact Jacobian feed the EKF; the same F is the constraint in the MHE; F and its Jacobian are printed as C for the plant computer; acados generates its own integrator and solver from the same expressions.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · EKF in your browser</span><h2 class="ops-title" id="sim-title">Try it: tune the filter and watch NIS</h2></div>
+          </div>
+          <p class="lesson-lead">A six-hour run: full-power heat-up, hold, a 30-minute stop at 3 h, restart. The efficiency drifts from 0.85 to 0.75. The filter sees only the furnace thermocouple (true noise 2 °C). Upper chart: hidden load temperature; lower chart: efficiency. Try the presets in order.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-ekf-preset="tuned">1 · Well tuned</button>
+            <button type="button" class="ops-chip" data-ekf-preset="restart">2 · Bad restart guess</button>
+            <button type="button" class="ops-chip" data-ekf-preset="smallR">3 · Claims 0.5 °C noise</button>
+            <button type="button" class="ops-chip" data-ekf-preset="frozen">4 · η not allowed to drift</button>
+            <button type="button" class="ops-chip" data-ekf-preset="jumpy">5 · η allowed to jump</button>
+          </div>
+          <canvas class="lesson-chart" id="ekf-load" role="img" aria-label="True and estimated hidden load temperature with the estimate's two-sigma band over six hours"></canvas>
+          <canvas class="lesson-chart" id="ekf-eta" role="img" aria-label="True and estimated heater efficiency over six hours" style="margin-top: var(--space-3)"></canvas>
+          <div class="lesson-readout" id="ekf-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="ekf-kpis"></div>
+          <div class="lesson-slider">
+            <label for="ekf-r">Assumed TC noise</label>
+            <input id="ekf-r" type="range" min="0.5" max="8" step="0.5" value="2">
+            <output for="ekf-r" id="ekf-r-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="ekf-q">η random-walk step</label>
+            <input id="ekf-q" type="range" min="0" max="100" step="1" value="46">
+            <output for="ekf-q" id="ekf-q-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="ekf-x0">Initial load guess</label>
+            <input id="ekf-x0" type="range" min="30" max="600" step="10" value="30">
+            <output for="ekf-x0" id="ekf-x0-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Well tuned:</strong> mean NIS 1.11, 95% of innovations inside the band, load error 0.4 °C RMS, η ends at 0.751 (truth 0.750).</li>
+              <li><strong>Bad restart guess (load thought to be 400 °C):</strong> with a wide initial variance the filter recovers within minutes (5 °C off at 10 min). Overall RMSE 4.1 °C, almost all from the first minutes.</li>
+              <li><strong>Claims 0.5 °C noise:</strong> mean NIS 16, only 41% of innovations inside the band, and the load band holds the truth just 68% of the time. Overconfidence shows up in NIS before it shows up in error.</li>
+              <li><strong>η not allowed to drift:</strong> the filter can't follow the ageing heater; η stalls at 0.785 and the load band covers the truth only 64% of the time. NIS rises to 1.9.</li>
+              <li><strong>η allowed to jump:</strong> the load estimate is fine (0.2 °C RMS) and NIS is 0.97, but η is noisy and ends at 0.726. A random-walk step that's too large turns a parameter into noise.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Step size and one EKF update, on paper</h2></div>
+          </div>
+          <p class="lesson-lead">Two calculations you'll want before trusting any generated code.</p>
+          <p><strong>1. How big can the fixed step be?</strong> The gas node's time constant is τ = C<sub>g</sub> / (hA + UA). At 900 °C, h ≈ 276 W/m²K and A = 5.1 m², so hA ≈ 1,410 W/K; UA = 52. τ = 200,000 / 1,462 ≈ 137 s. Explicit Euler is stable for Δt &lt; 2τ ≈ 270 s; RK4 for Δt &lt; about 2.8τ ≈ 380 s. A 10 s step is far inside both, which is why Part 1 finds RK4's error at 0.0001 °C. If you add a thin wall node with τ = 2 s, an explicit step of 10 s goes unstable: that's when collocation (implicit) earns its cost.</p>
+          <p><strong>2. One EKF measurement update.</strong> Predicted gas temperature 600 °C with variance P<sub>gg</sub> = 9 (sd 3); predicted cross-covariance with the load P<sub>Lg</sub> = 6; thermocouple noise R = 4. The reading is 606 °C.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Quantity</th><th scope="col">Formula</th><th scope="col" class="num">Value</th></tr></thead>
+              <tbody>
+                <tr><td>Innovation</td><td>y − ŷ</td><td class="num">606 − 600 = 6</td></tr>
+                <tr><td>Innovation variance</td><td>S = P<sub>gg</sub> + R</td><td class="num">9 + 4 = 13</td></tr>
+                <tr><td>Gain on gas</td><td>K<sub>g</sub> = P<sub>gg</sub> / S</td><td class="num">0.692</td></tr>
+                <tr><td>Gain on load</td><td>K<sub>L</sub> = P<sub>Lg</sub> / S</td><td class="num">0.462</td></tr>
+                <tr><td>Updated gas</td><td>600 + 0.692 × 6</td><td class="num">604.2 °C</td></tr>
+                <tr><td>Updated load</td><td>T̂<sub>L</sub> + 0.462 × 6</td><td class="num">+2.8 °C</td></tr>
+                <tr><td>Gas variance after</td><td>(1 − K<sub>g</sub>) P<sub>gg</sub></td><td class="num">2.77</td></tr>
+                <tr><td>NIS</td><td>6² / 13</td><td class="num">2.77</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The load moves although it isn't measured: the cross-covariance, built by the Jacobian in the predict step, carries the correction across. NIS 2.77 is inside the 95% band for one measurement (0.001 to 5.02): a normal surprise.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Setup</span><h2 class="ops-title">Install CasADi, and acados if you want the real-time parts</h2></div>
+          </div>
+          <p>CasADi is a pip install. acados is built from source; its Python interface then generates and compiles C for each problem.</p>
+          <div class="lesson-code" role="region" aria-label="Install commands" tabindex="0"><pre><code>python3 -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install casadi numpy            # enough for Parts 1-4
+
+# optional: acados for Parts 5-6
+git clone --recurse-submodules https://github.com/acados/acados.git
+cd acados &amp;&amp; mkdir build &amp;&amp; cd build
+cmake -DACADOS_WITH_QPOASES=OFF ..  # HPIPM is the default QP solver
+make install -j4                    # or: cmake -G Ninja .. &amp;&amp; ninja install
+pip install -e ../interfaces/acados_template
+export ACADOS_SOURCE_DIR=$PWD/.. LD_LIBRARY_PATH=$PWD/../lib</code></pre></div>
+          <p><strong>What happened when this lesson was built.</strong> CasADi 3.8.1 installed cleanly. acados built from source (commit of 20 October 2026, template 0.5.1), with two snags worth knowing: the bundled qpOASES failed to compile with GCC 14's stricter pointer checks, so it was switched off (HPIPM is used instead); and acados's CMake insists on a C++ compiler even for C code, so one had to be supplied through <code>CXX</code>. With no <code>make</code> installed, the script tells acados to build with CMake and Ninja. All six parts then ran, in about 6 seconds.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Code walkthrough</span><h2 class="ops-title">The pieces you'll type</h2></div>
+          </div>
+          <p><strong>The model and a fixed RK4 step.</strong> η is carried as a state with zero derivative, so the filter can estimate it.</p>
+          <div class="lesson-code" role="region" aria-label="Model and RK4 in CasADi" tabindex="0"><pre><code>import casadi as ca
+x = ca.SX.sym(&quot;x&quot;, 3); u = ca.SX.sym(&quot;u&quot;)           # T_g, T_L, eta ; power
+Tg, TL, eta = x[0], x[1], x[2]
+a, b = Tg + 273.15, TL + 273.15
+h = H_C + EPS * SIG * (a*a + b*b) * (a + b)         # convection + radiation
+q = h * A_L * (Tg - TL)
+xdot = ca.vertcat((eta*u - q - UA*(Tg - T_AMB)) / C_G, q / C_L, 0)
+f = ca.Function(&quot;f&quot;, [x, u], [xdot])
+
+xk, uk = ca.SX.sym(&quot;xk&quot;, 3), ca.SX.sym(&quot;uk&quot;)
+k1 = f(xk, uk); k2 = f(xk + DT/2*k1, uk); k3 = f(xk + DT/2*k2, uk); k4 = f(xk + DT*k3, uk)
+F = ca.Function(&quot;F&quot;, [xk, uk], [xk + DT/6*(k1 + 2*k2 + 2*k3 + k4)])
+Fx = ca.Function(&quot;Fx&quot;, [x, u], [ca.jacobian(F(x, u), x)])   # exact Jacobian for the EKF</code></pre></div>
+          <p><strong>The MHE window with Opti.</strong> Decision variables are the states and process noise in the window; the measurements and inputs are parameters, so one problem is built once and re-solved each step.</p>
+          <div class="lesson-code" role="region" aria-label="MHE with Opti" tabindex="0"><pre><code>opti = ca.Opti()
+X = opti.variable(3, N + 1); W = opti.variable(3, N)
+Y = opti.parameter(N + 1); U = opti.parameter(N); X0 = opti.parameter(3)
+J = ca.mtimes([(X[:, 0] - X0).T, P0inv, X[:, 0] - X0])            # arrival cost
+for k in range(N):
+    opti.subject_to(X[:, k + 1] == F(X[:, k], U[k]) + W[:, k])
+    J += ca.mtimes([W[:, k].T, Qinv, W[:, k]])
+J += ca.sumsqr(Y - X[0, :].T) / R
+opti.subject_to(opti.bounded(0.5, X[2, :], 1.0))                  # physics the EKF can&#x27;t use
+opti.minimize(J); opti.solver(&quot;ipopt&quot;)</code></pre></div>
+          <p><strong>Code generation and reload.</strong></p>
+          <div class="lesson-code" role="region" aria-label="Generate C and reload it" tabindex="0"><pre><code>G = ca.Function(&quot;furnace_step&quot;, [x, u], [F(x, u), ca.jacobian(F(x, u), x)])
+cg = ca.CodeGenerator(&quot;furnace_step.c&quot;); cg.add(G); cg.generate()
+# gcc -O2 -fPIC -shared furnace_step.c -o furnace_step.so
+Gc = ca.external(&quot;furnace_step&quot;, &quot;./furnace_step.so&quot;)             # same results, from C</code></pre></div>
+          <p><strong>acados real-time MPC.</strong> The same expressions go into an <code>AcadosModel</code>; the OCP sets a 20-interval horizon, power bounds, a gas-temperature limit and SQP-RTI.</p>
+          <div class="lesson-code" role="region" aria-label="acados OCP" tabindex="0"><pre><code>model = AcadosModel(); model.name = &quot;furnace_mpc&quot;
+model.x, model.u, model.f_expl_expr = x, u, xdot
+ocp = AcadosOcp(); ocp.model = model
+ocp.solver_options.N_horizon = 20; ocp.solver_options.tf = 1200.0
+ocp.constraints.lbu, ocp.constraints.ubu, ocp.constraints.idxbu = [0.0], [150e3], [0]
+ocp.constraints.ubx, ocp.constraints.lbx, ocp.constraints.idxbx = [960.0], [0.0], [0]
+ocp.solver_options.nlp_solver_type = &quot;SQP_RTI&quot;
+ocp.solver_options.qp_solver = &quot;PARTIAL_CONDENSING_HPIPM&quot;
+solver = AcadosOcpSolver(ocp)        # generates, compiles and loads C</code></pre></div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Plant-side estimators.</strong> A filter like this turns a furnace thermocouple and logged power into estimates of the load temperature and a drifting efficiency: a <a href="../manufacturing/soft-sensors-hidden-temperature.html">soft sensor</a> with a model inside. The generated C runs on a small industrial PC, with Python kept offline for fitting and replay.</p>
+          <p><strong>MPC and MHE in production.</strong> acados and CasADi are used for embedded MPC in automotive, robotics, wind turbines and process control. <a href="model-predictive-control.html">MPC</a> uses the same model forward; MHE uses it backward over a window.</p>
+          <p><strong>Calibration and optimisation.</strong> The same CasADi model gives gradients for <a href="../ai/kennedy-ohagan-calibration.html">Bayesian calibration</a>, for fitting the <a href="../manufacturing/carburising-kinetics.html">carburising</a> parameters, and for <a href="../manufacturing/process-optimisation.html">recipe optimisation</a>. Writing it once keeps them in agreement.</p>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>An EKF linearises at every step. With strong nonlinearity or a very wrong initial guess, the linearisation can mislead it; MHE can do better, but only if its optimisation converges, which is not guaranteed in bounded time unless you cap the iterations (as RTI does).</li>
+            <li>Generated C has fixed cost per call, but the plant-side timing also includes data handling, checks and logging. Measure the whole loop on the target hardware.</li>
+            <li>The tuning (Q, R, the arrival cost) decides most of the filter's behaviour. NIS can tell you it is inconsistent, not exactly which number to change; autocovariance least squares (Odelson, Rajamani &amp; Rawlings, 2006) estimates Q and R from data.</li>
+            <li>MHE beat the EKF just after a bad restart here, but was slightly noisier later (practice Part 3). Which estimator wins is an empirical question for each plant; benchmark both on recorded restart episodes before choosing.</li>
+          </ul>
+        </div>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your generated C must run every 10 s on a plant PC with a hard deadline. The model is mildly stiff. Which integrator do you put inside F?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Accurate, but its step count varies with the state (22 vs 13 internal steps per interval in Part 1), so the time per call varies. Not what you want under a hard deadline.">CVODES with tight tolerances</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Fixed work per call, fixed memory, and code generation is straightforward. Check accuracy against an adaptive reference offline (Part 1), and use collocation if stiffness forces tiny explicit steps.">A fixed-step RK4 or a fixed collocation scheme</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your EKF's mean NIS over a day is 6. Load estimates look smooth and plausible. What do you do?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Smooth estimates can be confidently wrong. NIS 6 means innovations are about √6 ≈ 2.4 times bigger than the filter thinks: its uncertainty bands are too narrow.">Nothing; the estimates look fine</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The filter is overconfident (as in preset 3). Raise the measurement or process noise, check NIS and band coverage on held-out days, and prefer fixing the model if a bias shows up.">Increase R or Q until NIS is near 1, then re-check coverage</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">After a long stop, nobody knows the load temperature. Which estimator design copes best?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A small initial variance tells the filter it already knows the load, so it corrects slowly from a bad guess.">EKF with a small initial variance</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="A wide initial variance lets the EKF move fast (preset 2); MHE can also use bounds such as T_L ≥ ambient. In Part 3, MHE&#x27;s mean error over minutes 5–40 was 3.2 °C against 13.2 °C for an EKF with a moderate initial variance.">EKF with a large initial variance, or an MHE with bounds</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One script, six parts: integrators, EKF, MHE, code generation, an acados integrator and an acados real-time MPC. Parts 5 and 6 are skipped cleanly if acados isn't installed. All of it ran when this lesson was written; the results are below.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/casadi-acados-exercise.py" download="casadi-acados-exercise.py">Download casadi-acados-exercise.py</a>
+            <span class="ops-meta">Needs <code>pip install casadi numpy</code>; Parts 5–6 need acados · about 6 s</span>
+          </div>
+          <p>Selected lines it printed when this lesson was written:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>RK4 (10 s) vs CVODES reference</td><td>max error 0.0001 °C; CVODES 22 or 13 internal steps per interval</td></tr>
+                <tr><td>2</td><td>EKF, 6 h, TC only</td><td>load RMSE 0.40 °C; η 0.751 (truth 0.750); NIS 1.06; 94.5% in band</td></tr>
+                <tr><td>3</td><td>Restart, bad guess: minutes 5–40</td><td>mean |error| EKF 13.2 °C, MHE 3.2 °C; MHE about 2 ms per step</td></tr>
+                <tr><td>4</td><td>Generated C reloaded</td><td>598 lines; matches symbolic exactly</td></tr>
+                <tr><td>5</td><td>acados ERK vs CasADi RK4</td><td>difference 5.7 × 10⁻¹⁴ °C; about 1 µs per step inside C</td></tr>
+                <tr><td>6</td><td>acados SQP-RTI MPC, N = 20</td><td>median 0.12 ms per step (max 1.0 ms), 0 failures; load to 890 °C in 2.12 h, gas max 939 °C</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Set up</span><strong>Install CasADi in a venv and run Parts 1–4.</strong>
+              <details><summary>What you should see</summary><p>The Part 1–4 lines in the table, with your own timings. If <code>gcc</code> is missing, Part 4 prints that it is skipping; install a C compiler and rerun.</p></details></li>
+            <li><span class="ops-label">Task 2 · Integrate</span><strong>Part 1: change RK4 to explicit Euler with 10 s steps (one evaluation of f). How big is the error now? Then try 300 s steps.</strong>
+              <details><summary>What you should see</summary><p>At 10 s, Euler is stable but its worst error against CVODES grows from 0.0001 °C to 1.07 °C (first order instead of fourth). At 300 s you are past the 2τ ≈ 270 s limit from the worked example: the gas temperature oscillates, grows and ends as NaN. Do that stability check before you generate code.</p></details></li>
+            <li><span class="ops-label">Task 3 · Estimate</span><strong>Part 2: set the η random-walk variance in <code>Q</code> to (1e-6)². What happens to NIS and to the final η?</strong>
+              <details><summary>What you should see</summary><p>The same as preset 4 in the sim: η can't follow the drift, NIS rises above 1, and the load estimate picks up a bias. The random-walk size is your statement of how fast the parameter can change.</p></details></li>
+            <li><span class="ops-label">Task 4 · Compare</span><strong>Part 3: lengthen the MHE window from N = 15 to N = 40. Does the restart error improve, and what does it cost per step?</strong>
+              <details><summary>What you should see</summary><p>With N = 40, the mean error over minutes 5–40 is unchanged (3.2 °C), but over minutes 40–60 it drops from 3.5 °C to 0.9 °C, now better than the EKF's 2.4. Each solve takes about 5 ms instead of 2 ms. The longer window averages out the short-window noise; the arrival-cost covariance is the other knob.</p></details></li>
+            <li><span class="ops-label">Task 5 · Generate</span><strong>Part 4: open the generated <code>furnace_step.c</code>. Find the function's work-vector sizes.</strong>
+              <details><summary>What you should see</summary><p>The generated file contains <code>furnace_step_work</code>, which reports fixed sizes for the integer and real work arrays. There is no malloc in the evaluation path: memory is sized once, which is what makes timing predictable.</p></details></li>
+            <li><span class="ops-label">Task 6 · Break it</span><strong>Part 6: set <code>GAS_MAX = 920.0</code>. The load target is 900 °C. What happens?</strong>
+              <details><summary>What you should see</summary><p>Heating a load to 900 °C needs the gas above 900 °C, and holding it there with a 920 °C gas cap leaves almost no room, so the QP becomes infeasible. On this run acados reported a failed QP (status 3, minimum step) on 134 of 240 steps. The loop applied whatever control came back anyway, and the simulated furnace ran away to 1,440 °C. The step time stayed about 0.14 ms: real-time iteration bounds the time, not the quality. Always check the status, soften state limits with slack variables, and have a safe fallback such as holding the last good power or a plain PID.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Unscented Kalman filter vs EKF on this furnace</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the casadi and acados hands-on lesson: unscented Kalman filter versus EKF">Copy prompt</button></li>
+            <li><span>Arrival-cost updates for MHE</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the casadi and acados hands-on lesson: arrival cost updates in MHE">Copy prompt</button></li>
+            <li><span>acados MHE (not just MPC) with the same model</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the casadi and acados hands-on lesson: acados moving horizon estimation">Copy prompt</button></li>
+            <li><span>Autocovariance least squares for Q and R</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the casadi and acados hands-on lesson: autocovariance least squares for Q and R">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Discrete model.</strong> x<sub>k+1</sub> = F(x<sub>k</sub>, u<sub>k</sub>) + w<sub>k</sub>, y<sub>k</sub> = Hx<sub>k</sub> + v<sub>k</sub>, w ~ N(0, Q), v ~ N(0, R). F is one RK4 step: k₁ = f(x, u), k₂ = f(x + Δt k₁/2, u), k₃ = f(x + Δt k₂/2, u), k₄ = f(x + Δt k₃, u), F = x + Δt(k₁ + 2k₂ + 2k₃ + k₄)/6.</p>
+            <p><strong>EKF.</strong> Predict: x̂⁻ = F(x̂, u), P⁻ = APAᵀ + Q with A = ∂F/∂x at x̂. Update: S = HP⁻Hᵀ + R, K = P⁻HᵀS⁻¹, x̂ = x̂⁻ + K(y − Hx̂⁻), P = (I − KH)P⁻. NIS = (y − Hx̂⁻)ᵀS⁻¹(y − Hx̂⁻) ~ χ²(n<sub>y</sub>) if the filter is consistent.</p>
+            <p><strong>MHE.</strong> At time k, with window k − N … k: minimise ‖x<sub>k−N</sub> − x̄‖²<sub>P₀⁻¹</sub> + Σ‖w<sub>j</sub>‖²<sub>Q⁻¹</sub> + Σ‖y<sub>j</sub> − Hx<sub>j</sub>‖²<sub>R⁻¹</sub> subject to x<sub>j+1</sub> = F(x<sub>j</sub>, u<sub>j</sub>) + w<sub>j</sub> and bounds. With no bounds, a linear model and an exact arrival cost, MHE equals the Kalman filter (Rao, Rawlings &amp; Mayne, 2003).</p>
+            <p><strong>Stability of fixed steps.</strong> For the test equation ẋ = −x/τ, explicit Euler is stable for Δt &lt; 2τ and RK4 for Δt &lt; about 2.785τ. Implicit methods (backward Euler, Radau collocation) are stable for any Δt, at the cost of solving equations within each step.</p>
+            <p><strong>Real-time iteration.</strong> MPC solves min Σ ℓ(x<sub>j</sub>, u<sub>j</sub>) s.t. the dynamics and bounds. SQP-RTI linearises once around the shifted previous solution and solves a single QP per sample (Diehl et al., 2002), so the time per sample is bounded, and the iterates converge as the system evolves.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://doi.org/10.1007/s12532-018-0139-4">Andersson, Gillis, Horn, Rawlings &amp; Diehl, CasADi: a software framework for nonlinear optimization and optimal control, Mathematical Programming Computation 11 (2019)</a>.</li>
+            <li><a href="https://doi.org/10.1007/s12532-021-00208-8">Verschueren et al., acados: a modular open-source framework for fast embedded optimal control, Mathematical Programming Computation 14 (2022)</a>.</li>
+            <li><a href="https://web.casadi.org/">CasADi documentation and examples</a>.</li>
+            <li><a href="https://docs.acados.org/">acados documentation</a>. Installation, the Python interface and solver options.</li>
+            <li><a href="https://doi.org/10.1109/TAC.2002.808470">Rao, Rawlings &amp; Mayne, Constrained state estimation for nonlinear discrete-time systems: stability and moving horizon approximations, IEEE Transactions on Automatic Control 48 (2003)</a>.</li>
+            <li><a href="https://doi.org/10.1016/S0959-1524(01)00023-3">Diehl, Bock, Schlöder, Findeisen, Nagy &amp; Allgöwer, Real-time optimization and nonlinear model predictive control of processes governed by differential-algebraic equations, Journal of Process Control 12 (2002)</a>. The real-time iteration.</li>
+            <li><a href="https://doi.org/10.1016/j.automatica.2005.09.006">Odelson, Rajamani &amp; Rawlings, A new autocovariance least-squares method for estimating noise covariances, Automatica 42 (2006)</a>.</li>
+            <li><a href="https://sites.engineering.ucsb.edu/~jbraw/mpc/">Rawlings, Mayne &amp; Diehl, Model Predictive Control: Theory, Computation, and Design, 2nd ed. (free PDF from the authors)</a>. State estimation and MHE chapters.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Expression graph</strong></td><td>A tree of operations (add, multiply, exp, ...) that CasADi builds from your formulas. It can be differentiated, simplified and turned into C.</td></tr>
+              <tr><td><strong>Automatic differentiation</strong></td><td>Computing exact derivatives of a program by applying the chain rule to each operation. Not numerical finite differences, not symbolic algebra by hand.</td></tr>
+              <tr><td><strong>Fixed-step integrator</strong></td><td>A method that always takes the same steps (for example one RK4 step per 10 s), so its cost and memory are known in advance.</td></tr>
+              <tr><td><strong>RK4</strong></td><td>The classic fourth-order Runge–Kutta method: four evaluations of f per step, error shrinking as the fourth power of the step.</td></tr>
+              <tr><td><strong>Collocation</strong></td><td>An implicit integrator that fits a polynomial through a few points inside each step and solves for it. Handles stiff systems well.</td></tr>
+              <tr><td><strong>Adaptive integrator</strong></td><td>A method such as CVODES that chooses its own steps to meet an error tolerance, so its run time varies with the state.</td></tr>
+              <tr><td><strong>Extended Kalman filter</strong></td><td>EKF: a Kalman filter for nonlinear models. It linearises the step F around the current estimate each time, using the Jacobian, to propagate uncertainty.</td></tr>
+              <tr><td><strong>Jacobian</strong></td><td>The matrix of partial derivatives ∂F/∂x: how each next state responds to each current state. CasADi gives it exactly.</td></tr>
+              <tr><td><strong>Random walk</strong></td><td>A state that changes only by small random steps. Used for slowly drifting parameters such as efficiency or fouling.</td></tr>
+              <tr><td><strong>Innovation</strong></td><td>The difference between the measurement and the filter's prediction of it, just before the update.</td></tr>
+              <tr><td><strong>NIS</strong></td><td>Normalised innovation squared: innovation² / predicted innovation variance. For a consistent filter it averages 1 and lies in its χ² 95% band about 95% of the time.</td></tr>
+              <tr><td><strong>Moving-horizon estimation</strong></td><td>MHE: estimate the states over the last N samples by solving an optimisation that fits the measurements, penalises process noise, and respects bounds. Re-solved at every step.</td></tr>
+              <tr><td><strong>Arrival cost</strong></td><td>The penalty in MHE that summarises everything before the window: how far the window's first state may move from the previous estimate.</td></tr>
+              <tr><td><strong>Code generation</strong></td><td>Printing a CasADi function as self-contained C source with no dynamic memory, so it can be compiled for a plant computer and called at fixed cost.</td></tr>
+              <tr><td><strong>Acados</strong></td><td>An open-source framework that takes a CasADi model, generates C for integrators and optimal-control solvers, and solves MPC and MHE problems in micro- to milliseconds.</td></tr>
+              <tr><td><strong>SQP-RTI</strong></td><td>Real-time iteration: do one sequential-quadratic-programming step per sample instead of solving to convergence, warm-started from the last solution. Bounded, predictable time.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="../ai/kennedy-ohagan-calibration.html">← Previous: Kennedy–O'Hagan calibration and model discrepancy</a>
+          <span></span>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-21</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the casadi and acados hands-on lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/eqmod-chart.js"></script>
+<script src="../../assets/casadi-ekf-sim.js"></script>
+</body>
+</html>
