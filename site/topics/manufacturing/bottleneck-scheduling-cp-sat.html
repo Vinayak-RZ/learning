@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Bottleneck scheduling with CP-SAT · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/bottleneck-scheduling-cp-sat">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Bottleneck scheduling with CP-SAT</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Bottleneck scheduling: from drum-buffer-rope to a CP-SAT re-plan of a heat-treatment furnace</h1>
+        <div class="ops-meta">Infinite vs finite loading, the theory of constraints, drum-buffer-rope, batching and sequence-dependent changeovers, frozen orders, a CP-SAT model with interval variables and a circuit constraint, repair after a breakdown, LLM-drafted constraints checked by code, and the data that make or break a schedule · About 3 h with the practice set · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">scheduling</span>
+          <span class="ops-tag">theory of constraints</span>
+          <span class="ops-tag">constraint programming</span>
+          <span class="ops-tag">heat treatment</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Plan finite capacity only where it binds, at the bottleneck: an hour lost there is an hour lost for the whole plant, so sequence the bottleneck with a solver that respects its real hours, changeovers and frozen orders, and let everything else follow its beat.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Think of a hiking group on a narrow trail. The group arrives when the slowest walker arrives, however fast the others are. Setting the pace from the slowest walker (the drum), keeping a short gap in front of them so they never wait (the buffer), and not letting the leaders run off ahead (the rope) gets everyone there soonest. Planning as if everyone walked at the leaders' speed is infinite loading: the plan looks great and is fiction.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">A heat-treatment shop has one furnace staffed 16 hours a day. Machining upstream and inspection downstream have spare capacity. Monday morning, three 8-hour carburising batches are waiting. When will they be done, and what happens to the week when the burner trips on Tuesday?</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Infinite loading shows when work is due, not whether it fits.</strong> <span class="term" data-def="Scheduling as if a work centre had unlimited capacity: each operation is booked at its required date regardless of what else is booked. It shows when work is needed, not whether it can be done.">Infinite loading</span> books each batch when it is needed. Three 8 h batches on Monday: the plan says all three finish Monday. That is 24 h of soak on 16 h of furnace, a load of 150%. <span class="term" data-def="Scheduling that never books a work centre beyond its available hours. Work that does not fit moves later, and everything that depends on it moves too.">Finite loading</span> refuses to overbook: two batches run Monday, one moves to Tuesday, and its quench check, tempering and dispatch move with it.</li>
+            <li><span class="ops-label">Step 2</span><strong>Find the constraint.</strong> In the <span class="term" data-def="Goldratt's management approach: every system has at least one constraint that limits its output. Identify it, exploit it, subordinate everything else to it, elevate it, and repeat when it moves.">theory of constraints</span>, throughput is set by the one resource that can't keep up: the <span class="term" data-def="The resource whose capacity limits the output of the whole system. Here the furnace: every part must pass through it and it has no spare hours.">bottleneck</span>. In a heat-treatment shop, it's usually the furnace: long soaks, few loads a day, every part passes through it. Goldratt's novel <em>The Goal</em> names heat treat as one of its plant's two bottlenecks.</li>
+            <li><span class="ops-label">Step 3</span><strong>An hour lost at the bottleneck is lost for the plant.</strong> An idle hour on a machine with spare capacity costs nothing: it catches up. An idle hour on the furnace can never be recovered, because the furnace was already the limit. So keep it fed, cut its changeovers, and don't waste its time on parts that will be scrapped downstream. An hour saved on a machine that isn't the bottleneck saves nothing at all.</li>
+            <li><span class="ops-label">Step 4</span><strong>Drum, buffer, rope.</strong> The furnace schedule is the <span class="term" data-def="In drum-buffer-rope, the schedule of the constraint. It sets the pace for the whole plant.">drum</span>. A <span class="term" data-def="In drum-buffer-rope, protective time (and the work it holds) in front of the constraint, so upstream hiccups do not starve it. Measured in hours, not pieces.">buffer</span> of time in front of it keeps it fed when upstream has a bad day. The <span class="term" data-def="In drum-buffer-rope, the release rule: material is released to the first operation one buffer before the constraint is scheduled to use it, and not earlier.">rope</span> releases material to machining one buffer before the furnace needs it, and no earlier. Earlier release only grows the pile in front of the furnace.</li>
+            <li><span class="ops-label">Step 5</span><strong>Heat treatment has its own rules.</strong> Batches share a furnace only if they share a recipe, so loads are grouped by temperature and atmosphere. Changing recipe takes time that depends on the order: heating 860 → 925 °C is faster than cooling back, so changeovers are <span class="term" data-def="A changeover whose length depends on which job came before, not only on the job that follows. Hot-to-cold takes longer than cold-to-hot in a furnace.">sequence-dependent</span>. A soak can't be split across a night. Some orders are <span class="term" data-def="Orders inside the frozen zone of the plan: already released, loaded or committed, so a re-plan must not move or reorder them.">frozen</span>: already loaded on fixtures, so a re-plan must not move them.</li>
+            <li><span class="ops-label">Step 6</span><strong>Write it as a constraint model.</strong> Each batch becomes an <span class="term" data-def="In CP-SAT, a variable for a task: a start, a fixed length and an end, tied together. Constraints such as NoOverlap act on intervals directly.">interval variable</span> whose length is its soak. <span class="term" data-def="A CP-SAT constraint that no two intervals in a list may overlap in time: one furnace, one batch at a time. Fixed intervals can block nights and outages.">NoOverlap</span> says one batch at a time; nights and outages are fixed intervals in the same list. A <span class="term" data-def="AddCircuit: Boolean arc literals that must form a single tour through all nodes. Used to choose an order of jobs and attach a changeover to each consecutive pair.">circuit constraint</span> picks the order and charges a changeover for each consecutive pair. The objective is <span class="term" data-def="The sum over jobs of weight × how late the job finishes (zero if on time). A rush order with weight 3 counts three times as much per hour late.">weighted tardiness</span>.</li>
+            <li><span class="ops-label">Step 7</span><strong>Re-plan by repair, not from scratch.</strong> When the burner trips, rebuild the plan from now. Fix the frozen orders, take the outage out of the calendar, add the rush order, and minimise lateness plus how far each job moves from the old plan. A <span class="term" data-def="Re-planning that starts from the current plan and changes as little as possible, as opposed to re-optimising from a blank sheet. Keeps people, material and promises stable.">repair</span> keeps the floor stable. A full re-optimisation might find a slightly better plan that moves everything.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Drum, buffer, rope in a heat-treatment shop</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    R["Release to machining"] --> M["Machining (spare capacity)"]
+    M --> B["Buffer in front of furnace"]
+    B --> F["Furnace = drum"]
+    F --> Q["Quench check, temper (spare capacity)"]
+    Q --> S["Ship"]
+    F -. "rope: release one buffer before the furnace start" .-> R
+    class F accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The furnace schedule is the drum. Material is released upstream one buffer before its furnace slot (the rope), so the buffer keeps the furnace fed without piling up work. Machining and inspection have spare capacity and just follow.</p>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">The re-plan loop</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart TB
+    E["Event: fault, rush order, late material"] --> D["Draft the change (planner or LLM)"]
+    D --> V{"Validator: known jobs, recipes, units, feasible soak"}
+    V -- "reject with reason" --> D
+    V -- "valid" --> S["CP-SAT: frozen orders fixed, outage blocked, minimise lateness + moves"]
+    S -- "infeasible" --> P["Tell the planner which constraint can't be met"]
+    S -- "plan" --> H["Planner approves"]
+    H --> F["Furnace runs it"]
+    class S accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Language models are good at turning a sentence into a draft constraint and bad at guaranteeing it is right. Code checks the draft, the deterministic solver decides, and a person approves. If the solver says infeasible, that is reported, not quietly relaxed.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Furnace Gantt</span><h2 class="ops-title" id="sim-title">Try it: plan the furnace, break it, re-plan</h2></div>
+          </div>
+          <p class="lesson-lead">One furnace, staffed 06:00–22:00. Colours are recipes; grey slivers are changeovers. The planner here tries every batch order and starts each as early as the calendar allows, which gives the same optimum as the CP-SAT script below. Try the presets in order.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-sched-preset="mon_inf">1 · Monday, infinite</button>
+            <button type="button" class="ops-chip" data-sched-preset="mon_fin">2 · Monday, finite</button>
+            <button type="button" class="ops-chip" data-sched-preset="week">3 · The week's plan</button>
+            <button type="button" class="ops-chip" data-sched-preset="repair">4 · Fault + rush, J5 frozen</button>
+            <button type="button" class="ops-chip" data-sched-preset="unfreeze">5 · Unfreeze J5</button>
+            <button type="button" class="ops-chip" data-sched-preset="phantom">6 · Phantom shift hour</button>
+          </div>
+          <canvas class="lesson-chart" id="sched-chart" role="img" aria-label="Gantt chart of furnace batches by day, with due dates, the 22:00 end of shift, outages and late batches marked"></canvas>
+          <div class="lesson-readout" id="sched-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="sched-kpis"></div>
+          <div class="ops-actions" role="group" aria-label="Switches" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-chip" id="sched-infinite" aria-pressed="false">Infinite loading</button>
+            <button type="button" class="ops-chip" id="sched-frozen" aria-pressed="true">J5 frozen first</button>
+          </div>
+          <div class="lesson-slider">
+            <label for="sched-fix">Burner fixed Tue</label>
+            <input id="sched-fix" type="range" min="0" max="10" step="1" value="5">
+            <output for="sched-fix" id="sched-fix-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="sched-rush">Rush order soak</label>
+            <input id="sched-rush" type="range" min="0" max="6" step="1" value="4">
+            <output for="sched-rush" id="sched-rush-out"></output>
+          </div>
+          <div class="lesson-slider">
+            <label for="sched-phantom">Overlap counted twice</label>
+            <input id="sched-phantom" type="range" min="0" max="60" step="30" value="0">
+            <output for="sched-phantom" id="sched-phantom-out"></output>
+          </div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>Monday, infinite:</strong> three 8 h batches all booked at Monday 06:00: 24 h on 16 h, a 150% load, and the plan claims all finish Monday.</li>
+              <li><strong>Monday, finite:</strong> A and C run Monday, B moves to Tuesday 06:00–14:00. Still on time, but everything after B moves a day.</li>
+              <li><strong>The week's plan:</strong> six batches, nothing late, 5 h of changeovers. The order is J2 → J1 → J5 → J4 → J3 → J6: cooler recipes before hotter ones within a day, because heating takes 1 h and cooling 2 h.</li>
+              <li><strong>Fault + rush, J5 frozen:</strong> burner down Tuesday 06:00–11:00 and a 4 h rush hardening order due Tuesday 22:00 (weight 3). J5 runs first, the rush makes it on time, but J4, J3 and J6 are late: 44 weighted hours.</li>
+              <li><strong>Unfreeze J5:</strong> if J5 could be unloaded, the rush goes first and J3 follows it on Tuesday. Only J4 is late (16 h). Freezing J5, which wasn't urgent, cost 28 weighted hours.</li>
+              <li><strong>Phantom shift hour:</strong> two shifts overlapping by an hour, counted twice, give a 17 h day. The plan looks better (15 h) only because J4 runs 20:00–23:00, past the real end of the shift.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Infinite vs finite, a week's plan, and a repair on paper</h2></div>
+          </div>
+          <p class="lesson-lead">Furnace open 06:00–22:00 (16 h). Changeover: same recipe 0 h, to a hotter recipe 1 h, to a cooler one 2 h. Changeovers can run overnight; soaks can't. Recipes: carburise CARB 925 °C, normalise NORM 900 °C, harden HARD 860 °C.</p>
+          <p><strong>1. Monday, three 8 h batches.</strong> Infinite: book all three on Monday. Load = 24 / 16 = 150%, and the plan claims everything is done Monday evening. Finite: 06:00–14:00 and 14:00–22:00 fill the day; the third goes to Tuesday 06:00–14:00. Whatever follows that batch downstream moves one day too.</p>
+          <p><strong>2. The week, by a hand rule.</strong> Six batches: J1 CARB 8 h and J2 HARD 4 h due Monday 22:00, J3 CARB 6 h and J4 NORM 3 h due Tuesday, J5 HARD 4 h and J6 CARB 7 h due Wednesday. The furnace last ran HARD. Earliest-due-date first (J1 J2 J3 J4 J5 J6): J1 07:00–15:00 after a 1 h heat-up, J2 17:00–21:00 after a 2 h cool-down, J3 Tue 06:00–12:00, J4 14:00–17:00, J5 doesn't fit by 22:00 so Wed 06:00–10:00, and J6 11:00–18:00. Nothing late, but 1 + 2 + 1 + 2 + 2 + 1 = <strong>9 h of changeovers</strong>.</p>
+          <p><strong>3. The week, by the solver.</strong> J2 06:00–10:00 (furnace already at 860), J1 11:00–19:00, J5 Tue 06:00–10:00 (cooled overnight), J4 11:00–14:00, J3 15:00–21:00, J6 Wed 06:00–13:00. Nothing late, <strong>5 h of changeovers</strong>. It pulls J5 forward a day to run each day's cooler work first. A due-date rule can't see that.</p>
+          <p><strong>4. Tuesday 06:00: the burner trips until 11:00, and a rush order R arrives</strong> (HARD 4 h, due Tuesday 22:00, weight 3). J5 is already loaded and the furnace is at 860, so J5 is frozen as first. J5 runs 11:00–15:00. R needs no changeover: 15:00–19:00, on time. Three hours remain on Tuesday, but J4 needs 1 h heat-up + 3 h and J3 needs 6 h: nothing else fits. Wednesday holds J4, J3 and J6, which is 16 h of soak plus changeovers in a 16 h day, so one batch must go to Thursday. Try the orders:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Wednesday order</th><th scope="col">Pushed to Thursday</th><th scope="col">Late hours</th><th scope="col" class="num">Weighted lateness</th></tr></thead>
+              <tbody>
+                <tr><td>J4, J3, J6</td><td>J6</td><td>J4 11, J3 18, J6 15</td><td class="num"><strong>44</strong></td></tr>
+                <tr><td>J3, J4, J6</td><td>J6</td><td>J3 14, J4 19, J6 15</td><td class="num">48</td></tr>
+                <tr><td>J4, J6, J3</td><td>J3</td><td>J4 11, J3 38</td><td class="num">49</td></tr>
+                <tr><td>J3, J6, J4</td><td>J4</td><td>J3 14, J4 35</td><td class="num">49</td></tr>
+                <tr><td>J6, J3, J4</td><td>J4</td><td>J3 21, J4 35</td><td class="num">56</td></tr>
+                <tr><td>J6, J4, J3</td><td>J3</td><td>J4 20, J3 38</td><td class="num">58</td></tr>
+                <tr><td>J4 on Tuesday before R</td><td>J6</td><td>R 12 × 3, J3 19, J6 15</td><td class="num">70</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The best repair is J5 → R → (Wed) J4 → J3 → (Thu) J6, with <strong>44 weighted hours late</strong>, the same as the CP-SAT script finds. Pushing R to Wednesday to save J4 is the worst choice: R's weight of 3 makes each of its 12 late hours count three times.</p>
+          <p><strong>5. What did freezing J5 cost?</strong> Without it: R 11:00–15:00, J3 16:00–22:00 (on time), J5 Wed 06:00–10:00, J4 11:00–14:00 (16 h late), J6 15:00–22:00. <strong>16 weighted hours</strong>. Freezing a batch that wasn't due until Wednesday cost 28 weighted hours. Sometimes the frozen order is worth it (the fixtures, the atmosphere, the crew are committed). The solver can tell you the price before you decide.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">CP-SAT</span><h2 class="ops-title">The model, piece by piece</h2></div>
+          </div>
+          <p>The practice script is about 300 lines; the model itself is about 40. Times are integer minutes from Monday 06:00.</p>
+          <div class="lesson-code"><pre><code>m = cp_model.CpModel()
+for j, recipe, p, due, w in jobs:
+    S[j] = m.new_int_var(ready, H, f"s_{j}")
+    E[j] = m.new_int_var(ready, H, f"e_{j}")
+    I[j] = m.new_interval_var(S[j], p, E[j], f"i_{j}")   # one uncuttable soak
+    T[j] = m.new_int_var(0, H, f"t_{j}")
+    m.add(T[j] &gt;= E[j] - due)                            # tardiness
+
+# nights and outages are fixed intervals in the same NoOverlap
+closed = [m.new_fixed_size_interval_var(d*1440 + 960, 480, f"night{d}") for d in range(days)]
+closed += [m.new_fixed_size_interval_var(a, b - a, "down") for a, b in down]
+m.add_no_overlap(list(I.values()) + closed)
+
+# order + sequence-dependent changeovers: a circuit through node 0 (the idle furnace)
+for j in jobs:
+    first = m.new_bool_var(""); arcs.append((0, idx[j], first))
+    m.add(S[j] &gt;= ready + changeover(init, rec[j])).only_enforce_if(first)
+    arcs.append((idx[j], 0, m.new_bool_var("")))
+    for k in jobs:
+        if k != j:
+            b = m.new_bool_var(""); arcs.append((idx[j], idx[k], b))
+            m.add(S[k] &gt;= E[j] + changeover(rec[j], rec[k])).only_enforce_if(b)
+m.add_circuit(arcs)
+
+m.add(first_lit["J5"] == 1)                        # frozen: J5 runs first
+dev = [abs(E[j] - old_end[j])]                     # via add_abs_equality
+m.minimize(1000 * sum(w * T[j]) + sum(changeovers) + sum(dev))</code></pre></div>
+          <p><strong>Why a circuit?</strong> NoOverlap alone says batches don't overlap, but not which one came before which, so it can't charge an order-dependent changeover. <code>add_circuit</code> takes one Boolean per possible arc i → j and forces the true arcs to form a single tour, so each batch has exactly one predecessor. Each arc literal then switches on its own precedence with the right changeover. This is the standard CP-SAT way to handle sequence-dependent setups on one machine. For many machines, use one circuit per machine with optional intervals.</p>
+          <p><strong>Weights as priorities.</strong> The objective multiplies lateness by 1,000 so that one minute of lateness outweighs any amount of changeover or plan movement here. A weighted sum like this is a lexicographic objective in disguise. Choose the weights deliberately, and check that the scales really separate. CP-SAT can also solve in stages: optimise lateness, fix it as a bound, then optimise the rest.</p>
+          <p><strong>Repair options.</strong> Fixing frozen orders is a hard constraint. Staying close to the old plan can be a soft cost (as here), or you can pass the old plan as a <em>hint</em> (<code>m.add_hint(S[j], old_start)</code>) so the search starts from it. Hints speed up the solve but don't keep the answer close; only a cost term does that.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">LLM + solver</span><h2 class="ops-title">A language model drafts; code and the solver decide</h2></div>
+          </div>
+          <p>A planner types: <em>“Rush for the gear shop: harden at 860 for 4 hours, due Tue 10 pm, top priority. J5 is already loaded, run it first.”</em> A language model is good at turning that into a structured draft: a new job, a recipe, a due time, a frozen-first rule. It is not good at guaranteeing the draft is right, and the schedule is a commitment to customers. So the pattern is draft → validate → solve → approve:</p>
+          <ul>
+            <li><strong>Draft A</strong> said recipe <code>HARDEN_850</code> and a 40 h soak. The validator rejects it before solving: unknown recipe, and a 40 h soak can't fit one 16 h day when soaks can't be split. The model must try again, or a person corrects it.</li>
+            <li><strong>Draft B</strong> was valid but added “J3 must finish by Tue 12:00”. The solver reports that this can't be met: the earliest J3 can end is Tue 22:00, ten hours short. The right response is to tell the planner, not to drop the constraint silently.</li>
+            <li><strong>Draft C</strong> was valid; the solver returns the same plan as the hand repair, 44 weighted hours late.</li>
+          </ul>
+          <p>The language model never picks the schedule; the deterministic solver does, and the same input always gives the same plan. The validator holds the plant's rules in code: known recipes, unit sanity, soak limits and existing job IDs. Every accepted draft is logged next to the sentence it came from, so a wrong translation can be traced.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Data quality</span><h2 class="ops-title">A schedule is only as good as its hours</h2></div>
+          </div>
+          <p><strong>Standard times vs actuals.</strong> The plan uses the standard soak from the routing. If carburising loads are heavier and run 10% over, the frozen-J5 repair slips again: J3 ends Wed 16:36 instead of 16:00, and J6 ends Thu 13:42. Re-solved with actual times, the weighted lateness goes from 44 to 45 h. That's small here, because the plan is already broken, but on a tight week a 10% bias quietly turns on-time promises into late ones. Planned times should be updated from measured actuals.</p>
+          <p><strong>Backflushing hides the gap.</strong> Many ERP systems <span class="term" data-def="Recording that a finished job used the standard quantity of material and labour from the bill of materials and routing, instead of what was actually used. Differences go unrecorded.">backflush</span>: when a job completes, they record the standard material and labour, not what was used. The difference never reaches the data, so schedules and costs built on it keep assuming the standard. ERP Today's analysis of Acumatica 2026 R2 describes a kiosk that captures actual quantities for exactly this reason. Its point is that the planning and AI features follow reality only when they're fed actuals, and follow assumptions otherwise.</p>
+          <p><strong>Phantom capacity from overlapping shifts.</strong> Shift A runs 06:00–15:00 and shift B 14:00–22:00. Adding 9 + 8 gives 17 h a day, but the furnace is staffed for 16. In the script, the plan built on the 17 h calendar shows 15 weighted hours late instead of 44. It looks better only because J4 runs 20:00–23:00, past the real end of shift. On the floor J4 moves to the next morning, and the plan slips every day the error repeats. The same release says its scheduler now merges overlapping shifts into one calendar because older scheduling often miscounted the overlap.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Heat treatment, forging, foundry, coating lines.</strong> Any shop with one expensive batch process: a furnace, a press, a paint line, an autoclave. The <a href="process-optimisation.html">process optimisation</a> lesson tunes what happens inside one batch; this lesson decides which batch runs when. The two meet when a better recipe shortens the soak, which frees bottleneck hours.</p>
+          <p><strong>Finite only where it binds.</strong> Planning systems now let you set each work centre to finite or infinite capacity. Set the true bottleneck to finite and leave the others infinite. Modelling every machine as finite makes the model bigger and slower without making it more accurate, and false constraints (wrong hours, old routings) make it worse.</p>
+          <p><strong>Plans inside a control loop.</strong> A schedule is a decision over a horizon, re-made when the world changes: the same receding-horizon idea as <a href="../electrical/model-predictive-control.html">model predictive control</a>, at the scale of hours and orders instead of seconds and valves. The frozen zone plays the role of MPC's applied first move.</p>
+          <p><strong>Alerts that trigger re-plans.</strong> A breakdown alert that is usually a false alarm would trigger needless re-plans and erode trust in the plan. The <a href="../ai/base-rates-and-alarm-precision.html">base rates and alarm precision</a> lesson shows how to check whether an alarm is worth acting on.</p>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>One bottleneck is a simplification. Constraints move: speed up the furnace and inspection or tempering may become the limit (step 5 of the five focusing steps is to go back to step 1). Re-check which resource binds when the mix changes.</li>
+            <li>Here a batch is one fixed-length block. Real furnaces load several orders together up to a weight or volume limit, and soak time depends on the heaviest section. That is a batching problem on top of sequencing. CP-SAT can model it with optional intervals and a capacity constraint, but the model gets larger.</li>
+            <li>Changeovers here run unattended overnight and never during the outage. Real rules differ: some furnaces must be held hot, some atmospheres need purging, and some changeovers need a person. Each rule changes the model.</li>
+            <li>Trying every order works for 6 batches (720 orders) and fails fast after that: 12 batches have 479 million orders. CP-SAT prunes most of them with propagation and bounds, but large problems may stop at a good feasible plan rather than a proven optimum. Report which one you have.</li>
+            <li>Weights decide the answer. A rush weight of 3 vs 2, or how much plan movement costs, can flip the plan. Agree them with the people who make the promises, and keep them fixed between re-plans.</li>
+          </ul>
+        </div>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Machining, upstream of the furnace, loses two hours to a tool change. The furnace still has a day of work queued in front of it. What does the plant lose?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Only if the furnace runs dry. Machining has spare capacity, and the buffer in front of the furnace absorbs the delay; machining catches up.">Two hours of output</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="That is what the time buffer is for. Watch the buffer: if it drops into the red zone, expedite machining. An hour lost there only matters once it would starve the drum.">Nothing, as long as the buffer covers it</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The furnace sequence doesn&#x27;t change; its queue just gets shorter for a while.">Two hours, plus the furnace's changeover</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A supervisor wants machining to run flat out all week ‘to keep utilisation high’, releasing everything as soon as possible. What happens?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The furnace sets output. Extra machined parts just wait in front of it.">Output rises</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Releasing ahead of the rope builds a pile in front of the drum: more inventory, longer queues, and more chance of the wrong parts being ready. Utilisation of a machine that isn&#x27;t the bottleneck isn&#x27;t a goal.">Work in progress and lead time rise, output doesn't</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">The re-plan says freezing J5 costs 28 weighted hours. The shift lead says unloading J5 takes 40 minutes and the fixtures are reusable. What should happen next?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Frozen zones exist to protect committed work, but a rule that costs 28 weighted hours to save 40 minutes deserves a second look.">Keep J5 frozen: frozen means frozen</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The solver puts a price on the policy. Model the unloading honestly (an extra 40 min before the rush) and compare. A person decides, with both plans in front of them.">Unfreeze J5, re-solve with a 40-minute unloading task, and let the planner choose</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The model can draft the change, but the decision comes from the solver&#x27;s numbers and the planner&#x27;s judgement.">Ask the language model which is better</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, needs <code>ortools</code> (CP-SAT). Seven parts: infinite vs finite loading, the week's plan with a circuit for changeovers, drum-buffer-rope release times, a repair after a fault and a rush order with a frozen batch, the price of freezing, LLM drafts checked by a validator and the solver, and the effect of actual times and phantom shift capacity. One solver worker and a fixed seed, so it prints the same plan every run. Data are made up.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/bottleneck-cpsat-exercise.py" download="bottleneck-cpsat-exercise.py">Download bottleneck-cpsat-exercise.py</a>
+            <span class="ops-meta">Run <code>pip install ortools</code> in a venv, then <code>python3 bottleneck-cpsat-exercise.py</code> · well under a second</span>
+          </div>
+          <p>Lines it printed when this lesson was written (ortools 9.15):</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Three 8 h batches, Monday</td><td>infinite: 150% load, ‘all done Monday’; finite: A, C Monday, B Tue 06:00–14:00</td></tr>
+                <tr><td>2</td><td>Week of 6 batches</td><td>OPTIMAL, 0 h late, 5 h changeovers (hand EDD order: 9 h), 6 ms</td></tr>
+                <tr><td>3</td><td>Rope, 24 h buffer</td><td>J5 released Mon 06:00 for its Tue 06:00 furnace slot</td></tr>
+                <tr><td>4</td><td>Fault to 11:00 + rush, J5 frozen</td><td>J5 → R → J4 → J3 → J6; 44 weighted h late; 5 ms</td></tr>
+                <tr><td>5</td><td>Same, nothing frozen</td><td>R → J3 → J5 → J4 → J6; 16 h; freezing costs 28 h</td></tr>
+                <tr><td>6</td><td>Three LLM drafts</td><td>A rejected (unknown recipe, 40 h soak); B infeasible (J3 by 12:00, 10 h short); C = Part 4 plan</td></tr>
+                <tr><td>7</td><td>Carburising +10% / 17 h calendar</td><td>45 h vs 44 h; phantom plan 15 h, J4 needs the phantom hour</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find where the changeover is charged in <code>solve()</code>. Why is it a constraint on the start of the next batch, not part of the interval?</strong>
+              <details><summary>Answer</summary><p><code>m.add(S[k] &gt;= E[j] + changeover(...)).only_enforce_if(b)</code>. The interval is the soak alone, which can't cross a night. Putting the changeover in the gap lets it happen overnight. If changeovers needed staff, you'd make them intervals too and put them in the NoOverlap.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Part 1: add a fourth 8 h batch D due Tue 22:00. What does finite loading do, and is anything late?</strong>
+              <details><summary>What you should see</summary><p>Two batches fit Monday and two fit Tuesday, so with these due dates nothing is late: the one due Monday runs first and the others fill Tuesday. Infinite loading would still say ‘all four done Monday’ at 200% load.</p></details></li>
+            <li><span class="ops-label">Task 3 · Change a rule</span><strong>Part 2: make every changeover 1 h in both directions. Does the week's plan change?</strong>
+              <details><summary>What you should see</summary><p>Changeovers fall from 5 h to 4 h: four recipe changes at 1 h each. The solver now starts with J1 (Mon 07:00–15:00), because cooling to 860 for J2 afterwards no longer costs extra. The Tuesday and Wednesday blocks don't change, and nothing is late. The changeover matrix shapes the order, so measure it rather than guessing.</p></details></li>
+            <li><span class="ops-label">Task 4 · Push</span><strong>Part 4: move the fix time from 11:00 to 10:00 (<code>fix = parse("Tue 10:00")</code>). How much lateness does one hour of bottleneck time buy?</strong>
+              <details><summary>What you should see</summary><p>The weighted lateness falls from 44 to 14 h: J4 now fits on Tuesday 19:00–22:00 and only J3 is late (14 h). One furnace hour is worth 30 weighted hours here, which is why a bottleneck repair crew earns its keep.</p></details></li>
+            <li><span class="ops-label">Task 5 · Break it</span><strong>Part 6: make the validator accept everything. What does the solver do with draft A?</strong>
+              <details><summary>What you should see</summary><p><code>changeover()</code> raises a <code>KeyError</code> on the unknown recipe, and if you patch that, a 40 h interval can never avoid the nights, so the model is infeasible. Either way, the error shows up as a crash or an empty plan instead of a clear message to the planner. That is why validation runs before the solver.</p></details></li>
+            <li><span class="ops-label">Task 6 · Build</span><strong>Add a release date: J6's steel only arrives Wednesday 12:00. Re-run Part 2.</strong>
+              <details><summary>Check yourself</summary><p>Give <code>S['J6']</code> a lower bound: <code>m.add(S['J6'] &gt;= parse('Wed 12:00'))</code>. Nothing is late and changeovers stay at 5 h, but Tuesday reshuffles: J3 Tue 06:00–12:00, J5 14:00–18:00, J4 19:00–22:00, then J6 Wed 12:00–19:00. Release dates are how the rope enters the model: no batch starts before its material is released.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Batching several orders into one furnace load with CP-SAT</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the bottleneck scheduling with cp-sat lesson: batching orders into furnace loads with optional intervals and a weight limit">Copy prompt</button></li>
+            <li><span>Several furnaces, alternative resources, and one circuit per machine</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the bottleneck scheduling with cp-sat lesson: multiple furnaces with alternative resources">Copy prompt</button></li>
+            <li><span>Buffer management: sizing the time buffer and the red/yellow/green zones</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the bottleneck scheduling with cp-sat lesson: sizing and managing DBR time buffers">Copy prompt</button></li>
+            <li><span>Stochastic soak times: robust or chance-constrained schedules</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the bottleneck scheduling with cp-sat lesson: robust scheduling with uncertain soak times">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Single machine with calendar.</strong> Jobs j with soak p<sub>j</sub>, due date d<sub>j</sub>, weight w<sub>j</sub>, recipe r<sub>j</sub>. Variables: start S<sub>j</sub>, end E<sub>j</sub> = S<sub>j</sub> + p<sub>j</sub>, tardiness T<sub>j</sub> ≥ max(0, E<sub>j</sub> − d<sub>j</sub>).</p>
+            <p class="lesson-formula">NoOverlap({[S<sub>j</sub>, E<sub>j</sub>)} ∪ nights ∪ outages)</p>
+            <p><strong>Sequence.</strong> Arc literals x<sub>ij</sub> ∈ {0, 1} over nodes {0} ∪ jobs, with Circuit(x): every node has one successor and one predecessor, and the true arcs form a single tour. Then x<sub>ij</sub> = 1 ⇒ S<sub>j</sub> ≥ E<sub>i</sub> + c(r<sub>i</sub>, r<sub>j</sub>), and x<sub>0j</sub> = 1 ⇒ S<sub>j</sub> ≥ t<sub>0</sub> + c(r<sub>0</sub>, r<sub>j</sub>).</p>
+            <p><strong>Objective.</strong> min 1000 Σ w<sub>j</sub>T<sub>j</sub> + Σ c(r<sub>i</sub>, r<sub>j</sub>) x<sub>ij</sub> + Σ<sub>j∈old</sub> |E<sub>j</sub> − E<sub>j</sub><sup>old</sup>|. Frozen-first: x<sub>0,J5</sub> = 1.</p>
+            <p><strong>Why the hand method works here.</strong> For a fixed order, starting every batch as early as the calendar allows minimises each end time. Weighted tardiness is non-decreasing in every end time (a regular objective), so for lateness the only real decision is the order. With n batches that's n! orders: 6 gives 720, 10 gives 3.6 million. Single-machine weighted tardiness is strongly NP-hard even without setups, which is why a solver with propagation and bounds beats enumeration as n grows.</p>
+            <p><strong>Load.</strong> Infinite loading reports load = Σ p<sub>j</sub> / capacity per period and may exceed 100%. Finite loading enforces Σ p<sub>j</sub> + changeovers ≤ capacity in each period, with no splitting across periods.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://en.wikipedia.org/wiki/The_Goal_(novel)">The Goal (novel), Wikipedia</a>. Goldratt and Cox, 1984; the plant's bottlenecks are the NCX-10 machine and heat treat.</li>
+            <li><a href="https://en.wikipedia.org/wiki/Theory_of_constraints">Theory of constraints, Wikipedia</a>. The five focusing steps, buffers, and drum-buffer-rope (drum, buffer, rope as release mechanism), with criticism.</li>
+            <li><a href="https://developers.google.com/optimization/scheduling/job_shop">The Job Shop Problem, OR-Tools documentation (Google)</a>. Interval variables, NoOverlap and a makespan objective in CP-SAT.</li>
+            <li><a href="https://erp.today/what-acumatica-2026-r2-changes-for-manufacturers/">What Acumatica 2026 R2 Changes for Manufacturers, ERP Today (20 October 2026)</a>. Shop-floor actuals instead of backflushed standards, finite or infinite capacity per work centre, merged overlapping shifts, and why an assistant is only as good as that data.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Infinite loading</strong></td><td>Scheduling as if a work centre had unlimited capacity: each operation is booked at its required date regardless of what else is booked. It shows when work is needed, not whether it can be done.</td></tr>
+              <tr><td><strong>Finite loading</strong></td><td>Scheduling that never books a work centre beyond its available hours. Work that does not fit moves later, and everything that depends on it moves too.</td></tr>
+              <tr><td><strong>Theory of constraints</strong></td><td>Goldratt's management approach: every system has at least one constraint that limits its output. Identify it, exploit it, subordinate everything else to it, elevate it, and repeat when it moves.</td></tr>
+              <tr><td><strong>Bottleneck</strong></td><td>The resource whose capacity limits the output of the whole system. Here the furnace: every part must pass through it and it has no spare hours.</td></tr>
+              <tr><td><strong>Drum</strong></td><td>In drum-buffer-rope, the schedule of the constraint. It sets the pace for the whole plant.</td></tr>
+              <tr><td><strong>Buffer</strong></td><td>In drum-buffer-rope, protective time (and the work it holds) in front of the constraint, so upstream hiccups do not starve it. Measured in hours, not pieces.</td></tr>
+              <tr><td><strong>Rope</strong></td><td>In drum-buffer-rope, the release rule: material is released to the first operation one buffer before the constraint is scheduled to use it, and not earlier.</td></tr>
+              <tr><td><strong>Sequence-dependent</strong></td><td>A changeover whose length depends on which job came before, not only on the job that follows. Hot-to-cold takes longer than cold-to-hot in a furnace.</td></tr>
+              <tr><td><strong>Frozen</strong></td><td>Orders inside the frozen zone of the plan: already released, loaded or committed, so a re-plan must not move or reorder them.</td></tr>
+              <tr><td><strong>Interval variable</strong></td><td>In CP-SAT, a variable for a task: a start, a fixed length and an end, tied together. Constraints such as NoOverlap act on intervals directly.</td></tr>
+              <tr><td><strong>NoOverlap</strong></td><td>A CP-SAT constraint that no two intervals in a list may overlap in time: one furnace, one batch at a time. Fixed intervals can block nights and outages.</td></tr>
+              <tr><td><strong>Circuit constraint</strong></td><td>AddCircuit: Boolean arc literals that must form a single tour through all nodes. Used to choose an order of jobs and attach a changeover to each consecutive pair.</td></tr>
+              <tr><td><strong>Weighted tardiness</strong></td><td>The sum over jobs of weight × how late the job finishes (zero if on time). A rush order with weight 3 counts three times as much per hour late.</td></tr>
+              <tr><td><strong>Repair</strong></td><td>Re-planning that starts from the current plan and changes as little as possible, as opposed to re-optimising from a blank sheet. Keeps people, material and promises stable.</td></tr>
+              <tr><td><strong>Backflush</strong></td><td>Recording that a finished job used the standard quantity of material and labour from the bill of materials and routing, instead of what was actually used. Differences go unrecorded.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-10-21</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the bottleneck scheduling with cp-sat lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/bottleneck-sched-sim.js"></script>
+</body>
+</html>
