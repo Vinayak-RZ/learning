@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "ai/model-validation-ladder",
+    title: "The model validation ladder: what your test score actually proves",
+    area: "ai",
+    summary: "How leakage gets into plant data, grouped and time-based splits on furnace batches, why tree ensembles make good baselines, and six levels of evidence from random holdout to closed-loop.",
+    tags: ["validation", "data leakage", "cross-validation", "heat treatment", "MLOps"],
+    learned: "2026-11-03",
+    interactive: true,
+  },
+  {
     id: "manufacturing/cnc-adaptive-control",
     title: "CNC adaptive control: feed that follows the cut",
     area: "manufacturing",

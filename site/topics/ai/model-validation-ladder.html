@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>The model validation ladder · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="ai/model-validation-ladder">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=ai">AI</a><span class="sep">/</span>
+      <span aria-current="page">The model validation ladder</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">AI · Lesson</div>
+        <h1 class="ops-display">The model validation ladder: what your test score actually proves</h1>
+        <div class="ops-meta">Data leakage in plant data, grouped and time-based splits, why tree ensembles make good baselines, six levels of validation evidence, and how they map to promoting a model from shadow to advisory · About 20 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-5">AI</span>
+          <span class="ops-tag">validation</span>
+          <span class="ops-tag">data leakage</span>
+          <span class="ops-tag">cross-validation</span>
+          <span class="ops-tag">heat treatment</span>
+          <span class="ops-tag">MLOps</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">A test score only proves the model works on data that differs from training in the ways your split made it differ. Random splits of plant data let the same batch, heat or part sit on both sides, so the score measures memory, not prediction; each step up the ladder (grouped, external, temporal, prospective, closed-loop) removes one more way to cheat.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Letting a student sit an exam made of questions from their homework, with the numbers changed, tells you they did the homework. Grouped splits are a new set of questions. Temporal splits are next year's paper. Prospective use is sitting the real exam. Closed-loop is doing the job.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">A heat-treatment review published in October 2026 found a vision model whose yield-strength R² was 0.97 on a leaky image split and 0.43 when whole specimens were held out. Same model, same data. Only the split changed. This lesson is about reading a score for what it does and does not prove.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Leakage is information the model should not have.</strong> <span class="term" data-def="Any route by which information about the test targets reaches the model during training or model selection, so the test score overstates performance on genuinely new cases.">Data leakage</span> means the test set is not as new as it looks. In plant data it gets in through three doors: related rows on both sides of the split, rows from the future in training, and decisions made by looking at the test score.</li>
+            <li><span class="ops-label">Step 2</span><strong>Door one: the same batch on both sides.</strong> Parts from one furnace load share an atmosphere, a quench, a load pattern, often a steel heat. If you shuffle parts, the test set is full of siblings of training parts. A flexible model can learn a <span class="term" data-def="A logged value that is constant or nearly constant within a batch (a thermocouple offset, a recipe revision, a timestamp). It identifies the batch without describing the physics.">batch fingerprint</span> and look the answer up. Image data is worse: several crops or images from one specimen are near-copies.</li>
+            <li><span class="ops-label">Step 3</span><strong>Door two: the future in training.</strong> Furnaces age, thermocouples drift, suppliers change. A random split mixes next month's rows into training, so the model is quietly told about drift it would never have seen in deployment. Lag features computed over a window that crosses the split leak the same way.</li>
+            <li><span class="ops-label">Step 4</span><strong>Door three: tuning on the test set.</strong> Each time you look at the test score and change something (features, hyperparameters, which model to ship), the test set becomes a bit of training data. Try enough variants and one will look good by luck. The fix is <span class="term" data-def="Choosing hyperparameters with an inner cross-validation inside the training data only, then scoring once on an outer test fold that played no part in any choice.">nested validation</span> or a locked test set you score once.</li>
+            <li><span class="ops-label">Step 5</span><strong>Split the way the model will be used.</strong> If the model will see new batches, hold out whole batches with <span class="term" data-def="A scikit-learn splitter that keeps every row with the same group label (batch, heat, specimen) in the same fold, so no group appears on both sides.">GroupKFold</span>. If it will see the future, train on the past and test on later data with <span class="term" data-def="A scikit-learn splitter that grows the training window forward in time and always tests on rows after the training window.">TimeSeriesSplit</span>. When both apply, group by batch and order by time.</li>
+            <li><span class="ops-label">Step 6</span><strong>Start with trees, but don't stop there.</strong> Heat-treatment datasets are usually small and tabular: tens to a few thousand rows of composition, setpoints and test results. <a href="https://doi.org/10.1177/14644207261493824">Alabi et al. (2026)</a> call tree ensembles and kernel methods strong baselines for that setting while noting that no model family is universally superior. Trees handle thresholds and interactions without feature scaling and need little tuning. They also memorise batch fingerprints happily, which is why the split matters more than the model.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Six rungs of evidence</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart TB
+    L1["1 Random holdout"] --> L2["2 Grouped (batch / heat / specimen)"]
+    L2 --> L3["3 External (another furnace, line or lab)"]
+    L3 --> L4["4 Temporal (train past, test later)"]
+    L4 --> L5["5 Prospective (predict before the result exists)"]
+    L5 --> L6["6 Closed-loop (model acts, outcomes tracked)"]
+    class L5 accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The level names are from Alabi et al. (2026). Each rung removes one more way the test data can resemble the training data. The descriptions in this lesson are our reading of what each level is for.</p>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Where the levels gate promotion</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    OFF["Offline: levels 1-4"] --> SH["Shadow: predict live, show no one"]
+    SH -->|"level 5 evidence"| AD["Advisory: shown to a person who decides"]
+    AD -->|"level 6 evidence + safety case"| CL["Closed-loop"]
+    class AD accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">A suggested promotion rule, not a standard. Shadow running is where level-5 evidence comes from.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Simulation only</span><h2 class="ops-title" id="sim-title">Try it: same model, three splits</h2></div>
+          </div>
+          <p class="lesson-lead">24 made-up furnace batches of 10 parts. Hardness follows a tempering curve plus a hidden batch effect and a slow drift. Each batch logs a constant thermocouple offset, a fingerprint. A 5-nearest-neighbour model is scored by cross-validation under each split. The grid shows one fold.</p>
+          <div class="ops-actions" role="group" aria-label="Split type">
+            <button type="button" class="ops-chip" data-vl-split="random" aria-pressed="true">1 · Random parts</button>
+            <button type="button" class="ops-chip" data-vl-split="grouped" aria-pressed="false">2 · Grouped by batch</button>
+            <button type="button" class="ops-chip" data-vl-split="temporal" aria-pressed="false">3 · Train past, test future</button>
+          </div>
+          <canvas class="lesson-chart" id="vl-chart" role="img" aria-label="Grid of parts by batch, coloured by train or test"></canvas>
+          <div class="lesson-readout" id="vl-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="vl-kpis"></div>
+          <div class="lesson-slider">
+            <label for="vl-effect">Batch-to-batch spread (hidden effect, 1 sd)</label>
+            <input id="vl-effect" type="range" min="0" max="3" step="0.5" value="2">
+            <output for="vl-effect" id="vl-effect-out"></output>
+          </div>
+          <p class="lesson-prose" style="margin:0.75rem 0"><label for="vl-fp" style="display:inline-flex;gap:0.5rem;align-items:center"><input id="vl-fp" type="checkbox" checked> Give the model the batch fingerprint column</label></p>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What to look for (simulation, spread 2.0)</div>
+            <ul>
+              <li><strong>Random parts:</strong> R² ≈ 0.74 with the fingerprint and ≈ 0.55 without. The extra 0.19 is lookup, not physics.</li>
+              <li><strong>Grouped:</strong> ≈ 0.58 with or without the fingerprint. An unseen batch's fingerprint tells the model nothing.</li>
+              <li><strong>Time:</strong> ≈ 0.32. Drift moved later batches somewhere the model never saw.</li>
+              <li><strong>Spread 0:</strong> the three splits agree. Leakage only hurts when groups really differ.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Furnace batches, split three ways</h2></div>
+          </div>
+          <p class="lesson-lead">The practice script builds 60 batches of 20 parts (1 200 rows). Hardness follows an S-shaped tempering curve in the Hollomon–Jaffe parameter, plus a hidden batch effect (sd 2 HRC), a 2.5 HRC drift across the run, and noise. Features: temper temperature, time, carbon, and the batch's thermocouple offset. Model: a 200-tree random forest. All numbers below are from running it.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Split</th><th scope="col">What the test set contains</th><th scope="col">Mean R²</th></tr></thead>
+              <tbody>
+                <tr><td>KFold(5, shuffle)</td><td>Parts whose batch-mates are in training</td><td class="num">0.759</td></tr>
+                <tr><td>GroupKFold(5) on batch</td><td>Whole unseen batches</td><td class="num">0.618</td></tr>
+                <tr><td>TimeSeriesSplit(5)</td><td>Later batches only</td><td class="num">0.597</td></tr>
+                <tr><td>KFold, fingerprint dropped</td><td>Same as row 1, no batch id proxy</td><td class="num">0.653</td></tr>
+                <tr><td>GroupKFold, fingerprint dropped</td><td>Same as row 2</td><td class="num">0.645</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Read it in pairs. Random vs grouped (0.759 → 0.618) is the leak. Dropping the fingerprint takes most of it away under the random split (0.653) and slightly <em>helps</em> under grouping (0.645), because for an unseen batch that column is just noise. The temporal score is lowest because the drift is real and the model has not seen it.</p>
+          <p><strong>Tuning on test.</strong> Holding out the last 12 batches and picking the forest's leaf size by test score gave R² 0.546. Picking it by grouped CV inside the training batches gave 0.440 on the same test set. The 0.546 is what you would have reported. 0.440 is closer to what you would get.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The six levels</span><h2 class="ops-title">What each one proves, and what it doesn't</h2></div>
+          </div>
+          <p><a href="https://doi.org/10.1177/14644207261493824">Alabi et al. (2026)</a> propose a six-level hierarchy that separates random-holdout accuracy from grouped, external, temporal, prospective and closed-loop evidence. The names below are theirs. The "proves / doesn't prove" columns are our explanation.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Level</th><th scope="col">Proves</th><th scope="col">Does not prove</th></tr></thead>
+              <tbody>
+                <tr><td>1 · Random holdout</td><td>The model fits the patterns in this dataset and the code runs</td><td>Anything about new batches, parts or time. Siblings leak.</td></tr>
+                <tr><td>2 · Grouped</td><td>It generalises to unseen batches, heats or specimens from the same plant and period</td><td>Another furnace, line or lab; the future</td></tr>
+                <tr><td>3 · External</td><td>It transfers to data collected elsewhere, with other sensors and habits</td><td>That it holds up as the original plant drifts</td></tr>
+                <tr><td>4 · Temporal</td><td>Trained on the past, it predicts later data, drift included</td><td>That nobody tuned on that later data; how it behaves in real use</td></tr>
+                <tr><td>5 · Prospective</td><td>Predictions written down before the result existed matched it</td><td>What happens when people or controllers act on the predictions</td></tr>
+                <tr><td>6 · Closed-loop</td><td>Acting on the model improves outcomes and stays safe over time</td><td>Transfer to a different process family without re-validating</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Their reading of the field: most studies rely on simulation or retrospective internal validation, only isolated reports include prospective component-scale tests, and none documents sustained closed-loop production control.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Promotion</span><h2 class="ops-title">From shadow to advisory and beyond</h2></div>
+          </div>
+          <p>A practical rule is to tie each deployment stage to a rung of evidence. This is our suggestion, not something the review or any standard prescribes.</p>
+          <ul>
+            <li><strong>Before shadow:</strong> levels 2 and 4 at least. Grouped by the unit you will deploy on, and trained on the past. A level-1 score on its own is not a reason to deploy.</li>
+            <li><strong>Shadow:</strong> the model predicts on live data and nobody sees it. Every prediction is logged before the result arrives. That log <em>is</em> your level-5 evidence, and it costs nothing in risk.</li>
+            <li><strong>Advisory:</strong> after enough shadow time to cover the conditions that matter (recipes, furnaces, seasons) with no regression against the offline estimate. A qualified person still decides, which matches the <a href="https://www.heattreat.net/news/preparing-the-heat-treat-industry-for-artificial-intelligence">the Metal Treating Institute AI task force</a>'s position that final metallurgical decisions stay with people.</li>
+            <li><strong>Closed-loop:</strong> needs level-6 evidence, which you can only gather by acting. That takes a bounded trial, a safety case and a rollback. Accuracy measured while people were overriding the model is not the same as accuracy when it acts; see <a href="observational-vs-interventional-accuracy.html">observational vs interventional accuracy</a>.</li>
+          </ul>
+          <p>Once a model is live, a calibrated interval that widens or loses coverage is your early warning that the ladder evidence has gone stale. That is covered in <a href="conformal-prediction-under-drift.html">conformal prediction under drift</a>.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Image models on micrographs.</strong> Several fields of view from one specimen are nearly the same picture. Split by specimen, not by image. That is the 0.97 vs 0.43 case in <a href="https://doi.org/10.1177/14644207261493824">Alabi et al. (2026)</a>.</p>
+          <p><strong>Equation-generated targets.</strong> If the training labels came from an empirical hardness formula, a model that matches them has learned the formula. The review notes such targets "merely emulate encoded correlations rather than validate physics".</p>
+          <p><strong>Shared heats.</strong> Parts from one steel heat share composition and inclusions. Group by heat when composition matters, even if the parts went through different furnace loads.</p>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>Grouping on the wrong unit. Split by furnace load when the real dependency is the steel heat, and the leak is still there.</li>
+            <li>Feature engineering before the split: scaling, imputation or rolling means fit on all rows leak test statistics. Put them inside the pipeline.</li>
+            <li>Too few groups. Five batches in GroupKFold(5) gives a very noisy estimate. Report the spread across folds, not just the mean.</li>
+            <li>Temporal splits with a gap that is too short. Lagged features or slow-moving quantities can straddle the boundary.</li>
+            <li>Rerunning the 'final' test after every change. It's a dev set now. Keep a locked set, or a later time window, that you score once.</li>
+          </ul>
+        </div>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A colleague reports R² 0.95 on hardness from five-fold shuffled CV over 3 000 parts from 150 furnace loads. What is the first thing to ask?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The review&#x27;s point is that validation design matters more than architecture.">Which model family they used</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Shuffled CV over parts almost certainly mixes load-mates. Rerun with GroupKFold on load and compare.">Whether parts from the same load can be in both training and test folds</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Comparing leaky scores to other leaky scores tells you nothing.">Whether 0.95 beats the literature</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">Grouped CV gives 0.70 and a time-ordered split gives 0.45. What does the gap most likely mean?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Possibly, but the more common reading is below.">The grouped split leaked</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="That is exactly what level 4 is for. Look at drift, recalibration or adding time-aware features before shadow.">The process drifts, so later batches differ in ways earlier ones don't show</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="It&#x27;s lower because it asks the harder, more honest question.">TimeSeriesSplit is biased low and should be ignored</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A model has six weeks of clean shadow predictions logged before each hardness test. Which level does that give you, and what's still missing for closed-loop?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Nobody acted on the predictions, so you don&#x27;t know what acting does.">Level 6; nothing missing</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Shadow is prospective. Closed-loop evidence needs a bounded trial where the model acts.">Level 5; evidence of what happens when the model's outputs change the process</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="External means another site or line, not later data from this one.">Level 3; external data</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file. Builds synthetic furnace-batch data and scores a random forest under KFold, GroupKFold and TimeSeriesSplit, then drops the fingerprint column, compares a ridge baseline, and shows what tuning on the test set does.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/validation-ladder-exercise.py" download="validation-ladder-exercise.py">Download validation-ladder-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 validation-ladder-exercise.py</code> · needs numpy and scikit-learn · about 10 s</span>
+          </div>
+          <p>Lines it printed when this lesson was written (scikit-learn 1.9.1):</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Random KFold / GroupKFold / TimeSeriesSplit</td><td>0.759 / 0.618 / 0.597</td></tr>
+                <tr><td>2</td><td>No fingerprint: KFold / GroupKFold</td><td>0.653 / 0.645</td></tr>
+                <tr><td>3</td><td>Ridge vs forest, grouped</td><td>0.612 vs 0.618</td></tr>
+                <tr><td>4</td><td>Leaf size picked on test vs by inner grouped CV</td><td>0.546 vs 0.440</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find where <code>tc_offset</code> is built. Why does it help under random KFold but not GroupKFold?</strong>
+              <details><summary>Answer</summary><p>It is constant within a batch, so it identifies the batch. When batch-mates are in training the model can look up the batch's hidden effect. For an unseen batch the value is new and carries no information about that batch's effect.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Set the batch-effect sd to 0. What happens to the gap between KFold and GroupKFold?</strong>
+              <details><summary>What you should see</summary><p>It mostly disappears. With no real difference between batches there is nothing to leak.</p></details></li>
+            <li><span class="ops-label">Task 3 · Break it</span><strong>Pass <code>KFold(5, shuffle=True)</code> into the Part 4 inner loop instead of <code>GroupKFold(4)</code>. Which leaf size does it pick?</strong>
+              <details><summary>What you should see</summary><p>A small leaf, because leaky inner CV rewards memorising batches. The selection step leaks just like the scoring step.</p></details></li>
+            <li><span class="ops-label">Task 4 · Build</span><strong>Combine the two: hold out the last 12 batches, and run GroupKFold inside the first 48. Report the mean and fold spread.</strong>
+              <details><summary>Check yourself</summary><p>This is a level-2 estimate nested inside a level-4 test. Expect the outer score to be at or below the inner one because of drift.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Leave-one-group-out and grouped nested CV</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the the model validation ladder lesson: when you have few groups and need every one">Copy prompt</button></li>
+            <li><span>Blocked and purged time-series CV</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the the model validation ladder lesson: adding a gap so slow features can&#x27;t straddle the split">Copy prompt</button></li>
+            <li><span>Adversarial validation</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the the model validation ladder lesson: training a classifier to tell train from test, to spot distribution shift">Copy prompt</button></li>
+            <li><span>Physics-informed and hybrid models</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the the model validation ladder lesson: the review&#x27;s view on data efficiency and limits on extrapolation">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p>R² on a test fold compares the squared error to the variance of that fold's targets:</p>
+            <p class="lesson-formula">R² = 1 − Σ(y<sub>i</sub> − ŷ<sub>i</sub>)² / Σ(y<sub>i</sub> − ȳ)²</p>
+            <p>Write a part's target as y = f(x) + b<sub>g</sub> + ε, where b<sub>g</sub> is its batch effect with variance σ<sub>b</sub>² and ε is noise with variance σ<sub>ε</sub>². A model that recovers f perfectly but has never seen batch g leaves b<sub>g</sub> + ε as error. One that has seen the batch can learn b<sub>g</sub> and leave only ε. The leak is roughly worth</p>
+            <p class="lesson-formula">ΔR² ≈ σ<sub>b</sub>² / Var(y)</p>
+            <p>which is why the gap grows with batch-to-batch spread and vanishes when σ<sub>b</sub> = 0, as the widget's slider shows.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://doi.org/10.1177/14644207261493824">Alabi, Adejumo, Ojo, Mbanugo and Bello: A critical review: Machine learning and advanced simulation in steel heat treatment, Proc IMechE Part L (9 Oct 2026)</a>. Source of the six-level hierarchy, the 0.43 vs 0.97 yield-strength example, the tree-ensemble baseline remark and the evidence summary. Checked against the published abstract; the full text is paywalled.</li>
+            <li><a href="https://www.heattreat.net/news/preparing-the-heat-treat-industry-for-artificial-intelligence">Metal Treating Institute: Preparing the Heat Treat Industry for Artificial Intelligence (Mar 2026)</a>. Industry view on responsible AI adoption in heat treating; final metallurgical decisions stay with qualified people.</li>
+            <li><a href="https://scikit-learn.org/stable/modules/cross_validation.html">scikit-learn: Cross-validation</a>. GroupKFold, TimeSeriesSplit and nested CV as used in the practice script.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Data leakage</strong></td><td>Any route by which information about the test targets reaches the model during training or model selection, so the test score overstates performance on genuinely new cases.</td></tr>
+              <tr><td><strong>Batch fingerprint</strong></td><td>A logged value that is constant or nearly constant within a batch (a thermocouple offset, a recipe revision, a timestamp). It identifies the batch without describing the physics.</td></tr>
+              <tr><td><strong>Nested validation</strong></td><td>Choosing hyperparameters with an inner cross-validation inside the training data only, then scoring once on an outer test fold that played no part in any choice.</td></tr>
+              <tr><td><strong>GroupKFold</strong></td><td>A scikit-learn splitter that keeps every row with the same group label (batch, heat, specimen) in the same fold, so no group appears on both sides.</td></tr>
+              <tr><td><strong>TimeSeriesSplit</strong></td><td>A scikit-learn splitter that grows the training window forward in time and always tests on rows after the training window.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-11-03</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the the model validation ladder lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/validation-ladder-sim.js"></script>
+</body>
+</html>
