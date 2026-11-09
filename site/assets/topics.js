@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/process-line-stops-buffers-proving",
+    title: "Process lines: stops, buffers, blocking, and proving a new machine",
+    area: "manufacturing",
+    summary: "Why two lines of 90% machines ship different numbers: MTTF vs MTTR, rigid links vs buffers solved exactly, blocking and starving counted once, PLC handshakes vs safety functions, OEE with every denominator, and what dry runs, capability studies and cold starts can and cannot prove.",
+    tags: ["process lines", "buffers", "OEE", "commissioning"],
+    learned: "2026-11-10",
+    interactive: true,
+  },
+  {
     id: "ai/model-validation-ladder",
     title: "The model validation ladder: what your test score actually proves",
     area: "ai",
