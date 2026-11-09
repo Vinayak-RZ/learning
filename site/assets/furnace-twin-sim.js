@@ -209,7 +209,7 @@
       const gap = (d) => (Math.abs(d) < 0.5 ? "within 1 min of the truth" : `${Math.abs(d).toFixed(0)} min ${under(d)}`);
       const dTwin = (twin - truth) / 60, dRule = (rule - truth) / 60;
       const bad = !isFinite(twin) || dTwin < -1;
-      const tag = bad ? ["ops-tag--critical", "twin would end the soak too early"] : dTwin > 10 ? ["ops-tag--warning", "twin is safe but slow"] : ["ops-tag--success", "twin close to the truth"];
+      const tag = bad ? ["ops-tag--critical", "twin would end the soak too early"] : dTwin > 5 ? ["ops-tag--warning", "twin is safe but slow"] : ["ops-tag--success", "twin close to the truth"];
       $("fur-readout").innerHTML = `<span class="ops-tag ${tag[0]}">${tag[1]}</span><span>${CASES[cur][0]}. The cold spot truly completes 30 min at ≥ 850 °C at <strong>${fmtMin(truth)}</strong>. The fixed rule ends at ${fmtMin(rule)} (${gap(dRule)}); the twin, requiring estimate − ${st.kk.toFixed(1)} σ ≥ 850 °C, ends at <strong>${fmtMin(twin)}</strong>${isFinite(twin) && isFinite(truth) ? ` (${gap(dTwin)})` : ""}. Cold-spot estimate error at 1 h: ${e1 >= 0 ? "+" : ""}${e1.toFixed(1)} K. Innovation RMS after 2 h: <strong>${rms.toFixed(2)} K</strong> (1.0 K is pure sensor noise).${CASES[cur][3].augment ? ` Estimated leak conductance at 6 h: ${o.Gd[o.Gd.length - 1].toFixed(1)} W/K (true 24).` : ""}</span>`;
       $("fur-kpis").innerHTML = kpis([["Truly done", fmtMin(truth)], ["Rule ends", fmtMin(rule)], ["Twin ends", fmtMin(twin)], ["Innovation RMS", rms.toFixed(2) + " K"]]);
     }
