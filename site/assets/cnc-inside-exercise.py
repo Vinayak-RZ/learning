@@ -164,6 +164,12 @@ if __name__ == "__main__":
                     ("faster feed: fz x1.25", spindle(1000, fz=0.1875))):
         print(f"  {name:<24s} Pc {s['Pc']:.2f} kW (base {base['Pc']:.2f}) · input {s['P_in']:.2f} kW")
 
+    f0 = spindle(8000, D=20, z=4, fz=0.05, ap=0.3, ae=10.0)
+    f1 = spindle(8000, D=20, z=4, fz=0.05, ap=0.3, ae=10.0, kc=3000.0)
+    print(f"  finishing pass with cutting force +50% (kc 2000 -> 3000): Pc +{f1['Pc']-f0['Pc']:.2f} kW,"
+          f" input +{f1['P_in']-f0['P_in']:.3f} kW = {100*(f1['P_in']-f0['P_in'])/f0['P_in']:.1f}% of {f0['P_in']:.2f} kW"
+          " (detectable only if the baseline and the instrument vary less than that)")
+
     print("\nPART 6 · Separating wear from material by experiment design (simulated parts, seeded)")
     rng = np.random.default_rng(5)
 
@@ -200,3 +206,43 @@ if __name__ == "__main__":
         print(f"  {label}: wear {b[1]*100:+.3f} ± {1.96*se[1]*100:.3f} %/part (true +0.600)"
               f" · drift {b[2]*100:+.1f} ± {1.96*se[2]*100:.1f} % over campaign (true +10.0)"
               f" · correlation of the two estimates {corr:+.2f}")
+
+    # Task 4 extension: one tool for all 120 parts, but now each part's hardness is measured.
+    def one_tool(hard_index, beta_h=1.0, noise=0.02, parts=120):
+        """hard_index: measured hardness per part, scaled so 1.0 is the campaign's full rise.
+        True model: log P = base + 0.006*parts_on_tool + 0.10*beta_h*hard_index + log(ae/40) + noise."""
+        k = np.arange(parts)
+        ae = rng.normal(40, 2, parts)
+        logP = (np.log(base["Pc"]) + 0.006 * k + 0.10 * beta_h * hard_index
+                + np.log(ae / 40) + rng.normal(0, noise, parts))
+        return k, ae, logP
+
+    def fit(cols, y):
+        A = np.c_[tuple(cols)]
+        rank = np.linalg.matrix_rank(A)
+        if rank < A.shape[1]:
+            return rank, A.shape[1], None, None
+        b, *_ = np.linalg.lstsq(A, y, rcond=None)
+        s2 = np.sum((y - A @ b) ** 2) / (len(y) - A.shape[1])
+        se = np.sqrt(np.diag(s2 * np.linalg.inv(A.T @ A)))
+        return rank, A.shape[1], b, se
+
+    print("  one tool for all 120 parts, hardness now MEASURED on every part:")
+    ramp = np.arange(120) / 120                       # hardness rises steadily through the campaign
+    k, ae, y = one_tool(ramp)
+    r, c, b, se = fit([np.ones(120), k, ramp, np.log(ae / 40)], y)
+    print(f"    (a) measured hardness as a column, hardness still rising in step with tool age: rank {r} < {c}"
+          " - a perfectly measured collinear column does not help")
+    meas = ramp + rng.normal(0, 0.002, 120)           # tiny measurement noise breaks exact rank, not the problem
+    r, c, b, se = fit([np.ones(120), k, meas, np.log(ae / 40)], y)
+    print(f"    (a') same with 0.2% measurement noise: rank {r} = {c} numerically, but wear"
+          f" {b[1]*100:+.2f} ± {1.96*se[1]*100:.2f} %/part (true +0.600) - noise is not information")
+    r, c, b, se = fit([np.ones(120), k, np.log(ae / 40)], y - 0.10 * ramp)
+    print(f"    (b) hardness effect calibrated separately (known +0.10 in log power per unit), subtracted first:"
+          f" wear {b[1]*100:+.3f} ± {1.96*se[1]*100:.3f} %/part (true +0.600)")
+    shuffled = rng.permutation(np.repeat(np.linspace(0, 1, 6), 20))  # 6 lots, run in mixed order
+    k, ae, y = one_tool(shuffled)
+    r, c, b, se = fit([np.ones(120), k, shuffled, np.log(ae / 40)], y)
+    print(f"    (c) hardness varies independently of tool age (6 lots in mixed order): rank {r} = {c};"
+          f" wear {b[1]*100:+.3f} ± {1.96*se[1]*100:.3f} %/part (true +0.600)"
+          f" · hardness effect {b[2]*100:+.1f} ± {1.96*se[2]*100:.1f} % per unit (true +10.0)")
