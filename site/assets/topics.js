@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/furnace-digital-twin",
+    title: "A furnace digital twin, engineered end to end: heat paths, sensors, identification, estimation and the soak decision",
+    area: "manufacturing",
+    summary: "Build and break a batch-furnace twin: radiation in kelvin, thermocouple lag, which runs and sensors make parameters identifiable (Fisher information), batch fits vs EKF state tracking, a quiet residual on the wrong part family, door leaks as augmented states, and why data exchange never authorises actuation.",
+    tags: ["digital twin", "heat treatment", "EKF", "identifiability", "thermocouples"],
+    learned: "2026-11-10",
+    interactive: true,
+  },
+  {
     id: "manufacturing/cnc-machine-inside-out",
     title: "A CNC machining centre from the inside: axes, spindle, workholding and signals",
     area: "manufacturing",

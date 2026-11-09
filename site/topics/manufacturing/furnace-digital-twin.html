@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Furnace digital twin, end to end · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/furnace-digital-twin">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Furnace digital twin, end to end</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">A furnace digital twin, engineered end to end: heat paths, sensors, identification, estimation and the soak decision</h1>
+        <div class="ops-meta">Name the decision, radiation in kelvin and view factors, thermocouple lag, a five-node twin of a richer furnace, which experiments identify which parameters, batch fitting vs Kalman state estimation, quiet residuals on a new part family, and who is allowed to act · About 40 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">digital twin</span>
+          <span class="ops-tag">heat treatment</span>
+          <span class="ops-tag">Kalman filter</span>
+          <span class="ops-tag">identifiability</span>
+          <span class="ops-tag">radiation</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · Equipment models for a digital twin</div>
+          <ol>
+            <li><a href="grey-box-thermal-modelling.html">1 · Grey-box thermal models and identifiability</a></li>
+            <li><a href="carburising-kinetics.html">2 · Carburising kinetics: diffusion with a surface flux</a></li>
+            <li><a href="../ai/kennedy-ohagan-calibration.html">3 · Kennedy–O'Hagan calibration and model discrepancy</a></li>
+            <li><a href="../electrical/casadi-acados-hands-on.html">4 · CasADi and acados hands-on: EKF, MHE, code generation</a></li>
+            <li aria-current="step"><strong>5 · A furnace digital twin, engineered end to end</strong> <span class="ops-meta">you are here</span></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">A furnace twin is worth building only for a named decision, such as "has the cold spot of this load soaked long enough?". To make that decision it needs heat paths that match the geometry, a measurement model of the sensors you actually have, parameters identified on experiments designed to reveal them, and a filter that estimates what no sensor sees. Even then it can be quietly wrong wherever its calibration did not reach.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Think of judging whether a thick roast is cooked by watching the oven thermometer and the oven's power meter. With a good model of that oven and that roast, you can infer the centre temperature quite well. Put in a bigger, denser roast and keep the old model: the thermometer and the meter look perfectly normal, while your inferred centre temperature is badly wrong. A probe in the meat on one trial run fixes the model for that kind of roast. The analogy breaks in one place: a furnace has documented pyrometry and quality rules, and a twin's opinion does not override them.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Build a twin for one batch furnace, from the decision it serves down to the parameters it needs. Each step follows the same chain: hardware, signal, model, decision, consequence. This lesson builds on the grey-box and identifiability lesson earlier in the set, and puts the pieces together.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Name the job and the quantity it needs.</strong> Here the job is one decision: when may the soak end? The quantity it needs is the coldest part of the load, which no production sensor touches. The required accuracy is a few kelvin, erring on the safe side. The US National Academies' digital-twin report puts it this way: the virtual representation should be <span class="term" data-def="Chosen in model type, fidelity and resolution for a particular decision and its accuracy needs, rather than built as a general replica.">fit for purpose</span>, and should inform decisions. Without a named job you cannot say which physics matters, which sensors you need, or when the twin is wrong.</li>
+            <li><span class="ops-label">Step 2</span><strong>Draw the heat paths the geometry allows.</strong> Electric elements heat the chamber. At 860 °C, the chamber heats the exposed load mostly by <span class="term" data-def="Heat exchange by thermal radiation, proportional to the difference of the fourth powers of absolute temperatures. Temperatures must be in kelvin.">radiation</span>: q = σ·A·F·(T<sub>g</sub>⁴ − T<sub>a</sub>⁴) in watts, with σ the Stefan–Boltzmann constant, A an area in m², T in kelvin, and F an exchange factor that lumps the <span class="term" data-def="The fraction of radiation leaving one surface that reaches another directly. It depends only on geometry: sizes, distances and orientation.">view factor</span> and the emissivities. Parts in the middle of a basket see mostly other parts, so the cold spot is heated second-hand, through contact and part-to-part radiation. The lining soaks up heat and leaks it to the room; the door seal leaks too. Every one of these paths changes with the loading pattern, so geometry is model risk.</li>
+            <li><span class="ops-label">Step 3</span><strong>Model the sensor, not just the furnace.</strong> The control <span class="term" data-def="A temperature sensor made of two dissimilar metal wires; inside a protective sheath it responds to temperature changes with a lag.">thermocouple</span> sits in the chamber, in a sheath, and responds roughly like a first-order lag with <span class="term" data-def="The time to reach 63.2% of a sudden step change. A first-order sensor on a steady ramp reads low by rate × τ once the start-up transient has died away.">time constant</span> τ. On a steady ramp of r K/s it reads r·τ low, which is 5 K at 5 K/min with τ = 60 s. That result is for a steady ramp and a first-order sensor only. Pyrometry requirements (SAE AMS2750 in aerospace; AIAG CQI-9 in automotive heat treating) govern sensors, instruments, system accuracy tests and uniformity surveys. A twin uses those readings; it does not replace those tests.</li>
+            <li><span class="ops-label">Step 4</span><strong>Write the balance with the parameters you do not know.</strong> Five nodes: chamber T<sub>g</sub>, lining T<sub>w</sub>, exposed load T<sub>a</sub>, shadowed load T<sub>b</sub>, and the thermocouple reading T<sub>tc</sub>. Each obeys heat capacity × dT/dt = heat in − heat out. The load mass and the steel's heat capacity are known. Lining capacity C<sub>w</sub>, the lining conductances G<sub>w</sub> and G<sub>l</sub>, the radiation factor k<sub>a</sub>, the load-to-cold-spot path G<sub>ab</sub> and the sensor lag τ<sub>tc</sub> are not known well enough to use straight from drawings. They have to be <span class="term" data-def="Estimated from measured data, usually by fitting a model&#39;s outputs to recorded outputs for recorded inputs, with an uncertainty for each estimate.">identified</span>.</li>
+            <li><span class="ops-label">Step 5</span><strong>Identify parameters on an experiment designed for it.</strong> Parameter identification and state estimation are different jobs. Identification fits the slowly varying parameters to whole recorded runs: here, a commissioning run with a heat-up, a hold and a cool-down, plus two <span class="term" data-def="Temporary thermocouples attached to or inside parts of a trial load, as used in load trials and surveys, to measure what production sensors cannot.">load thermocouples</span> in a trial load. It uses a batch fit and gives an uncertainty for each parameter. Which parameters an experiment can separate is a property of that experiment. Check it before you trust the numbers (widget 2).</li>
+            <li><span class="ops-label">Step 6</span><strong>Estimate the hidden state on every production batch.</strong> In production there is no load thermocouple. An <span class="term" data-def="EKF: a recursive estimator for nonlinear models that predicts the state, compares the predicted measurement with the real one, and corrects the state in proportion to its uncertainty. It assumes the model, its parameters and the noise levels are right.">extended Kalman filter</span> (EKF) runs the five-node model forward with the measured power. At each step it nudges the states so that the predicted thermocouple reading matches the real one. The cold-spot temperature comes out as an estimate with a standard deviation. The EKF treats its parameters as known. To follow a slowly drifting parameter, such as door-seal leakage, you can add it as an extra state with a random walk, but that extra state will absorb any other model error that looks similar.</li>
+            <li><span class="ops-label">Step 7</span><strong>Watch the innovation, and know what it cannot see.</strong> The <span class="term" data-def="Measured value minus the filter&#39;s predicted value, just before the correction. If the model and noise levels are right, it looks like white noise of known size.">innovation</span> is the measured thermocouple minus the predicted one. If it grows, the model no longer matches what is measured. But it can only check what is measured. A new, denser part family changes the load's internal heat paths, and the chamber thermocouple barely notices: in the simulation below, the innovation stays near noise while the cold-spot estimate is wrong by more than 150 K. That is why each new part family needs a load trial.</li>
+            <li><span class="ops-label">Step 8</span><strong>Decide, and keep the authority where it belongs.</strong> The decision rule here is: end the soak when the estimate minus 2σ has stayed at or above 850 °C for 30 minutes. It is advisory. Whether a twin may change a recipe or end a cycle by itself is a quality and process-control question, governed by the applicable specification, the customer and the site's change control. In one common taxonomy, a <span class="term" data-def="A digital representation updated automatically from the physical object, with no automatic flow back.">digital shadow</span> is updated automatically from the furnace, and a twin adds an automatic flow back. Automating that flow back is a permission, not a technical side effect.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Heat paths, sensors and the twin's loops</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    E["Elements: power P"] --> G["Chamber Tg"]
+    G -- "radiation, T⁴" --> A["Exposed load Ta"]
+    G -. "weak direct view" .-> B["Cold spot Tb"]
+    A -- "contact and part-to-part" --> B
+    G --> W["Lining Tw"]
+    W --> AMB["Room"]
+    G -- "door seal" --> AMB
+    G -. "lag τ" .-> TC["Control thermocouple"]
+    class B accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Production has two signals: the control thermocouple and the measured power. The cold spot is two heat paths away from both of them.</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart TB
+    X["Commissioning and load trials, with load thermocouples"] --> F["Batch fit: parameters and their uncertainty"]
+    F --> K["EKF on each batch: hidden temperatures"]
+    S["Thermocouple and power, every 10 s"] --> K
+    K --> D["Advice: soak complete?"]
+    D --> Q["People and the quality system decide"]
+    K --> M["Innovation monitor"]
+    M -. "drift or new part family" .-> X
+            </pre>
+          </figure>
+          <p class="lesson-caption">Two time scales. Parameters change rarely and are identified offline, on designed runs. States change every second and are estimated online. The arrow back into the furnace goes through people and change control.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="fur-sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Educational model only</span><h2 class="ops-title" id="fur-sim-title">Try it: does the twin know when the cold spot is done?</h2></div>
+          </div>
+          <p class="lesson-lead">The "real" furnace here is deliberately richer than the twin. It has a three-layer lining, and the steel's heat capacity rises with temperature. It is held at 860 °C. At t = 0 a cold 1000 kg charge goes in, and the door opening drops the chamber by 60 K. A PI controller holds the noisy control thermocouple at setpoint. The five-node twin runs an EKF on the same reading and the measured power. The requirement is that the cold spot spends 30 min at ≥ 850 °C. Lines: grey is the control thermocouple; dashed red is the true cold spot, which only a load thermocouple would show; blue is the twin's estimate, with its ±kσ band. Fitted parameter sets come from the downloadable script. Every number is illustrative.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-fur-preset="nominal" aria-pressed="true">1 · Hand-set twin</button>
+            <button type="button" class="ops-chip" data-fur-preset="wrong" aria-pressed="false">2 · Wrong lining</button>
+            <button type="button" class="ops-chip" data-fur-preset="tconly" aria-pressed="false">3 · Fitted, thermocouple only</button>
+            <button type="button" class="ops-chip" data-fur-preset="loadtc" aria-pressed="false">4 · Fitted with load thermocouples</button>
+            <button type="button" class="ops-chip" data-fur-preset="half" aria-pressed="false">5 · Half-mass charge</button>
+            <button type="button" class="ops-chip" data-fur-preset="dense" aria-pressed="false">6 · New denser family</button>
+            <button type="button" class="ops-chip" data-fur-preset="densefit" aria-pressed="false">7 · Denser, after a load trial</button>
+            <button type="button" class="ops-chip" data-fur-preset="door" aria-pressed="false">8 · Door seal wear</button>
+            <button type="button" class="ops-chip" data-fur-preset="doorstale" aria-pressed="false">9 · Leak as a state, stale lining</button>
+            <button type="button" class="ops-chip" data-fur-preset="doorhot" aria-pressed="false">10 · Leak as a state, lining refitted hot</button>
+          </div>
+          <canvas class="lesson-chart" id="fur-temp" role="img" aria-label="Temperatures after charging: control thermocouple, true cold spot, twin estimate with band, and the three soak-end times"></canvas>
+          <canvas class="lesson-chart" id="fur-innov" role="img" aria-label="Innovation: measured minus predicted thermocouple reading over the run"></canvas>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="fur-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="fur-kpis"></div>
+          <div class="lesson-slider"><label for="fur-rule">Fixed rule: soak ends at, min</label><input id="fur-rule" type="range" min="60" max="360" step="5" value="150"><output for="fur-rule" id="fur-rule-out"></output></div>
+          <div class="lesson-slider"><label for="fur-k">Twin margin k (estimate − kσ)</label><input id="fur-k" type="range" min="0" max="3" step="0.5" value="2"><output for="fur-k" id="fur-k-out"></output></div>
+          <div class="lesson-slider"><label for="fur-tau">Real thermocouple τ, s</label><input id="fur-tau" type="range" min="20" max="300" step="10" value="60"><output for="fur-tau" id="fur-tau-out"></output></div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show (numbers from the script; the page computes the same runs)</div>
+            <ul>
+              <li><strong>1–4 · Nominal load:</strong> the cold spot is truly done at <strong>147.5 min</strong>, and the fixed 150-min rule (set from a load trial on this family) is right. All four twins land within 9 min of the truth. The hand-set twin says 151.5, the wrong lining 156.3, the thermocouple-only fit 148.5 and the load-thermocouple fit 147.3. Two lessons: a wrong lining mostly shows up early (cold-spot error −7.8 K at 1 h), and fitting with load thermocouples gives the best start-of-soak estimate (+1.2 K at 1 h).</li>
+              <li><strong>5 · Half-mass charge, twin given the recorded mass:</strong> truly done at <strong>88.0 min</strong>. The fixed rule over-soaks by 62 min; the twin says 90.8. This is where a twin earns its keep: a difference it can be told about, through a known mass, that the fixed rule ignores.</li>
+              <li><strong>6 · Denser new part family, twin from the old family:</strong> truly done at <strong>325.2 min</strong>. The rule under-soaks by 175 min, and the twin says 173.5, under by 152 min. The innovation RMS is <strong>1.59 K</strong>, no worse than the validated case 4 (1.60 K). Quiet residual, badly wrong estimate.</li>
+              <li><strong>7 · After one load trial on the new family</strong> (load paths and lining losses refitted): the twin says 328.7, within 4 min.</li>
+              <li><strong>8 · Door seal wear</strong> (leak tripled at 1 h), plain EKF: 158.8, 11 min late. Safe here, but only because the bias happened to be on the cold side.</li>
+              <li><strong>9 vs 10 · Leak as an extra EKF state:</strong> with the lining from the cold-start fit, the leak estimate settles at <strong>11.7 W/K</strong> (true 24). The extra state has absorbed the lining's over-estimated loss. With lining losses refitted on a hot run, it reads <strong>24.1 W/K</strong>. An augmented state measures "all unexplained loss", not "the door".</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="fim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Identifiability</span><h2 class="ops-title" id="fim-title">Try it: what can a commissioning run reveal?</h2></div>
+          </div>
+          <p class="lesson-lead">The real furnace does a cold start: a 5 K/min ramp to 860 °C, a hold, and power off at 7 h. For each slice of that run, and each sensor set, the page computes the twin's local Fisher information: how strongly each parameter moves the predicted readings. From that it gets each parameter's relative standard error, assuming 1 K independent noise at one sample a minute. Real errors are correlated and the model is never exact, so read these as best-case rankings, not as promises.</p>
+          <div class="ops-actions" role="group" aria-label="Segment">
+            <button type="button" class="ops-chip" data-fim-seg="hold" aria-pressed="false">Hold only (3–7 h)</button>
+            <button type="button" class="ops-chip" data-fim-seg="heat" aria-pressed="false">Heat-up + hold</button>
+            <button type="button" class="ops-chip" data-fim-seg="cool" aria-pressed="false">Cool-down only</button>
+            <button type="button" class="ops-chip" data-fim-seg="all" aria-pressed="true">Whole run</button>
+          </div>
+          <div class="ops-actions" role="group" aria-label="Sensors">
+            <button type="button" class="ops-chip" data-fim-sens="tc" aria-pressed="true">Control thermocouple only</button>
+            <button type="button" class="ops-chip" data-fim-sens="load" aria-pressed="false">+ two load thermocouples</button>
+          </div>
+          <canvas class="lesson-chart" id="fim-chart" role="img" aria-label="Relative standard error of each twin parameter for the chosen segment and sensors"></canvas>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="fim-readout" aria-live="polite"></div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the run shows</div>
+            <ul>
+              <li><strong>Hold only, thermocouple only:</strong> lining loss G<sub>l</sub> 130%, load path G<sub>ab</sub> 331%, sensor lag 221%. A hold tells you little, because almost nothing is changing.</li>
+              <li><strong>The heat-up carries most of the information.</strong> Heat-up plus hold brings C<sub>w</sub> to 3.4% and G<sub>ab</sub> to 2.3%. The cool-down alone gives C<sub>w</sub> 6.2% and G<sub>l</sub> 16%, but leaves G<sub>ab</sub> at 95%. So in this model, lining errors are not only visible during cool-down.</li>
+              <li><strong>Lining capacity and lining loss trade off.</strong> Their estimates are correlated at −0.98 to −1.00 in every slice: a lining that stores more and one that leaks less look alike for hours.</li>
+              <li><strong>Load thermocouples</strong> bring G<sub>ab</sub> to 0.2% on the whole run. They are the only practical way to pin down a path that production sensors barely see.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Six numbers you can check on paper</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Question</th><th scope="col">Working</th><th scope="col" class="num">Answer</th></tr></thead>
+              <tbody>
+                <tr><td>Radiation, chamber 860 °C to load surface 600 °C, k = σ × 4 m² × 0.5</td><td>k = 1.134 × 10⁻⁷ W/K⁴; T in kelvin: 1133.15⁴ − 873.15⁴ = 1.068 × 10¹² K⁴; × k</td><td class="num">121 kW</td></tr>
+                <tr><td>Same, wrongly in °C</td><td>860⁴ − 600⁴ = 4.17 × 10¹¹; × k</td><td class="num">47 kW (wrong)</td></tr>
+                <tr><td>Radiation as a conductance near 860 °C</td><td>h<sub>rad</sub> = 4kT³ = 4 × 1.134 × 10⁻⁷ × 1133.15³</td><td class="num">660 W/K</td></tr>
+                <tr><td>Thermocouple lag on a 5 K/min ramp, τ = 60 s</td><td>r·τ = (5/60 K/s) × 60 s (steady ramp, first-order sensor)</td><td class="num">5 K</td></tr>
+                <tr><td>Steady holding power of the empty furnace at 860 °C</td><td>Lining in series: 1/(1/60 + 1/60) = 30 W/K; door 8 W/K; (30 + 8) × 835 K</td><td class="num">31.7 kW</td></tr>
+                <tr><td>Lining time constant of the twin</td><td>C<sub>w</sub> ÷ (G<sub>w</sub> + G<sub>l</sub>) = 4 × 10⁶ J/K ÷ 120 W/K</td><td class="num">9.3 h</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Units: k in W/K⁴ (σ = 5.670 374 419 × 10⁻⁸ W m⁻² K⁻⁴, exact in the SI); conductances G in W/K, meaning watts per kelvin of temperature difference; heat capacities C in J/K; τ in s. The last two rows explain a number in the commissioning run: the power at the end of a 4-hour hold is still 48.0 kW, not 31.7 kW, because a 9-hour lining has not finished soaking up heat. A "steady" hold has to be genuinely steady before its power tells you the losses.</p>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Model risk</span><h2 class="ops-title">Each heat path, what sets it, and what goes wrong</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Path or element</th><th scope="col">Twin parameter</th><th scope="col">Set by</th><th scope="col">How to identify it</th><th scope="col">If it is wrong</th></tr></thead>
+              <tbody>
+                <tr><td>Chamber to exposed load</td><td>k<sub>a</sub> = σ·A·F</td><td>Load surface area, view factors, emissivities (surface oxide)</td><td>Heat-up with load thermocouples</td><td>Load heats at the wrong rate; error largest early in the soak</td></tr>
+                <tr><td>Exposed load to cold spot</td><td>G<sub>ab</sub>, k<sub>ab</sub></td><td>Basket pattern, part spacing, contact</td><td>Load trial per part family</td><td>Cold spot badly wrong while every production signal looks normal</td></tr>
+                <tr><td>Lining storage and loss</td><td>C<sub>w</sub>, G<sub>w</sub>, G<sub>l</sub></td><td>Refractory type and thickness, age</td><td>Heat-up, hold and cool-down; hot and cold regimes</td><td>Power and recovery predictions drift; capacity and loss trade off</td></tr>
+                <tr><td>Door and seals</td><td>G<sub>d</sub></td><td>Seal condition</td><td>Holding power trend; as an extra state only if the rest is right</td><td>Slow bias, easily absorbed by other parameters</td></tr>
+                <tr><td>Control thermocouple</td><td>τ<sub>tc</sub></td><td>Sheath, mounting, placement</td><td>Step or ramp tests; system accuracy tests for the reading itself</td><td>Lag and offset propagate into every estimate</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Actionable uncertainty means an uncertainty you can do something about. The decision only needs a few of these parameters to be accurate, and it shows you which experiment would buy that accuracy: a load trial for G<sub>ab</sub>, a long hot hold for the lining losses. The fitted values are effective, not physical. In the script, the thermocouple-plus-load fit puts C<sub>w</sub> at 1.45 × 10⁶ J/K against a real total of 4 × 10⁶, its sensor lag at 136 s against a real 60 s, and its series lining loss at 42.5 W/K against a real 30. A one-node lining has stood in for the hot face of a three-layer one, and the lag has absorbed part of that. Refitted on a hot run, the series loss comes out at 29.9 W/K.</p>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Words and permissions</span><h2 class="ops-title">Model, shadow, twin: one taxonomy</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Name</th><th scope="col">Automatic data flow</th><th scope="col">What it may do</th></tr></thead>
+              <tbody>
+                <tr><td>Digital model</td><td>None: updated by hand</td><td>Design studies, what-if questions, training</td></tr>
+                <tr><td>Digital shadow</td><td>Physical → digital</td><td>Monitoring, estimation, advice to people</td></tr>
+                <tr><td>Digital twin</td><td>Both ways</td><td>Act on the furnace, within whatever authority the quality system and the people responsible for the furnace give it</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>This three-level vocabulary comes from a 2018 review by Kritzinger and colleagues, and the data-flow wording follows Fuller and colleagues. Other bodies define "digital twin" differently: the National Academies' definition centres on bidirectional interaction, either automatic or with people in the loop. Use whatever words your plant uses, but say which flows are automatic. Data exchange alone gives no authority to actuate. In a heat-treat shop, ending a cycle early or changing a recipe is a process change governed by the applicable specifications and customer requirements.</p>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Check your understanding</span><h2 class="ops-title">Predict before you click</h2></div>
+          </div>
+<div class="lesson-prose">          <div class="lesson-think">
+            <h3 class="ops-heading">A twin has run well for months. A new, denser part family arrives. The innovation RMS is 1.6 K, the same as on validated batches. Is the cold-spot estimate trustworthy?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The residual only tests what is measured. The load's internal heat path is two steps away from the chamber thermocouple. In preset 6 the residual is 1.59 K while the estimate is more than 150 K wrong.">Yes; the residual would show any problem</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. A new part family changes geometry, and geometry is model risk. After one trial (preset 7) the twin is within 4 min.">No: run a load trial with thermocouples on the new family before using the twin's advice</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The filter's own σ for the cold spot is about 0.8 K at 2 h in these runs. It reflects the noise the filter was told about, not model error.">Only if the EKF's σ is large</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">The fitted lining capacity is 1.45 × 10⁶ J/K, but the drawings say the lining stores about 4 × 10⁶ J/K. What do you conclude?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="It reproduces the commissioning data to 2.3 K and predicts the cold spot well on this family.">The fit failed</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Its loss is also off (42.5 against 30 W/K) until refitted on a hot run. Parameters of a lumped model are as much about the model as about the furnace.">It is an effective parameter of a one-node lining. It stands in for the hot face, it is valid for the regime it was fitted in, and it should not be read as a physical property</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Possibly, but the fit cannot tell you that. The two disagree because the model is simpler than the lining.">The drawings are wrong</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">You want the twin to track door-seal wear by adding the leak conductance as an extra EKF state. What has to be true first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="An augmented state absorbs every unexplained loss that looks like a leak. With a stale lining it settled at 11.7 W/K against a true 24.">Nothing; Kalman filters learn parameters automatically</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. With lining losses refitted hot, the same filter reads 24.1 W/K. Separating parameters is about the model and the data, not the filter.">The rest of the model, especially the lining losses, must be right for the operating regime, so that the only unexplained loss is the leak</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A larger random walk makes it move faster, but towards the same biased answer.">The process noise on the new state must be large</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">On a 5 K/min ramp with τ = 60 s, the thermocouple reads 474 °C. Roughly where is the chamber, and when does that answer stop being right?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Accuracy, which the system accuracy test checks, is not the same as lag.">474 °C; thermocouples are accurate</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. The script shows 478.8 against 473.8 °C. Tripling τ to 180 s triples the lag to 15 K.">About 479 °C, while the ramp is steady and the sensor behaves as first-order; it is wrong during the start of the ramp, at the corner into the hold, and for sensors that are not first-order</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That would be a 5-hour lag. The lag is rate × τ = 5 K.">About 774 °C</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div></div>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>The real furnace in this lesson is itself a model: a richer one, but still simple. Real furnaces have gas convection that depends on fans and atmosphere, element-to-load view factors that change across the chamber, oxidation that changes emissivity, and a steel heat capacity with a sharp peak near the Curie temperature.</li>
+            <li>Exchange factors lump view factor and emissivity into one number per path. That is a modelling choice, valid only for the loading pattern it was identified on.</li>
+            <li>The Fisher analysis is local, assumes independent noise, and assumes the twin's structure is right. Correlated errors and model discrepancy make real uncertainty larger.</li>
+            <li>The EKF's σ reflects only the process and measurement noise it was given. Here it is about 0.8 K, while structural errors reach several kelvin, or hundreds on an unvalidated family.</li>
+            <li>Soak criteria, pyrometry requirements, uniformity limits and instrument classes come from the applicable specification and the customer. Nothing here sets them, and no number here is a requirement.</li>
+            <li>An advisory twin still needs change control, cybersecurity and an owner. The National Academies report treats verification, validation and uncertainty quantification as a continual process for this reason.</li>
+          </ul>
+        </div>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, numpy only, about 10 s. It builds the richer "real" furnace and the five-node twin, runs the commissioning experiment, computes the Fisher information by segment, batch-fits the twin with a Levenberg–Marquardt method, refits on a load trial, and runs every production case with the EKF. It uses the same seeded noise generator as the page. Educational model only.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/furnace-twin-exercise.py" download="furnace-twin-exercise.py">Download furnace-twin-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 furnace-twin-exercise.py</code> · numpy · about 10 s</span>
+          </div>
+          <p>Lines it printed when this lesson was written:</p>          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Radiation 860 → 600 °C, k = 1.134 × 10⁻⁷ W/K⁴</td><td>121.1 kW in kelvin; 47.3 kW if Celsius is used by mistake; 4kT³ = 660 W/K</td></tr>
+                <tr><td>2</td><td>Commissioning ramp, 5 K/min</td><td>lag 5.00 K at τ 60 s (r·τ = 5.00); 14.99 K at τ 180 s; hold power 48.0 kW at 7 h</td></tr>
+                <tr><td>3</td><td>Fisher, hold only, thermocouple only</td><td>C<sub>w</sub> 37.7% · G<sub>l</sub> 130% · G<sub>ab</sub> 331% · τ<sub>tc</sub> 221%</td></tr>
+                <tr><td>3</td><td>Fisher, whole run, + load thermocouples</td><td>all parameters ≤ 2.0%; corr(C<sub>w</sub>, G<sub>l</sub>) −0.98</td></tr>
+                <tr><td>4</td><td>Fit, thermocouple only / + load thermocouples</td><td>residual RMS 2.25 / 2.32 K against 1.00 K of noise (model discrepancy); cold spot at 3.5 h 827 / 821 °C, real 822 °C</td></tr>
+                <tr><td>5</td><td>Load trial on the denser family</td><td>series lining loss 29.9 W/K (real 30.0); G<sub>ab</sub> 0.34 × real with corr(k<sub>ab</sub>, G<sub>ab</sub>) −0.96</td></tr>
+                <tr><td>5</td><td>Production cases</td><td>as in the presets above</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Compare <code>deriv</code> with <code>plant_deriv</code>. List every way the twin is simpler than the furnace it represents.</strong>
+              <details><summary>Answer</summary><p>One lining node instead of three layers, with only C<sub>w</sub>, G<sub>w</sub> and G<sub>l</sub> to stand in for four conductances and three capacities. Everything else has the same structure, and the heat-capacity law is the same. That single simplification is enough to push the residual to 2.3 K and to make the fitted lining parameters effective rather than physical.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>On the page, choose preset 4, then set the real thermocouple τ to 180 s. The twin keeps its fitted 136 s. What happens to the soak decision and to the innovation?</strong>
+              <details><summary>What you should see</summary><p>The twin's soak end moves from 147.3 to 145.0 min against a true 147.5, and the cold-spot error at 1 h grows from +1.2 to +8.4 K. The late innovation RMS barely moves (1.60 to 1.59 K). A sensor change you were not told about mainly shifts the early estimate. This is one reason sensor changes go through the same change control as the furnace.</p></details></li>
+            <li><span class="ops-label">Task 3 · Break it</span><strong>In <code>deriv</code>, replace kelvin with Celsius in the radiation terms only (subtract 273.15 before the fourth powers). Re-run Part 4.</strong>
+              <details><summary>What you should see</summary><p>Both fits still converge. The thermocouple-only fit pushes k<sub>a</sub> up 3.5 times (4.49 × 10⁻⁷ against 1.27 × 10⁻⁷ W/K⁴) and its residual grows from 2.25 to 7.15 K. Its cold-spot prediction at 3.5 h is 685 °C against a real 822 °C. With load thermocouples, the fit forces the load temperatures right (823 °C), but its residual reaches 10.5 K and every parameter is distorted. A units error in radiation does not show up as a failed fit; it shows up as strange parameters and a residual well above the noise.</p></details></li>
+            <li><span class="ops-label">Task 4 · Build</span><strong>Fit one lining shared by two part families, each with its own load-path parameters, from one commissioning run and one load trial per family.</strong>
+              <details><summary>Check yourself</summary><p>Stack the residuals of all runs into one vector, with one shared set of lining parameters and one set of load-path parameters per family. Compare the lining's standard errors with and without the second family's run. Whatever you find for the lining, each family's G<sub>ab</sub> has zero sensitivity in the other family's data, so it can only come from that family's own load thermocouples.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Moving-horizon estimation</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the furnace digital twin lesson: replacing the EKF with an optimisation over the last hour of data, with constraints, and when it is worth it">Copy prompt</button></li>
+            <li><span>Designing an identification experiment</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the furnace digital twin lesson: choosing ramp rates, holds and thermocouple positions to maximise information about the parameters the decision needs">Copy prompt</button></li>
+            <li><span>View factors for a loaded basket</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the furnace digital twin lesson: computing exchange factors between chamber, parts and lining for a simple loading pattern">Copy prompt</button></li>
+            <li><span>Validating a twin for a quality decision</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the furnace digital twin lesson: what evidence, sign-off and monitoring a plant would need before acting on a twin's advice">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Balances.</strong> With temperatures in K, powers in W, capacities in J/K and conductances in W/K:</p>
+            <p class="lesson-formula">C<sub>g</sub> dT<sub>g</sub>/dt = P − G<sub>w</sub>(T<sub>g</sub> − T<sub>w</sub>) − G<sub>d</sub>(T<sub>g</sub> − T<sub>∞</sub>) − q<sub>a</sub> − q<sub>b</sub></p>
+            <p class="lesson-formula">C<sub>w</sub> dT<sub>w</sub>/dt = G<sub>w</sub>(T<sub>g</sub> − T<sub>w</sub>) − G<sub>l</sub>(T<sub>w</sub> − T<sub>∞</sub>)</p>
+            <p class="lesson-formula">m<sub>a</sub>c<sub>p</sub>(T<sub>a</sub>) dT<sub>a</sub>/dt = q<sub>a</sub> − q<sub>ab</sub> &nbsp;·&nbsp; m<sub>b</sub>c<sub>p</sub>(T<sub>b</sub>) dT<sub>b</sub>/dt = q<sub>b</sub> + q<sub>ab</sub> &nbsp;·&nbsp; τ dT<sub>tc</sub>/dt = T<sub>g</sub> − T<sub>tc</sub></p>
+            <p>with q<sub>a</sub> = k<sub>a</sub>(T<sub>g</sub>⁴ − T<sub>a</sub>⁴) + h<sub>a</sub>(T<sub>g</sub> − T<sub>a</sub>), q<sub>b</sub> = k<sub>b</sub>(T<sub>g</sub>⁴ − T<sub>b</sub>⁴), q<sub>ab</sub> = k<sub>ab</sub>(T<sub>a</sub>⁴ − T<sub>b</sub>⁴) + G<sub>ab</sub>(T<sub>a</sub> − T<sub>b</sub>). Each k = σ·A·F, with F a grey-body exchange factor that combines view factors (from geometry, for example from a catalogue) with the surface emissivities.</p>
+            <p><strong>Ramp lag.</strong> For τ dT<sub>tc</sub>/dt = T<sub>g</sub> − T<sub>tc</sub> with T<sub>g</sub> = T<sub>0</sub> + rt, the solution settles to T<sub>g</sub> − T<sub>tc</sub> = rτ after a transient that decays as e<sup>−t/τ</sup>.</p>
+            <p><strong>Identification.</strong> Let θ be the log-parameters and y(θ) the predicted readings for the recorded power. Gauss–Newton minimises ‖y<sub>meas</sub> − y(θ)‖². The sensitivity matrix S = ∂y/∂θ gives the Fisher information F = SᵀS/σ², and the approximate covariance of θ̂ is F⁻¹. Levenberg–Marquardt adds damping λ·diag(F) to keep the steps safe.</p>
+            <p><strong>EKF.</strong> Predict x⁻ = f(x, P), P⁻ = A P Aᵀ + Q, with A = ∂f/∂x. Update with the thermocouple: K = P⁻Hᵀ/(HP⁻Hᵀ + R), x = x⁻ + K(y − Hx⁻), P = (I − KH)P⁻. Augmenting the state with a parameter, with a random-walk model θ<sub>k+1</sub> = θ<sub>k</sub> + w, lets the filter follow a slow drift. It is only as interpretable as the rest of the model.</p>
+            <p><strong>Decision.</strong> End the soak at the first time t where T̂<sub>b</sub> − kσ<sub>b</sub> ≥ 850 °C has held for 30 min. The margin k converts the filter's uncertainty into a safety margin. It does nothing about errors the filter does not know it has.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://www.nationalacademies.org/read/26894/chapter/2">National Academies (2024), Foundational Research Gaps and Future Directions for Digital Twins, Summary</a>. Definition centred on bidirectional interaction and decisions, "fit for purpose" fidelity, and verification, validation and uncertainty quantification as a continual process.</li>
+            <li><a href="https://repositum.tuwien.at/handle/20.500.12708/176517">Kritzinger et al. (2018), Digital Twin in manufacturing: a categorical literature review and classification (TU Wien record; DOI 10.1016/j.ifacol.2018.08.474)</a>. Digital model, digital shadow and digital twin, classified by level of integration.</li>
+            <li><a href="https://arxiv.org/abs/1911.01276">Fuller et al. (2020), Digital Twin: Enabling Technologies, Challenges and Open Research (arXiv)</a>. States the three levels as no automatic data exchange, one-way automatic flow, and automatic flow in both directions.</li>
+            <li><a href="https://www.iso.org/standard/75066.html">ISO 23247-1:2021, Digital twin framework for manufacturing, Part 1 (abstract)</a>. An overview, terms and framework requirements for manufacturing digital twins.</li>
+            <li><a href="https://saemobilus.sae.org/standards/ams2750h-pyrometry">SAE AMS2750H, Pyrometry (scope page)</a>. Covers temperature sensors, instrumentation, thermal processing equipment, correction factors and offsets, system accuracy tests and temperature uniformity surveys.</li>
+            <li><a href="https://www.aiag.org/training-and-resources/manuals/details/CQI-9">AIAG CQI-9, Special Process: Heat Treat System Assessment, 4th edition (overview)</a>. An assessment of heat-treat management systems for automotive supply organisations.</li>
+            <li><a href="https://physics.nist.gov/cgi-bin/cuu/Value?sigma">NIST CODATA: Stefan–Boltzmann constant</a>. 5.670 374 419 × 10⁻⁸ W m⁻² K⁻⁴, exact.</li>
+            <li><a href="https://thermalradiation.net/intro.html">Howell, A Catalog of Radiation Heat Transfer Configuration Factors</a>. View factors for many geometries, and the relations between them.</li>
+            <li><a href="https://www.dwyeromega.com/en-us/resources/thermocouples-response-time">DwyerOmega: Thermocouple response time</a>. Defines the time constant as the time to reach 63.2% of a step change, and shows that it depends on sheath diameter, junction type and medium.</li>
+            <li><a href="https://techreports.cs.unc.edu/papers/95-041.pdf">Welch and Bishop, An Introduction to the Kalman Filter (UNC TR 95-041, PDF)</a>. The discrete Kalman filter and the extended Kalman filter, with notes on tuning the noise parameters.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Fit for purpose</strong></td><td>Built in fidelity and scope for a named decision and its accuracy needs.</td></tr>
+              <tr><td><strong>Radiation exchange</strong></td><td>q = σ·A·F·(T₁⁴ − T₂⁴), temperatures in kelvin, F lumping view factor and emissivities.</td></tr>
+              <tr><td><strong>View factor</strong></td><td>Fraction of radiation leaving one surface that reaches another directly; geometry only.</td></tr>
+              <tr><td><strong>Time constant</strong></td><td>Time to reach 63.2% of a step; a first-order sensor lags a steady ramp by rate × τ.</td></tr>
+              <tr><td><strong>Load thermocouple</strong></td><td>A temporary thermocouple on or in a trial load, measuring what production sensors cannot.</td></tr>
+              <tr><td><strong>Identification</strong></td><td>Estimating parameters from recorded inputs and outputs, with uncertainties.</td></tr>
+              <tr><td><strong>Fisher information</strong></td><td>SᵀS/σ²: how strongly the data constrain each parameter; its inverse approximates their covariance.</td></tr>
+              <tr><td><strong>Extended Kalman filter</strong></td><td>Recursive estimator that predicts, compares with the measurement and corrects the state.</td></tr>
+              <tr><td><strong>Innovation</strong></td><td>Measured minus predicted reading just before a filter update.</td></tr>
+              <tr><td><strong>Augmented state</strong></td><td>A parameter added to a filter's state as a slow random walk so the filter can follow it.</td></tr>
+              <tr><td><strong>Digital shadow</strong></td><td>Digital representation updated automatically from the physical object, with no automatic flow back.</td></tr>
+              <tr><td><strong>System accuracy test</strong></td><td>A pyrometry test comparing the furnace's measuring system against a calibrated test instrument.</td></tr>
+              <tr><td><strong>Temperature uniformity survey</strong></td><td>A pyrometry test of temperature variation across a furnace's qualified work zone.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="../electrical/casadi-acados-hands-on.html">← Previous: CasADi and acados hands-on: EKF, MHE, code generation</a>
+          <span></span>
+        </nav>
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-11-10</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the furnace digital twin lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/furnace-twin-sim.js"></script>
+</body>
+</html>
