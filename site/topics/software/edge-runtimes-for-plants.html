@@ -235,7 +235,7 @@ flowchart LR
             <li><strong>Watch it after switching.</strong> Inputs outside the training range, prediction distribution shifts, and disagreement with the old model are all cheap to compute on the box and to send as a few numbers. The <a href="../ai/conformal-prediction-under-drift.html">conformal prediction under drift</a> lesson covers how to keep error bars honest when the plant changes.</li>
             <li><strong>Keep the previous model on the box.</strong> Rolling back a model should be a configuration flip, not a download over a link that may be down.</li>
           </ol>
-          <p>If a model can move a setpoint, it should go through the same <a href="../manufacturing/safety-filter-and-causal-proof.html">safety filter</a> as any other suggestion, and the box must have a safe behaviour when the model is missing or unhealthy: usually "do nothing, and say so".</p>
+          <p>If a model can move a setpoint, it should go through the same independent limit checks as any other suggestion, and the box must have a safe behaviour when the model is missing or unhealthy: usually "do nothing, and say so".</p>
         </section>
 
         <section class="ops-section lesson-prose">
@@ -372,7 +372,7 @@ stateDiagram-v2
           <div class="ops-section__header">
             <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
           </div>
-          <p><strong>Connecting a plant to a cloud product.</strong> The first box on site is usually a gateway that reads the PLCs or historian and publishes outwards. Within months it is also expected to buffer through outages, run a model, and be updated without a site visit. Designing it as an edge runtime from day one (containers, a disk queue, watchdogs, A/B updates) costs little; retrofitting it later is painful. The <a href="../manufacturing/one-connector-many-products.html">one connector, many products</a> lesson is about the same box seen from the product side, and the <a href="../manufacturing/always-on-plant-agent.html">always-on plant agent</a> lesson is about what runs on it.</p>
+          <p><strong>Connecting a plant to a cloud product.</strong> The first box on site is usually a gateway that reads the PLCs or historian and publishes outwards. Within months it is also expected to buffer through outages, run a model, and be updated without a site visit. Designing it as an edge runtime from day one (containers, a disk queue, watchdogs, A/B updates) costs little; retrofitting it later is painful. The <a href="ot-protocols.html">OT protocols lesson</a> covers what the box has to speak on the plant side.</p>
           <p><strong>Managed platforms.</strong> AWS IoT Greengrass and Azure IoT Edge give you deployment, offline operation and stream buffering as a service. They save a lot of work and tie you to one cloud; check their buffering defaults against your numbers.</p>
           <p><strong>Remote and mobile assets.</strong> Mines, wind farms, ships and pipelines work with satellite or cellular links that are slow, metered and often down for hours. There, edge reduction and a big buffer are the design, not an optimisation.</p>
         </section>

@@ -1,0 +1,17 @@
+# Retired short lessons (2026-11-10): both the clean and .html URLs move permanently.
+/topics/manufacturing/physics-plus-data-models /topics/manufacturing/furnace-digital-twin 301
+/topics/manufacturing/physics-plus-data-models.html /topics/manufacturing/furnace-digital-twin 301
+/topics/manufacturing/rl-environment-vs-world-model /topics/ai/observational-vs-interventional-accuracy 301
+/topics/manufacturing/rl-environment-vs-world-model.html /topics/ai/observational-vs-interventional-accuracy 301
+/topics/manufacturing/offline-rl-and-policy-evaluation /topics/ai/contextual-bandits-accept-decline 301
+/topics/manufacturing/offline-rl-and-policy-evaluation.html /topics/ai/contextual-bandits-accept-decline 301
+/topics/manufacturing/safety-filter-and-causal-proof /topics/ai/causal-inference-for-plants 301
+/topics/manufacturing/safety-filter-and-causal-proof.html /topics/ai/causal-inference-for-plants 301
+/topics/manufacturing/self-improving-loop /topics/ai/model-validation-ladder 301
+/topics/manufacturing/self-improving-loop.html /topics/ai/model-validation-ladder 301
+/topics/manufacturing/always-on-plant-agent /topics/software/edge-runtimes-for-plants 301
+/topics/manufacturing/always-on-plant-agent.html /topics/software/edge-runtimes-for-plants 301
+/topics/manufacturing/one-connector-many-products /topics/software/ot-protocols 301
+/topics/manufacturing/one-connector-many-products.html /topics/software/ot-protocols 301
+/topics/manufacturing/four-products-one-plant / 301
+/topics/manufacturing/four-products-one-plant.html / 301
