@@ -135,7 +135,7 @@ sequenceDiagram
             <button type="button" class="ops-chip" data-cnc-preset="scale" aria-pressed="false">9 · Linear scale, backlash + 5 K</button>
           </div>
           <canvas class="lesson-chart" id="cnc-circle" role="img" aria-label="Polar plot of radial error around the test circle, centred and about the commanded centre"></canvas>
-          <div class="lesson-readout" id="cnc-readout" aria-live="polite"></div>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="cnc-readout" aria-live="polite"></div>
           <div class="ops-kpis lesson-kpis" id="cnc-kpis"></div>
           <div class="lesson-slider"><label for="cnc-feed">Feed, mm/min</label><input id="cnc-feed" type="range" min="250" max="5000" step="50" value="2000"><output for="cnc-feed" id="cnc-feed-out"></output></div>
           <div class="lesson-slider"><label for="cnc-kv">Position gain K<sub>v</sub>, 1/s</label><input id="cnc-kv" type="range" min="10" max="60" step="1" value="30"><output for="cnc-kv" id="cnc-kv-out"></output></div>
@@ -174,7 +174,7 @@ sequenceDiagram
           </div>
           <canvas class="lesson-chart" id="spin-env" role="img" aria-label="Available spindle torque against speed, with the current operating point"></canvas>
           <canvas class="lesson-chart" id="spin-bar" role="img" aria-label="Electrical input power split into cutting, drag, drive losses and auxiliaries"></canvas>
-          <div class="lesson-readout" id="spin-readout" aria-live="polite"></div>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="spin-readout" aria-live="polite"></div>
           <div class="ops-kpis lesson-kpis" id="spin-kpis"></div>
           <div class="lesson-slider"><label for="spin-n">Spindle speed n, rpm</label><input id="spin-n" type="range" min="100" max="12000" step="50" value="1000"><output for="spin-n" id="spin-n-out"></output></div>
           <div class="lesson-slider"><label for="spin-fz">Feed per tooth f<sub>z</sub>, mm</label><input id="spin-fz" type="range" min="0.02" max="0.8" step="0.01" value="0.15"><output for="spin-fz" id="spin-fz-out"></output></div>

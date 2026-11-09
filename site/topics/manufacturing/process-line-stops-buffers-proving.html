@@ -108,7 +108,7 @@ flowchart LR
           <canvas class="lesson-chart" id="line-curve" role="img" aria-label="Exact long-run output in parts per hour against buffer size, with the current buffer marked"></canvas>
           <canvas class="lesson-chart" id="line-trace" role="img" aria-label="One simulated 8-hour shift: state of each station and buffer level over time"></canvas>
           <p class="ops-meta">Strip colours: faint accent = working, amber = blocked (station 1) or starved (station 2), red = down. The line under the strips is the buffer level.</p>
-          <div class="lesson-readout" id="line-readout" aria-live="polite"></div>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="line-readout" aria-live="polite"></div>
           <div class="ops-kpis lesson-kpis" id="line-kpis"></div>
           <div class="lesson-slider"><label for="line-n">Buffer size N</label><input id="line-n" type="range" min="0" max="120" step="1" value="0"><output for="line-n" id="line-n-out"></output></div>
           <div class="lesson-slider"><label for="line-mttf1">Station 1 MTTF</label><input id="line-mttf1" type="range" min="10" max="600" step="2" value="180"><output for="line-mttf1" id="line-mttf1-out"></output></div>
