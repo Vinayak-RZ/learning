@@ -152,12 +152,23 @@ if __name__ == "__main__":
     for lab, (mttf, mttr) in (("halve MTTR (180/10)", (180, 10)), ("double MTTF (360/20)", (360, 20))):
         row = [RATE_H * exact_rate(1 / mttf, 1 / mttr, p2, r2, N) for N in (0, 10, 60)]
         print(f"  {lab:<22s} N=0 {row[0]:.2f} · N=10 {row[1]:.2f} · N=60 {row[2]:.2f} parts/h")
+    # Same check by simulation: 40 reps x 60 days, common random numbers (same seed for both designs),
+    # so the per-rep difference has a much tighter interval than either rate alone.
+    a, _ = simulate((180, 10), (180, 20), 10, days=60, reps=40, seed=11)
+    b, _ = simulate((360, 20), (180, 20), 10, days=60, reps=40, seed=11)
+    (ma, ha), (mb, hb), (md, hd) = ci(a), ci(b), ci(a - b)
+    print(f"  simulated, N=10, 40 reps x 60 days: halve MTTR {ma:.2f} ± {ha:.2f} · double MTTF {mb:.2f} ± {hb:.2f}"
+          f" · paired difference {md:+.2f} ± {hd:.2f} parts/h")
+    print(f"  check for practice task 2 (MTTF 90, MTTR 10 on both, N=10): exact {RATE_H*exact_rate(1/90, 1/10, 1/90, 1/10, 10):.2f} parts/h")
 
-    print("\nPART 5 · Same mean repair time, different repair distribution (simulation only, long stops, N=10, 40 reps)")
+    print("\nPART 5 · Same mean repair time, different repair distribution (simulation only, long stops, N=10, 40 reps x 60 days)")
+    rates = {}
     for rep in ("geometric", "deterministic"):
-        rate, _ = simulate(CASES["long stops"], CASES["long stops"], 10, reps=40, repair=rep)
-        mu, h = ci(rate)
+        rates[rep], _ = simulate(CASES["long stops"], CASES["long stops"], 10, days=60, reps=40, seed=11, repair=rep)
+        mu, h = ci(rates[rep])
         print(f"  {rep:<13s} repair: {mu:6.2f} ± {h:4.2f} parts/h")
+    md, hd = ci(rates["deterministic"] - rates["geometric"])
+    print(f"  paired difference (same seed): {md:+.2f} ± {hd:.2f} parts/h")
 
     print("\nPART 6 · Takt, cycle, good-output rate and OEE for one illustrative shift")
     shift, breaks, down = 480, 30, 45            # minutes

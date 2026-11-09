@@ -123,7 +123,7 @@ flowchart LR
               <li><strong>3 · 2-minute stops, same 0.9:</strong> the same buffer now gives <strong>52.84/h</strong> and recovers about 75% of the gap. Nothing about either machine's uptime changed; only how long each stop lasts.</li>
               <li><strong>4 · 1-hour stops:</strong> 49.45/h. The buffer barely matters.</li>
               <li><strong>5 · 1-hour stops, 60-part buffer:</strong> 50.73/h. Even six times the buffer only recovers about a third of the gap, because most stops still outlast an hour of cover.</li>
-              <li><strong>6 vs 7 · two ways to lift station 1 from 0.900 to 0.947:</strong> with no buffer both give exactly 51.44/h. With the 10-part buffer, halving MTTR gives <strong>52.35/h</strong> and doubling MTTF gives <strong>52.10/h</strong>. Same availability, different output, because shorter stops are the kind a buffer can absorb.</li>
+              <li><strong>6 vs 7 · two ways to lift station 1 from 0.900 to 0.947:</strong> with no buffer both give exactly 51.44/h. With the 10-part buffer, halving MTTR gives <strong>52.35/h</strong> and doubling MTTF gives <strong>52.10/h</strong>. Same availability, different output, because shorter stops are the kind a buffer can absorb. The gap is small, so the practice script also checks it by simulation: over 40 seeded runs of 60 days, with the same random numbers for both designs, the difference is +0.28 ± 0.07 parts/h (95% interval), clear of zero.</li>
             </ul>
           </div>
         </section>
@@ -244,7 +244,7 @@ stateDiagram-v2
           </div>
           <ul>
             <li>The model has two stations with equal 1-minute cycles, no scrap, no rework loop, no changeovers and no shift breaks. Real lines have unequal cycles and quality losses that interact with buffers; long lines need decomposition methods (Gershwin's notes) or a discrete-event simulation.</li>
-            <li>Stop lengths here are memoryless. Real repair times are often a mix of very short resets and long breakdowns. The practice script shows that changing to fixed-length repairs, at the same mean, moves output by about 0.2 parts/h in one case; with heavy-tailed stops the effect can be larger.</li>
+            <li>Stop lengths here are memoryless. Real repair times are often a mix of very short resets and long breakdowns. The practice script shows that changing to fixed-length repairs, at the same mean, raises output by 0.28 ± 0.09 parts/h in one case (paired simulation, 40 runs of 60 days). The time lost to a stop is roughly the part that outlasts the buffer's cover, and memoryless stops include more very long ones. Heavy-tailed real stops can make the effect larger; fit the distribution from your own downtime log.</li>
             <li>Operation-dependent failures are an assumption. Some failures (a hydraulic leak, a controller fault, a coolant pump) happen whether the machine is working or not.</li>
             <li>Capability indices assume a stable, roughly normal process with independent parts. Warm-up drift, tool wear and autocorrelated data break that, and the index then measures the drift as much as the machine.</li>
           </ul>
@@ -288,7 +288,7 @@ stateDiagram-v2
           <p class="lesson-lead">One file, numpy only. It solves the exact model, simulates the same rules with seeded replications and confidence intervals, does the state accounting, the OEE arithmetic and a capability-study experiment. Educational model only.</p>
           <div class="ops-actions" style="margin-bottom: var(--space-4)">
             <a class="ops-btn ops-btn--secondary" href="../../assets/line-exercise.py" download="line-exercise.py">Download line-exercise.py</a>
-            <span class="ops-meta">Run <code>python3 line-exercise.py</code> · numpy · about 10 s</span>
+            <span class="ops-meta">Run <code>python3 line-exercise.py</code> · numpy · about 15 s</span>
           </div>
           <p>Lines it printed when this lesson was written:</p>          <div class="lesson-table-wrap">
             <table class="ops-table">
@@ -297,8 +297,8 @@ stateDiagram-v2
                 <tr><td>1</td><td>Rigid pair, 20-min stops</td><td>product of uptimes 48.60/h · Buzacott 49.09/h · exact chain 49.10/h</td></tr>
                 <tr><td>2</td><td>10-part buffer, three stop lengths at 0.9</td><td>2-min stops 52.84 · 20-min 50.04 · 60-min 49.45 parts/h</td></tr>
                 <tr><td>3</td><td>Simulation vs exact, 20 reps × 30 days</td><td>20-min stops, N=10: 49.99 ± 0.30 vs 50.04 · N=60: 52.01 ± 0.25 vs 52.07</td></tr>
-                <tr><td>4</td><td>Halve MTTR vs double MTTF on station 1</td><td>N=0: 51.44 both · N=10: 52.35 vs 52.10 · N=60: 53.72 vs 53.46</td></tr>
-                <tr><td>5</td><td>Memoryless vs fixed-length repairs (40 reps)</td><td>49.95 ± 0.20 vs 50.17 ± 0.12 parts/h</td></tr>
+                <tr><td>4</td><td>Halve MTTR vs double MTTF on station 1</td><td>exact N=0: 51.44 both · N=10: 52.35 vs 52.10 · N=60: 53.72 vs 53.46 · simulated N=10, paired over 40 × 60 days: +0.28 ± 0.07</td></tr>
+                <tr><td>5</td><td>Memoryless vs fixed-length repairs (40 reps × 60 days)</td><td>50.02 ± 0.12 vs 50.30 ± 0.09 parts/h · paired difference +0.28 ± 0.09</td></tr>
                 <tr><td>6</td><td>OEE shift</td><td>A 0.900 · P 0.938 · Q 0.974 · OEE 0.822 · takt 75 s</td></tr>
                 <tr><td>7</td><td>50-part studies, true Cpk 1.33 / 1.67</td><td>5th–95th percentile 1.13–1.61 / 1.43–2.02</td></tr>
               </tbody>
