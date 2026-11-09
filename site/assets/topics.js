@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/cnc-machine-inside-out",
+    title: "A CNC machining centre from the inside: axes, spindle, workholding and signals",
+    area: "manufacturing",
+    summary: "Predict a bad part from the machine's loops: following error and feedforward, semi-closed vs linear scales, backlash and ballscrew growth in a simulated circle test, spindle torque vs power, location vs clamping, tool-change handshakes vs safety functions, and why spindle load cannot name its own cause.",
+    tags: ["CNC", "servo loops", "ballbar", "spindle power", "workholding"],
+    learned: "2026-11-10",
+    interactive: true,
+  },
+  {
     id: "manufacturing/process-line-stops-buffers-proving",
     title: "Process lines: stops, buffers, blocking, and proving a new machine",
     area: "manufacturing",

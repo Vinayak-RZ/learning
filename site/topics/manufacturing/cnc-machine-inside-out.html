@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>CNC machining centre from the inside · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/cnc-machine-inside-out">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">CNC machining centre from the inside</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">A CNC machining centre from the inside: axes, spindle, workholding and signals</h1>
+        <div class="ops-meta">Position loops and following error, semi-closed vs closed feedback, backlash and thermal growth, circle tests, spindle torque and power, clamping vs location, tool-change handshakes vs safety functions, and what spindle load can and cannot tell you · About 35 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">CNC</span>
+          <span class="ops-tag">servo loops</span>
+          <span class="ops-tag">ballbar</span>
+          <span class="ops-tag">spindle power</span>
+          <span class="ops-tag">workholding</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · CNC machining from the inside</div>
+          <ol>
+            <li aria-current="step"><strong>1 · A CNC machining centre from the inside</strong> <span class="ops-meta">you are here</span></li>
+            <li><a href="chatter-stability-lobes.html">2 · Chatter and stability lobe diagrams</a></li>
+            <li><a href="cnc-adaptive-control.html">3 · CNC adaptive control: feed that follows the cut</a></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">A machining centre is a few feedback loops (axes and spindle) wrapped in sequence logic (clamp, tool change, probe), and each sensor sees only part of what happens: "the control says X = 100.000" is a statement about the encoder it reads, so to predict or diagnose a bad part you have to ask which loop, which sensor, and which physical path the error took.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Imagine drawing a circle on a wall with a long pole that has a pen on the end. Your hand knows exactly where it is. The pen tip lags behind your hand on a curve, the pole has a little slack in its joint so the tip pauses each time you change direction, and on a warm afternoon the pole is slightly longer. A camera watching the pen tip would catch the slack and the growth, but not a bend in the wall. The analogy breaks in one useful place: a machine has no feel. It only corrects what its sensor reports, and it reports exactly as much as that sensor can see.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Follow one finished bore back through the machine, from the program to the tool edge. At each layer ask four questions: which hardware, which signal, what decision the control takes from it, and what that does to the part.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>The program becomes position setpoints.</strong> The part program (G-code) describes paths and feeds. The CNC's <span class="term" data-def="The part of the CNC that turns a programmed path and feed into a stream of position setpoints for every axis, at a fixed rate.">interpolator</span> turns each path into a stream of position setpoints for every axis at a fixed rate. Nothing has moved yet: these are wishes. Everything below is about the distance between the wish and where the tool edge actually is.</li>
+            <li><span class="ops-label">Step 2</span><strong>Each axis is three loops, one inside the other.</strong> The CNC compares the setpoint with measured position and asks the drive for a velocity in proportion to the error: that proportion is the <span class="term" data-def="Kv: commanded velocity per unit of position error. Units 1/s; many controls display it as (m/min)/mm, and 1 (m/min)/mm = 16.7 1/s.">position loop gain</span> K<sub>v</sub>. Inside the drive, a velocity loop and a current loop make the motor produce that speed. Because a proportional loop needs an error to command any speed, the axis trails the setpoint: in the simplest model (P-only, steady speed, no feedforward) the <span class="term" data-def="Distance between where the setpoint is and where the measured axis position is, at the same instant.">following error</span> is v ÷ K<sub>v</sub>, about 1.1 mm at 2000 mm/min with K<sub>v</sub> = 30 1/s. Velocity <span class="term" data-def="Adding the commanded velocity directly to the velocity command, so the loop does not need a position error to move at speed. It removes most of the steady lag but is sensitive to how well the inner loops follow.">feedforward</span> removes most of that lag. This v ÷ K<sub>v</sub> result is specific to that simple loop; real controls add feedforward, acceleration feedforward and filters, and their lag is not a single formula.</li>
+            <li><span class="ops-label">Step 3</span><strong>Ask which encoder closes the loop.</strong> Most axes drive the table through a ballscrew. With only the motor's rotary encoder, the loop is <span class="term" data-def="The position loop is closed on the motor encoder. The control knows where the motor is, not where the table is; screw growth, backlash and pitch errors are outside the loop.">semi-closed</span>: the control knows where the motor is and assumes the screw converts it faithfully. A <span class="term" data-def="A linear encoder mounted along the axis that measures the slide position directly, so the loop is closed on the slide (fully closed loop).">linear scale</span> measures the slide itself. Heidenhain's note states that 1 K of screw warming can cause up to 10 µm of positioning error over 1 m in semi-closed operation. In a Renishaw test on one machining centre, the semi-closed axis drifted about 120 µm after 50 parts while the closed loop held within 15 µm. A scale does not fix guideway straightness, squareness, spindle growth or the part itself warming.</li>
+            <li><span class="ops-label">Step 4</span><strong>Mechanics adds errors the loop may not see.</strong> <span class="term" data-def="Lost motion when an axis reverses: the motor turns through a small gap (in the nut, bearings or couplings) before the slide moves the other way.">Backlash</span> is lost motion on reversal. A semi-closed control can add a <span class="term" data-def="A controller parameter that adds a fixed extra move at every reversal to cross the gap. It assumes the gap is constant, but in reality it changes with wear, load, temperature and position.">backlash compensation</span> value at each reversal, but that assumes the gap is one fixed number; wear, load and position change it. Thermal compensation uses models driven by temperature sensors and is only as good as those models. Compensation corrects what it was calibrated for and nothing else.</li>
+            <li><span class="ops-label">Step 5</span><strong>The spindle has a torque limit and a power limit.</strong> Below its <span class="term" data-def="The speed up to which a spindle motor can deliver its full rated torque. Above it, the drive is power-limited and available torque falls as 1/speed.">base speed</span> a spindle motor can give its rated torque; above it, rated power, so torque falls with speed. Net cutting power (Sandvik's milling formula) is P<sub>c</sub> = a<sub>e</sub>·a<sub>p</sub>·v<sub>f</sub>·k<sub>c</sub> ÷ (60 × 10⁶) in kW, and torque M<sub>c</sub> = P<sub>c</sub>·30 × 10³ ÷ (π·n) in N m. The same 3 kW cut can be easy at 1000 rpm and an overload at 250 rpm, because torque, not power, is the limit at low speed. What the drive draws also includes bearing drag, drive losses and auxiliaries, so a light finishing pass can be mostly not-cutting.</li>
+            <li><span class="ops-label">Step 6</span><strong>Location is not clamping.</strong> Workholding has two jobs. <span class="term" data-def="Fixed, rigid features that put the part in a known position and should take the main cutting forces.">Locators</span> put the part in a known place; the <span class="term" data-def="Three supports on the main face, two on a side and one on an end: six locators that fix nine of the part&#39;s twelve degrees of freedom. Clamps hold the part against them.">3-2-1 principle</span> uses six of them. Clamps only hold the part against the locators. 3-2-1 says where the part is, not whether it stays there: that depends on force directions, friction, moments about the clamps, and vibration. Carr Lane's guidance is to direct cutting forces into locators, not into clamps.</li>
+            <li><span class="ops-label">Step 7</span><strong>Sequences are handshakes, with safety kept separate.</strong> An M06 tool change is a conversation: the NC raises a request, the PLC and changer move (spindle orient, unclamp, swap, clamp), and the NC waits for a completion signal before the next block. In LinuxCNC the pins are named <code>iocontrol.0.tool-change</code> and <code>iocontrol.0.tool-changed</code>. If the clamp sensor never confirms, the program waits or alarms; it should never cut with an unclamped tool. Guard doors and safe speeds are different: they are <span class="term" data-def="Functions such as safe torque off or safely limited speed, implemented in safety-rated drives or fail-safe controllers and validated under functional-safety standards, not as ordinary PLC logic.">safety functions</span> in safety-rated drives and fail-safe controllers. Siemens' Safety Integrated manual, for example, describes Safe Torque Off, Safe Operating Stop and Safely-Limited Speed.</li>
+            <li><span class="ops-label">Step 8</span><strong>Measuring closes a slower loop.</strong> A <span class="term" data-def="A spindle-mounted probe that sends a signal the instant its stylus touches a surface, so the control can record the axis position at that moment.">touch probe</span> in the spindle lets the machine measure set-up position, the part, or a feature after cutting, and update offsets. That is a correction loop on a part-to-part timescale, separate from the millisecond axis loops. Spindle-load monitoring is a different signal again: it can detect, block and adapt, but it cannot say on its own why the load changed.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Where each sensor sits</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    P["Part program"] --> I["Interpolator"]
+    I --> PL["Position loop Kv"]
+    PL --> D["Drive: velocity and current loops"]
+    D --> M["Motor"]
+    M --> S["Ballscrew and nut"]
+    S --> TB["Slide and table"]
+    TB --> W["Fixture and part"]
+    M -. rotary encoder .-> PL
+    TB -. linear scale, if fitted .-> PL
+    W -. touch probe, between cuts .-> O["Work and tool offsets"]
+    O --> I
+    class PL accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The solid path is how motion gets out. The dotted paths are what the control can see. A semi-closed axis sees the motor, so anything between motor and table (screw growth, backlash, pitch error) is invisible to it. Nothing in the axis loop sees the fixture, the part or the tool edge; only the probe loop does, and only when it measures.</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+sequenceDiagram
+    participant NC as NC program
+    participant PLC as Machine PLC
+    participant TC as Tool changer
+    NC->>PLC: M06 request, tool number
+    PLC->>TC: orient spindle, unclamp, swap
+    TC-->>PLC: clamp confirmed by sensor
+    PLC-->>NC: change complete
+    Note over NC,TC: NC waits here. No confirmation means an alarm, not cutting
+            </pre>
+          </figure>
+          <p class="lesson-caption">An educational sketch of a tool-change handshake. Real sequences, signal names and timeouts are defined by each machine builder. Door interlocks and safe speeds are not part of this logic: they run in safety-rated drives and fail-safe controllers.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="cnc-sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Educational model only</span><h2 class="ops-title" id="cnc-sim-title">Try it: a circle test on two axes</h2></div>
+          </div>
+          <p class="lesson-lead">The machine is asked to move round a 25 mm radius circle, counter-clockwise, as in a ballbar test. Each axis is modelled as a proportional position loop with optional velocity feedforward, a 4 ms first-order velocity loop, a backlash dead band, and a ballscrew whose fixed bearing sits 300 mm from the circle centre. The plot magnifies radial error: the solid trace is centred on its own best-fit circle, as ballbar software does; the dashed trace is measured from the commanded centre, which is what a bore's position would show. The parameters are illustrative, and this is not a tuning tool.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-cnc-preset="plain" aria-pressed="true">1 · P-loop only</button>
+            <button type="button" class="ops-chip" data-cnc-preset="ff" aria-pressed="false">2 · Add feedforward</button>
+            <button type="button" class="ops-chip" data-cnc-preset="mismatch" aria-pressed="false">3 · Y gain 5% low</button>
+            <button type="button" class="ops-chip" data-cnc-preset="mismatchff" aria-pressed="false">4 · Mismatch + feedforward</button>
+            <button type="button" class="ops-chip" data-cnc-preset="backlash" aria-pressed="false">5 · 10 µm X backlash</button>
+            <button type="button" class="ops-chip" data-cnc-preset="comp" aria-pressed="false">6 · Compensated 10 µm</button>
+            <button type="button" class="ops-chip" data-cnc-preset="worn" aria-pressed="false">7 · Gap grew to 14 µm</button>
+            <button type="button" class="ops-chip" data-cnc-preset="thermal" aria-pressed="false">8 · X screw +5 K</button>
+            <button type="button" class="ops-chip" data-cnc-preset="scale" aria-pressed="false">9 · Linear scale, backlash + 5 K</button>
+          </div>
+          <canvas class="lesson-chart" id="cnc-circle" role="img" aria-label="Polar plot of radial error around the test circle, centred and about the commanded centre"></canvas>
+          <div class="lesson-readout" id="cnc-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="cnc-kpis"></div>
+          <div class="lesson-slider"><label for="cnc-feed">Feed, mm/min</label><input id="cnc-feed" type="range" min="250" max="5000" step="50" value="2000"><output for="cnc-feed" id="cnc-feed-out"></output></div>
+          <div class="lesson-slider"><label for="cnc-kv">Position gain K<sub>v</sub>, 1/s</label><input id="cnc-kv" type="range" min="10" max="60" step="1" value="30"><output for="cnc-kv" id="cnc-kv-out"></output></div>
+          <div class="lesson-slider"><label for="cnc-mis">Y gain vs X, %</label><input id="cnc-mis" type="range" min="-20" max="20" step="1" value="0"><output for="cnc-mis" id="cnc-mis-out"></output></div>
+          <div class="lesson-slider"><label for="cnc-kff">Velocity feedforward</label><input id="cnc-kff" type="range" min="0" max="1" step="0.05" value="0"><output for="cnc-kff" id="cnc-kff-out"></output></div>
+          <div class="lesson-slider"><label for="cnc-b">X backlash, µm</label><input id="cnc-b" type="range" min="0" max="30" step="1" value="0"><output for="cnc-b" id="cnc-b-out"></output></div>
+          <div class="lesson-slider"><label for="cnc-comp">X backlash comp., µm</label><input id="cnc-comp" type="range" min="0" max="30" step="1" value="0"><output for="cnc-comp" id="cnc-comp-out"></output></div>
+          <div class="lesson-slider"><label for="cnc-dt">X screw warming, K</label><input id="cnc-dt" type="range" min="0" max="10" step="0.5" value="0"><output for="cnc-dt" id="cnc-dt-out"></output></div>
+          <div class="lesson-slider"><label for="cnc-closed">X feedback: motor or scale</label><input id="cnc-closed" type="range" min="0" max="1" step="1" value="0"><output for="cnc-closed" id="cnc-closed-out"></output></div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show (numbers checked by running the model)</div>
+            <ul>
+              <li><strong>1 · P-loop only:</strong> perfectly round but <strong>18.9 µm small</strong> on radius. Both axes lag equally, so the circle shrinks instead of distorting. On a straight line the same loop lags 1.11 mm.</li>
+              <li><strong>2 · Full feedforward:</strong> the straight-line lag goes to zero, and the circle is now <strong>5.8 µm large</strong>. Feedforward through a lagging velocity loop overshoots slightly; real controls add further terms and filters for this.</li>
+              <li><strong>3 · Y gain 5% low:</strong> circularity jumps to <strong>58 µm</strong>, an oval on the diagonal. A 1.75 ms difference in lag between the axes is enough. This is why axis gains are matched.</li>
+              <li><strong>4 · Same mismatch with feedforward:</strong> 0.3 µm. Feedforward hides most of the mismatch, which is also why it is hard to see on a well-tuned machine until something in one drive changes.</li>
+              <li><strong>5 · 10 µm X backlash:</strong> steps at 0° and 180°, where X reverses. Circularity <strong>10.0 µm</strong>, equal to the gap.</li>
+              <li><strong>6 · Compensation set to 10 µm:</strong> the steady step disappears, but a <strong>6.5 µm</strong> reversal spike remains, because the loop needs time to cross the gap.</li>
+              <li><strong>7 · Gap has grown to 14 µm, compensation still 10 µm:</strong> 9.7 µm. The compensation value was right on the day it was set.</li>
+              <li><strong>8 · X screw 5 K warmer:</strong> centred circularity only 1.4 µm, so a ballbar would look nearly perfect. But the whole circle has moved <strong>17.3 µm</strong> in X, so a bore would be machined in the wrong place.</li>
+              <li><strong>9 · Linear scale on X, with the same backlash and warming:</strong> the 17.3 µm shift is gone and no steady backlash step is left, but an 8.9 µm reversal spike remains. A scale closes the loop on the slide; it does not make the loop instant.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="spin-sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Educational model only</span><h2 class="ops-title" id="spin-sim-title">Try it: what the spindle is actually spending</h2></div>
+          </div>
+          <p class="lesson-lead">A face mill (63 mm, 5 teeth; the finishing preset uses a 20 mm, 4-tooth cutter) on an illustrative 15 kW spindle with a 1500 rpm base speed. Net cutting power and torque use Sandvik's milling formulas. On top of that, the model adds bearing and seal drag (0.1 kW + 0.1 kW per 1000 rpm), a drive-and-motor efficiency of 0.85, and 0.3 kW of auxiliaries. These three are educational assumptions; real values have to be measured on the machine. Load is shown as shaft torque divided by the torque available at this speed. Each control defines its own load display.</p>
+          <div class="ops-actions" role="group" aria-label="Spindle presets">
+            <button type="button" class="ops-chip" data-spin-preset="rough" aria-pressed="true">1 · Roughing, 1000 rpm</button>
+            <button type="button" class="ops-chip" data-spin-preset="slow" aria-pressed="false">2 · Same cut at 250 rpm</button>
+            <button type="button" class="ops-chip" data-spin-preset="finish" aria-pressed="false">3 · Finishing, 8000 rpm</button>
+            <button type="button" class="ops-chip" data-spin-preset="wear" aria-pressed="false">4 · k<sub>c</sub> +25%</button>
+            <button type="button" class="ops-chip" data-spin-preset="stock" aria-pressed="false">5 · a<sub>e</sub> +25%</button>
+          </div>
+          <canvas class="lesson-chart" id="spin-env" role="img" aria-label="Available spindle torque against speed, with the current operating point"></canvas>
+          <canvas class="lesson-chart" id="spin-bar" role="img" aria-label="Electrical input power split into cutting, drag, drive losses and auxiliaries"></canvas>
+          <div class="lesson-readout" id="spin-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="spin-kpis"></div>
+          <div class="lesson-slider"><label for="spin-n">Spindle speed n, rpm</label><input id="spin-n" type="range" min="100" max="12000" step="50" value="1000"><output for="spin-n" id="spin-n-out"></output></div>
+          <div class="lesson-slider"><label for="spin-fz">Feed per tooth f<sub>z</sub>, mm</label><input id="spin-fz" type="range" min="0.02" max="0.8" step="0.01" value="0.15"><output for="spin-fz" id="spin-fz-out"></output></div>
+          <div class="lesson-slider"><label for="spin-ap">Axial depth a<sub>p</sub>, mm</label><input id="spin-ap" type="range" min="0.1" max="8" step="0.1" value="3"><output for="spin-ap" id="spin-ap-out"></output></div>
+          <div class="lesson-slider"><label for="spin-ae">Radial width a<sub>e</sub>, mm</label><input id="spin-ae" type="range" min="2" max="63" step="1" value="40"><output for="spin-ae" id="spin-ae-out"></output></div>
+          <div class="lesson-slider"><label for="spin-kc">k<sub>c</sub>, N/mm²</label><input id="spin-kc" type="range" min="1000" max="3500" step="50" value="2000"><output for="spin-kc" id="spin-kc-out"></output></div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show</div>
+            <ul>
+              <li><strong>1 · Roughing:</strong> a<sub>e</sub> 40, a<sub>p</sub> 3, f<sub>z</sub> 0.15, so v<sub>f</sub> = 750 mm/min. P<sub>c</sub> = <strong>3.00 kW</strong>, cutting torque 28.6 N m. Load is 32%, with plenty of margin.</li>
+              <li><strong>2 · Same table feed and the same 3.00 kW at 250 rpm</strong> (f<sub>z</sub> 0.6): the cut needs 114.6 N m, but only 95.5 N m is available. Load is <strong>125%</strong>: the drive limits or alarms, even though the power figure looks modest. (Thicker chips lower k<sub>c</sub> in reality; the model holds it fixed.)</li>
+              <li><strong>3 · Finishing pass:</strong> P<sub>c</sub> is only 0.16 kW out of an input of about 1.55 kW, so cutting is <strong>10%</strong> of what the drive draws. A 50% rise in cutting force here is lost in the drag.</li>
+              <li><strong>4 and 5 · k<sub>c</sub> +25% vs a<sub>e</sub> +25%:</strong> both read <strong>3.75 kW</strong>. A worn edge, a harder lot and extra stock all enter the formula as products. Power alone cannot tell them apart.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Six numbers you can check on paper</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Question</th><th scope="col">Working</th><th scope="col" class="num">Answer</th></tr></thead>
+              <tbody>
+                <tr><td>Convert K<sub>v</sub> = 30 1/s to the units many controls display</td><td>1 (m/min)/mm = 1000 mm/min ÷ 1 mm = 16.7 1/s, so 30 ÷ 16.7</td><td class="num">1.8 (m/min)/mm</td></tr>
+                <tr><td>Following error, simple P-loop, 2000 mm/min</td><td>v = 2000/60 = 33.3 mm/s; e = v ÷ K<sub>v</sub> = 33.3 ÷ 30</td><td class="num">1.11 mm</td></tr>
+                <tr><td>Circle shrink for this model, R = 25 mm</td><td>ΔR ≈ v²(1 − 2K<sub>v</sub>τ<sub>v</sub>) ÷ (2RK<sub>v</sub>²) = 1111 × 0.76 ÷ (50 × 900) mm</td><td class="num">18.8 µm</td></tr>
+                <tr><td>Oval from 5% gain mismatch</td><td>Lag difference Δt = 1/28.5 − 1/30 = 1.75 ms; out-of-round ≈ v·Δt = 33.3 mm/s × 1.75 ms</td><td class="num">58 µm</td></tr>
+                <tr><td>Screw growth, centre 300 mm from the fixed bearing, +5 K</td><td>α·L·ΔT = 11.5 µm/(m·K) × 0.3 m × 5 K</td><td class="num">17.3 µm</td></tr>
+                <tr><td>Cutting power and torque, roughing preset</td><td>P<sub>c</sub> = 40 × 3 × 750 × 2000 ÷ (60 × 10⁶); M<sub>c</sub> = 3.0 × 30 000 ÷ (π × 1000)</td><td class="num">3.0 kW · 28.6 N m</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Symbols: v is feed velocity in mm/s; K<sub>v</sub> is position-loop gain in 1/s; τ<sub>v</sub> = 0.004 s is the velocity-loop time constant; R is the circle radius in mm; α is steel's expansion coefficient; L is the distance from the screw's fixed bearing; ΔT is the screw's temperature rise in K. For milling, a<sub>e</sub> is radial width and a<sub>p</sub> axial depth (mm), v<sub>f</sub> is table feed (mm/min), k<sub>c</sub> is specific cutting force (N/mm²), and n is spindle speed (rpm). The 1 − 2K<sub>v</sub>τ<sub>v</sub> factor comes from this model's velocity lag; set τ<sub>v</sub> = 0 and it becomes the textbook v² ÷ (2RK<sub>v</sub>²) = 24.7 µm.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Workholding</span><h2 class="ops-title">A clamp check, and why the direction matters</h2></div>
+          </div>
+          <p>Take a part on a flat fixture with no side stop, held by clamps. A horizontal cutting force F<sub>c</sub> = 1200 N pushes it sideways. The clamps press the part down with total force F<sub>cl</sub>, and only friction holds it: friction under the part (μ<sub>1</sub>) and under the clamp pads (μ<sub>2</sub>), both 0.2 here. With a safety factor S = 2:</p>
+          <p class="lesson-formula">F<sub>cl</sub> ≥ S · F<sub>c</sub> ÷ (μ<sub>1</sub> + μ<sub>2</sub>) = 2 × 1200 ÷ 0.4 = 6000 N</p>
+          <p>That is five times the cutting force, held by friction coefficients that change with oil, chips and surface finish. Now add a fixed stop and arrange the cut so the force pushes the part into it. The stop takes the 1200 N directly, and the clamps only have to resist what is left: forces when the cutter exits, a component that tries to lift the part, and vibration. The same part with the same clamps goes from fragile to robust by changing the force path, not the clamp size.</p>
+          <p>This is a single-direction, static, illustrative check. A real fixture also has moments about the clamps, forces that rotate as the cutter moves round, dynamic forces, part distortion under clamp load, and the builder's own rules. Carr Lane's guidance works through both a friction-only example and a stop-based example with free-body diagrams.</p>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Signals</span><h2 class="ops-title">Hardware, signal, decision, consequence</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Hardware</th><th scope="col">Signal</th><th scope="col">What the logic decides</th><th scope="col">If it is wrong</th></tr></thead>
+              <tbody>
+                <tr><td>Motor rotary encoder</td><td>Motor angle → axis position</td><td>Position loop error and velocity command</td><td>Semi-closed: screw growth and backlash pass through unseen</td></tr>
+                <tr><td>Linear scale</td><td>Slide position</td><td>Position loop error, closed on the slide</td><td>Scale contamination or mounting error becomes position error</td></tr>
+                <tr><td>Drawbar / tool clamp sensor</td><td>Clamped / unclamped</td><td>Allow the M06 handshake to complete</td><td>No confirmation should mean an alarm, never cutting</td></tr>
+                <tr><td>Spindle drive</td><td>Torque or current, speed</td><td>Load display, limits, monitoring alarms</td><td>Load rises for many reasons; it cannot say which by itself</td></tr>
+                <tr><td>Fixture clamp pressure switch</td><td>Pressure OK</td><td>Permit cycle start</td><td>Part moves under cut; size and position errors, possible crash</td></tr>
+                <tr><td>Touch probe</td><td>Trigger at contact</td><td>Record position, update offsets or stop</td><td>A wrong probe offset corrects every following part the wrong way</td></tr>
+                <tr><td>Door / guard switch, safety-rated</td><td>Safe state of guard</td><td>Safety function in a safety-rated drive or F-PLC: e.g. STO or safely limited speed</td><td>A safety matter, validated under functional-safety standards, not ordinary PLC logic</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="ops-meta">The rows are typical examples. Which signals exist, what they are called and how they interlock are set by each machine builder and site, and are documented in that machine's manuals.</p>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Using spindle load</span><h2 class="ops-title">Detect, block, correct, adapt: four different promises</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Rung</th><th scope="col">What it does</th><th scope="col">What it needs</th><th scope="col">What it cannot do</th></tr></thead>
+              <tbody>
+                <tr><td>Detect</td><td>Raise an alarm when load leaves a band (breakage, missing tool, air cut)</td><td>A learned or set band per tool and operation</td><td>Say why the load changed</td></tr>
+                <tr><td>Block</td><td>Stop the next part or tool from starting</td><td>An interlock to the cycle start</td><td>Recover the part already cut</td></tr>
+                <tr><td>Correct</td><td>Change an offset or a tool after measurement</td><td>A probe or gauge, and a rule for the offset</td><td>Fix errors the measurement never sees</td></tr>
+                <tr><td>Adapt</td><td>Change feed during the cut to hold a target load</td><td>A fast, trusted load signal and limits</td><td>Tell wear from a harder lot from extra stock</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Power is proportional to a<sub>e</sub>·a<sub>p</sub>·v<sub>f</sub>·k<sub>c</sub>, so a 25% rise could be wear (k<sub>c</sub> up), a harder lot (k<sub>c</sub> up) or more stock (a<sub>e</sub> up). Context is what separates them. A rise that resets at each tool change points to wear. A step at a lot change points to material. If probing shows extra stock, the allowance went up. The Python practice set shows the trap: if one tool runs a whole campaign during which the material slowly hardens, "parts on this tool" and "campaign drift" are the same column, and no amount of data separates them. Changing the tool every 40 parts breaks the tie. The fix is the design of the run, not a cleverer model.</p>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Check your understanding</span><h2 class="ops-title">Predict before you click</h2></div>
+          </div>
+<div class="lesson-prose">          <div class="lesson-think">
+            <h3 class="ops-heading">A ballbar test after warm-up shows 2 µm circularity, yet bore positions on the first hot parts are 17 µm off in X. What fits best?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The ballbar is reporting what it measures: the shape of the circle about its own centre.">The ballbar is broken</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Preset 8 shows it: 1.4 µm centred circularity and a 17.3 µm centre shift. Check a position test or probe a reference, and compare with a linear scale or thermal compensation.">The X screw has grown on a semi-closed axis. The circle stayed round but moved, and centring the ballbar data hides that</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Backlash makes steps at the reversal points, which a ballbar shows clearly. It does not move the whole circle.">Backlash</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A circle test shows an oval on the diagonal. Run clockwise, the oval swings by about 90°. Run counter-clockwise again, it swings back. Which is more likely?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Haas's interpretation guide notes that a squareness oval stays at the same angle for both directions and does not change with feed.">Squareness error between X and Y</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. A lag difference changes which diagonal is long when the direction reverses. Haas quantifies it as the time one axis leads the other. Here it is 1.75 ms for a 5% gain difference.">Servo mismatch: one axis lags the other</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Uniform growth along one axis makes a slightly stretched circle along that axis, and a centre shift, not a direction-dependent oval.">Thermal growth</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Spindle load on a roughing operation creeps up 25% over 40 parts. A colleague says the tool is worn and should be changed earlier. What do you check first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A harder lot and extra stock raise load by exactly the same amount in the power formula.">Nothing; rising load always means wear</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. These three pieces of context separate the causes. If the tool ran the whole lot, the data may not be able to separate them at all; then change the tool mid-lot once to break the tie.">Whether the rise resets at tool changes, whether it lines up with a lot change, and what the probe says about stock</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That may hide the symptom, but you still won't know the cause, and wear will keep progressing.">Lower the feed</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A planner moves a roughing cut from 1000 rpm to 250 rpm, keeping the same table feed so the metal removal rate and power are unchanged. What happens on this 15 kW, 1500 rpm-base spindle?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Power = torque × speed. At a quarter of the speed the same power needs four times the torque.">Nothing; the same power means the same load</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Below base speed the limit is torque. Preset 2 shows load at 125%.">It needs 114.6 N m of cutting torque against 95.5 N m available, and overloads</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Each tooth now takes a chip four times as thick, so the force per tooth goes up.">It is easier because the cutter turns slower</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div></div>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>Each axis is a linear model with one velocity-loop lag. Real drives also have friction (which gives stick-slip and reversal spikes), current limits, jerk and acceleration limits, filters and interpolation effects. Measured plots differ from these.</li>
+            <li>Geometry is ideal: no squareness, straightness or pitch error, and no structural bending under the cutting force. A ballbar measures several of these at once, so its software needs a model to split them up.</li>
+            <li>Thermal growth here is one uniform screw temperature. Real machines heat unevenly: spindle, column, bed and the part itself. A linear scale does not see spindle growth or the part warming.</li>
+            <li>k<sub>c</sub> is held fixed. In practice it depends on chip thickness, tool geometry, wear and material condition, and catalogue values apply under stated conditions.</li>
+            <li>Drag, efficiency and auxiliary power are invented round numbers. Measure input power at idle and at constant speed, and separately during acceleration (the motor also has to speed up the spindle's inertia), before you trust a power budget.</li>
+            <li>The clamp check is a one-direction static example. It is not a fixture design method.</li>
+            <li>Signal names, sequences and interlocks vary by machine builder and control. Safety functions are designed and validated under functional-safety standards by the people responsible for the machine.</li>
+          </ul>
+        </div>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, numpy only, about a second. It simulates both axes, fits the circle the way ballbar software does, checks the results against the frequency-response formula, works through the thermal and spindle numbers, and runs the identifiability experiment. Educational model only.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/cnc-inside-exercise.py" download="cnc-inside-exercise.py">Download cnc-inside-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 cnc-inside-exercise.py</code> · numpy · about 1 s</span>
+          </div>
+          <p>Lines it printed when this lesson was written:</p>          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Straight line, 2000 mm/min, K<sub>v</sub> 30</td><td>feedforward 0: 1111.1 µm · 0.8: 222.2 µm · 1.0: 0.0 µm</td></tr>
+                <tr><td>2</td><td>Circle, matched axes, no feedforward</td><td>size −18.89 µm (frequency response −18.75 µm) · circularity 0.00 µm</td></tr>
+                <tr><td>2</td><td>5% Y gain mismatch, no feedforward / full feedforward</td><td>58.39 µm / 0.30 µm circularity</td></tr>
+                <tr><td>2</td><td>10 µm backlash: none / compensated / gap 14 µm with 10 µm comp / linear scale</td><td>10.00 / 6.46 / 9.68 / 8.90 µm circularity</td></tr>
+                <tr><td>2</td><td>X screw +5 K, semi-closed / linear scale</td><td>centre shift 17.25 µm / 0.00 µm</td></tr>
+                <tr><td>4</td><td>Roughing / 250 rpm / finishing</td><td>load 32.0% / 125.0% / 7.1% · cutting share of input 74% / 75% / 10%</td></tr>
+                <tr><td>6</td><td>Wear vs hardness drift, one tool for 120 parts</td><td>not identifiable: design matrix rank 3 &lt; 4</td></tr>
+                <tr><td>6</td><td>Same, tool changed every 40 parts</td><td>wear +0.590 ± 0.031 %/part (true 0.600) · drift +10.7 ± 1.2% (true 10.0)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>In <code>axis_run</code>, find the two lines that differ between semi-closed and closed loop. Why does backlash compensation only apply to the semi-closed case?</strong>
+              <details><summary>Answer</summary><p><code>fb</code> (feedback is the motor or the table) and <code>target</code> (the commanded position, with or without the half-gap offset). With a linear scale the loop already drives the table to the setpoint, so adding a backlash offset would push the table past it.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Double the feed to 4000 mm/min in Part 2's first case. What happens to the size error?</strong>
+              <details><summary>What you should see</summary><p>About four times larger, because it scales with v². The run gives −75.3 µm against −74.7 µm from the frequency response. This is why circle tests are run at stated feeds, and why the size error is a feed-dependent dynamic effect, not geometry.</p></details></li>
+            <li><span class="ops-label">Task 3 · Break it</span><strong>Set <code>x_fixed=0.0</code> in the thermal case. What happens to the centre shift, and why?</strong>
+              <details><summary>What you should see</summary><p>It goes to about zero, and only the 1.4 µm stretch remains, because the circle is now centred on the screw's fixed bearing. Growth is proportional to the distance from that bearing, which is why the same warming gives different errors at different table positions (Part 3).</p></details></li>
+            <li><span class="ops-label">Task 4 · Build</span><strong>In Part 6, add a third design: one tool for all 120 parts, but measure each lot's hardness and add it as a column. Can you now estimate wear?</strong>
+              <details><summary>Check yourself</summary><p>Yes, as long as the measured hardness actually tracks the drift and is measured precisely enough. You have replaced an experiment (changing the tool) with a measurement. Either works; doing neither leaves the question unanswerable, however much data you collect.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Reading a real ballbar report</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the CNC machine inside out lesson: each diagnostic term (backlash, reversal spikes, squareness, servo mismatch, scaling) and what physical cause it points to">Copy prompt</button></li>
+            <li><span>Thermal error compensation</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the CNC machine inside out lesson: how machine builders model spindle and structure growth from temperature sensors, and how to validate it">Copy prompt</button></li>
+            <li><span>Drive tuning basics</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the CNC machine inside out lesson: velocity loop bandwidth, feedforward, jerk limits and why tuning one axis changes contouring">Copy prompt</button></li>
+            <li><span>Fixture force analysis</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the CNC machine inside out lesson: a full free-body diagram with moments and rotating milling forces">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>One axis.</strong> Position error e = x<sub>ref</sub> − x<sub>fb</sub> (mm). Velocity command v<sub>c</sub> = K<sub>v</sub>·e + k<sub>ff</sub>·v<sub>ref</sub> (mm/s), where K<sub>v</sub> is in 1/s and k<sub>ff</sub> is between 0 and 1. The velocity loop follows as a first-order lag: τ<sub>v</sub>·dv/dt = v<sub>c</sub> − v, and position integrates velocity.</p>
+            <p><strong>Steady lag.</strong> At constant v<sub>ref</sub>, v = v<sub>c</sub> = v<sub>ref</sub>, so e = (1 − k<sub>ff</sub>)·v<sub>ref</sub> ÷ K<sub>v</sub>. This is exact for this model and only for it.</p>
+            <p><strong>Circle.</strong> A circle at angular rate ω = v/R is a sine on each axis. The closed loop transfer function from reference to position is G(s) = (K<sub>v</sub> + k<sub>ff</sub>s) ÷ (τ<sub>v</sub>s² + s + K<sub>v</sub>). With matched axes, both are scaled by |G(jω)| and delayed equally, so the circle stays round with radius R·|G(jω)|. For k<sub>ff</sub> = 0 and small ω, R(1 − |G|) ≈ v²(1 − 2K<sub>v</sub>τ<sub>v</sub>) ÷ (2RK<sub>v</sub>²).</p>
+            <p><strong>Mismatch.</strong> If the axes have different phase lags φ<sub>x</sub> and φ<sub>y</sub>, the path becomes an ellipse with its axes on the diagonals. Its out-of-roundness is about R·|φ<sub>x</sub> − φ<sub>y</sub>|. At low frequency φ ≈ ω/K<sub>v</sub>, so it is about v·|1/K<sub>vx</sub> − 1/K<sub>vy</sub>|.</p>
+            <p><strong>Backlash.</strong> The table follows the motor only when the motor is more than b/2 from it: if x<sub>m</sub> − x<sub>t</sub> &gt; b/2 then x<sub>t</sub> = x<sub>m</sub> − b/2, and symmetrically. Compensation adds ±c/2 to the motor command according to direction.</p>
+            <p><strong>Thermal growth.</strong> With the screw fixed at x<sub>0</sub> and uniformly ΔT warmer, true position = x<sub>0</sub> + (x<sub>nominal</sub> − x<sub>0</sub>)(1 + αΔT), with α ≈ 11.5 × 10⁻⁶ 1/K for steel.</p>
+            <p><strong>Spindle.</strong> v<sub>f</sub> = f<sub>z</sub>·z·n (mm/min). P<sub>c</sub> = a<sub>e</sub>a<sub>p</sub>v<sub>f</sub>k<sub>c</sub> ÷ (60 × 10⁶) (kW). M = P·30 × 10³ ÷ (πn) (N m, with P in kW and n in rpm). Available torque: T<sub>rated</sub> = P<sub>rated</sub> ÷ ω<sub>base</sub> below base speed, and P<sub>rated</sub> ÷ ω above it. Shaft power = P<sub>c</sub> + drag. Input power = shaft ÷ η + auxiliaries. Acceleration adds J·ω·dω/dt, which this page leaves out.</p>
+            <p><strong>Identifiability.</strong> Fit log P = β<sub>0</sub> + β<sub>w</sub>·(parts on this tool) + β<sub>h</sub>·(campaign position) + log(a<sub>e</sub>/40) + noise. If the two regressors are identical, the design matrix loses rank and β<sub>w</sub> and β<sub>h</sub> are not separately estimable. Only their sum is.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://www.heidenhain.us/wp-content/uploads/2022/07/TI_Machining_Accuracy_of_Machine_Tools_ID635399_en.pdf">Heidenhain, Technical Information: Machining Accuracy of Machine Tools (PDF)</a>. Semi-closed vs closed-loop feed axes, and the statement that 1 K of ballscrew warming can give positioning errors up to 10 µm over 1 m in semi-closed operation. Written by an encoder maker.</li>
+            <li><a href="https://www.renishaw.com/resourcecentre/download/--144081?userLanguage=">Renishaw application note: The effect of heat on ballscrew accuracy in a CNC machine tool (PDF)</a>. One vertical machining centre tested both ways: about 15 µm change after one part and about 120 µm after 50 parts semi-closed, within 15 µm fully closed. A single test, by a scale maker, on one machine.</li>
+            <li><a href="https://www.renishaw.com/en/ballbar-testing-explained--6818">Renishaw: Ballbar testing explained</a>. What a circular test measures and how it is used to diagnose machine errors.</li>
+            <li><a href="https://haascnc.com/service/troubleshooting-and-how-to/how-to/renishaw-ballbar-test---plot-interpretation---mills.html">Haas: Renishaw ballbar test, plot interpretation (mills)</a>. Backlash as equal steps largely independent of feed; feed-dependent reversal spikes; servo mismatch as an oval from mismatched loop gains; squareness as an oval that keeps its angle in both directions.</li>
+            <li><a href="https://www.sandvik.coromant.com/en-us/knowledge/machining-formulas-definitions/milling-formulas-definitions">Sandvik Coromant: Milling formulas and definitions</a>, with the <a href="https://cdn.sandvik.coromant.com/files/sitecollectiondocuments/services/metal-cutting-e-learning/formulas-and-definitions/formulas-and-deinitions-for-milling-metric-enu.pdf">metric formula sheet (PDF)</a>. Table feed, metal removal rate, net power and torque, as used above. The page notes that k<sub>c</sub> is found from average chip thickness.</li>
+            <li><a href="https://www.carrlane.com/engineering-resources/fixture-design-principles/locating-clamping-principles">Carr Lane: Locating and clamping principles</a>. Twelve degrees of freedom; 3-2-1 location fixing nine of them with clamps holding the rest; locators should resist cutting forces; friction-only and stop-based clamping-force examples.</li>
+            <li><a href="https://linuxcnc.org/docs/stable/html/config/iov2.html">LinuxCNC: I/O Control V2</a>. A public, open-source example of the tool-change handshake: <code>tool-change</code> is raised when a change is requested and <code>tool-changed</code> must be driven true when it is complete.</li>
+            <li><a href="https://cache.industry.siemens.com/dl/files/175/109994175/att_1339396/v1/ONE_SI_commis_man_0725_en-US.pdf">Siemens SINUMERIK ONE Safety Integrated commissioning manual, 07/2025 (PDF)</a>. One builder's description of safety functions such as Safe Torque Off, Safe Operating Stop and Safely-Limited Speed, implemented in the drive and a fail-safe PLC program.</li>
+            <li><a href="https://www.renishaw.com/en/in-process-control--14159">Renishaw: In-process control</a>. In-cycle probing to update offsets and program flow for effects such as thermal drift, deflection and tool wear.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Interpolator</strong></td><td>Turns the programmed path and feed into position setpoints for each axis at a fixed rate.</td></tr>
+              <tr><td><strong>Position loop gain K<sub>v</sub></strong></td><td>Commanded velocity per unit of position error, in 1/s; 1 (m/min)/mm = 16.7 1/s.</td></tr>
+              <tr><td><strong>Following error</strong></td><td>Distance between setpoint and measured position at the same instant.</td></tr>
+              <tr><td><strong>Feedforward</strong></td><td>Adding commanded velocity directly so the loop does not need an error to move.</td></tr>
+              <tr><td><strong>Semi-closed loop</strong></td><td>Position loop closed on the motor encoder; the slide is inferred through the screw.</td></tr>
+              <tr><td><strong>Fully closed loop</strong></td><td>Position loop closed on a linear scale on the slide.</td></tr>
+              <tr><td><strong>Backlash</strong></td><td>Lost motion on reversal while the drive crosses a gap.</td></tr>
+              <tr><td><strong>Reversal spike</strong></td><td>A short error at a reversal from friction or loop response; often changes with feed.</td></tr>
+              <tr><td><strong>Servo mismatch</strong></td><td>Different lag on two axes, which turns a circle into an oval.</td></tr>
+              <tr><td><strong>Base speed</strong></td><td>Speed up to which the spindle gives full rated torque; above it, power-limited.</td></tr>
+              <tr><td><strong>Specific cutting force k<sub>c</sub></strong></td><td>Force per unit chip area, N/mm²; depends on material, chip thickness and tool condition.</td></tr>
+              <tr><td><strong>3-2-1 location</strong></td><td>Six locators fixing nine degrees of freedom; clamps hold the part against them.</td></tr>
+              <tr><td><strong>Safety function</strong></td><td>Safety-rated function such as Safe Torque Off, implemented and validated separately from ordinary PLC logic.</td></tr>
+              <tr><td><strong>Touch probe</strong></td><td>Spindle probe that triggers on contact so the control can record a position.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <span></span>
+          <a class="ops-btn ops-btn--secondary" href="chatter-stability-lobes.html">Next: Chatter and stability lobe diagrams →</a>
+        </nav>
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-11-10</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the CNC machine inside out lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/cnc-sim.js"></script>
+</body>
+</html>
