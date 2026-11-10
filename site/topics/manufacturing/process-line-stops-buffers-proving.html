@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Process lines: stops, buffers, proving · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/process-line-stops-buffers-proving">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Process lines: stops, buffers, proving</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Process lines: stops, buffers, blocking, and proving a new machine</h1>
+        <div class="ops-meta">Cycle vs takt, MTTF and MTTR, rigid links vs buffers, exact two-station model, blocking and starving without double counting, PLC handshakes vs safety functions, OEE, and what acceptance tests can prove · About 30 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">process lines</span>
+          <span class="ops-tag">buffers</span>
+          <span class="ops-tag">MTTR / MTTF</span>
+          <span class="ops-tag">OEE</span>
+          <span class="ops-tag">commissioning</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">A line's output is set by how its stops interact, not by each machine's uptime alone: a buffer only covers a stop it can outlast, so two lines with the same 90% machines can ship very different numbers, and a new machine is "proved" only for the conditions its acceptance tests actually exercised.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Two people pass bricks along a wall, with a crate between them. When the first one stops to tie a shoe, the second keeps laying bricks from the crate. If the first one stops for a whole tea break, the crate empties and the second one stands idle too. A bigger crate helps with shoelaces long before it helps with tea breaks. The analogy breaks in two places. This lesson's model assumes a waiting machine does not move closer to its next failure: true of load-driven wear (tools, spindles, ballscrews), but not of leaks, electronics or ageing, which happen idle or not. And a stop on a real line can also make bad parts, not only fewer.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Follow one part along a two-station line: a turning centre feeding a grinder through a short conveyor. Every claim below is about this kind of line, with the assumptions named.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Cycle, takt and rate are three different clocks.</strong> The <span class="term" data-def="Time one station takes to finish one part when it is running and has a part to work on. Measured in seconds or minutes per part.">cycle time</span> is the station's own beat while running. <span class="term" data-def="Available production time divided by customer demand, in time per part. It is the pace demand asks for, not a property of any machine.">Takt time</span> is the pace demand asks for: available time ÷ parts needed. A line can run a 60 s cycle against a 75 s takt and still miss demand, because stops, slow cycles and scrap all happen between the cycle and the shipped part. Keep the units straight: cycle and takt are time per part; output is good parts per hour.</li>
+            <li><span class="ops-label">Step 2</span><strong>A stop has two numbers, not one.</strong> Each station runs for a while and then stops. The average running time between stops is the <span class="term" data-def="Mean time to failure: the average working time between the end of one repair and the next failure. In this lesson it is counted in working time only, so a station that is waiting does not use it up.">MTTF</span>; the average length of a stop is the <span class="term" data-def="Mean time to repair: the average time from a station stopping until it can run again, including waiting for a technician and parts, not only the hands-on fix.">MTTR</span>. A station alone produces a fraction e = MTTF ÷ (MTTF + MTTR) of its ideal rate. 18 min running then 2 min stopped gives e = 0.9; so does 180 min then 20 min. Same 0.9, very different line behaviour, as the next steps show. Some plants say MTBF for the first number; check which convention a report uses before comparing.</li>
+            <li><span class="ops-label">Step 3</span><strong>Rigidly linked stations stop together.</strong> With no space between two stations, a part can only move when both are up. When station 1 is down, station 2 is <span class="term" data-def="Up and ready, but with no part to work on because the station upstream (or the buffer before it) has nothing to give.">starved</span>; when station 2 is down, station 1 is <span class="term" data-def="Up and finished, but unable to pass its part on because the station or buffer downstream has no room.">blocked</span>. A waiting machine is not cutting, so its load-driven failure modes (tool, spindle and axis wear) do not progress while it waits. The model in this lesson assumes every failure is like that, an <span class="term" data-def="A failure that can only happen while the machine is working. Idle (blocked or starved) time does not bring the next failure closer.">operation-dependent failure</span>. Real machines also fail or age while idle (a hydraulic leak, a controller fault), which pushes output towards the other case below. Under the assumption, Buzacott's formula, which treats time as continuous with at most one station down at a time, gives the pair's output as 1 ÷ (1 + MTTR₁/MTTF₁ + MTTR₂/MTTF₂) of the ideal rate: 49.09/h here. The exact answer for this page's one-minute step model, where both stations can fail in the same minute, is 49.10/h for 20-minute stops and 49.26/h for 2-minute stops, so the formula is a close approximation, not the exact result. If instead each station fails on its own clock whether working or not, output is e₁ × e₂ of the ideal rate (48.60/h): the probability that both are up.</li>
+            <li><span class="ops-label">Step 4</span><strong>A buffer lends time, measured in parts.</strong> A <span class="term" data-def="Space between two stations where finished parts can wait: a conveyor section, a rack, a chute. Its size N is a number of parts; N parts at a 1-minute cycle is about N minutes of cover.">buffer</span> of N parts lets the downstream station keep working for about N cycles while upstream is down, and lets upstream keep working while downstream is down and the buffer fills. A 10-part buffer at a 1-minute cycle covers stops shorter than about 10 minutes, and only if it was full when the stop began. Against 2-minute stops that is plenty; against 20-minute stops most of each stop leaks through as lost output.</li>
+            <li><span class="ops-label">Step 5</span><strong>Count each lost minute once.</strong> Give every station, every minute, exactly one state: working, down, blocked or starved. Lost output at the last station is its own down time plus its starved time. Station 1's down time is already inside station 2's starved time whenever the buffer ran dry, so adding it again double-counts the same minutes. A second effect: a blocked station cannot fail, so the measured down fraction (9.3% in the practice run) is lower than the 10% the MTTF/MTTR pair suggests.</li>
+            <li><span class="ops-label">Step 6</span><strong>Logic and interlocks turn signals into stops.</strong> Stations hand parts on through signals: part present, clamped, cycle done, unload clear. A <span class="term" data-def="A check before a station starts its cycle: the part ID (often a 2D code) is read and the station only starts if the part record shows it passed the earlier operations.">traceability gate</span> refuses to start a cycle on a part whose record is missing or failed. That logic usually lives in the <span class="term" data-def="Programmable logic controller: an industrial computer that scans inputs (sensors, buttons, codes), runs logic, and sets outputs (valves, motors, lights) many times a second. Programmed in languages defined by IEC 61131-3, such as ladder diagram.">PLC</span>. Guard doors, light curtains and emergency stops are different: they belong to <span class="term" data-def="Functions whose failure could hurt someone, such as stopping motion when a guard opens. They are designed, built and validated as safety-related parts of the control system to standards such as ISO 13849-1, not as ordinary PLC logic.">safety functions</span> built to safety standards. Both kinds create stops, and both show up in your downtime log as different reasons.</li>
+            <li><span class="ops-label">Step 7</span><strong>Proving a machine means testing named conditions.</strong> Before a new machine joins the line, buyer and builder run tests. A dry cycle with no cutting exercises motions, tool changes, transfers, alarms and leaks. A <span class="term" data-def="A short-term study: parts made consecutively on one machine under controlled conditions (one setup, one material lot, one operator), then measured. Reported as Cm/Cmk (ISO 22514-3 calls them Pm/Pmk).">machine capability study</span> on real cutting shows short-term spread and centring. A cold-start first part shows whether the machine holds size before it has warmed up. Each test proves only what it exercised: a dry run cannot show that the machine holds size while cutting, and 50 consecutive parts from one warm morning cannot show tool wear or a new material lot.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Where the minutes go</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    S1["Station 1"] --> B["Buffer N"]
+    B --> S2["Station 2"]
+    S2 --> G["Trace gate"]
+    G --> OUT["Good parts"]
+    G --> REJ["Reject lane"]
+    S1 -. down .-> B
+    B -. empty .-> S2
+    class B accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The buffer is the only thing that stops station 1's stop from becoming station 2's stop. The gate turns a missing or failed record into a reject or a held part, which is lost good output even when every machine is running.</p>
+        </section>
+        <section class="ops-section lesson-widget" aria-labelledby="line-sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Educational model only</span><h2 class="ops-title" id="line-sim-title">Try it: two stations, one buffer</h2></div>
+          </div>
+          <p class="lesson-lead">Both stations have a 1-minute cycle (60 parts/h ideal). Station 1 is never short of raw parts; station 2 never waits for space. Stops follow the operation-dependent rule with memoryless (geometric) stop lengths. The top chart is the exact long-run output from solving this model's Markov chain, so it has no random noise. The strip below is one seeded 8-hour shift after a 24-hour warm-up, to show what the minutes look like. All parameters are illustrative.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-line-preset="rigid" aria-pressed="true">1 · Rigid pair, 20-min stops</button>
+            <button type="button" class="ops-chip" data-line-preset="buffer" aria-pressed="false">2 · Add a 10-part buffer</button>
+            <button type="button" class="ops-chip" data-line-preset="short" aria-pressed="false">3 · Same 0.9, 2-min stops</button>
+            <button type="button" class="ops-chip" data-line-preset="vlong" aria-pressed="false">4 · Same 0.9, 1-hour stops</button>
+            <button type="button" class="ops-chip" data-line-preset="vlongbig" aria-pressed="false">5 · 1-hour stops, 60-part buffer</button>
+            <button type="button" class="ops-chip" data-line-preset="mttr" aria-pressed="false">6 · Station 1: halve MTTR</button>
+            <button type="button" class="ops-chip" data-line-preset="mttf" aria-pressed="false">7 · Station 1: double MTTF</button>
+          </div>
+          <canvas class="lesson-chart" id="line-curve" role="img" aria-label="Exact long-run output in parts per hour against buffer size, with the current buffer marked"></canvas>
+          <canvas class="lesson-chart" id="line-trace" role="img" aria-label="One simulated 8-hour shift: state of each station and buffer level over time"></canvas>
+          <p class="ops-meta">Strip colours: faint accent = working, amber = blocked (station 1) or starved (station 2), red = down. The line under the strips is the buffer level.</p>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="line-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="line-kpis"></div>
+          <div class="lesson-slider"><label for="line-n">Buffer size N</label><input id="line-n" type="range" min="0" max="120" step="1" value="0"><output for="line-n" id="line-n-out"></output></div>
+          <div class="lesson-slider"><label for="line-mttf1">Station 1 MTTF</label><input id="line-mttf1" type="range" min="10" max="600" step="2" value="180"><output for="line-mttf1" id="line-mttf1-out"></output></div>
+          <div class="lesson-slider"><label for="line-mttr1">Station 1 MTTR</label><input id="line-mttr1" type="range" min="1" max="90" step="1" value="20"><output for="line-mttr1" id="line-mttr1-out"></output></div>
+          <div class="lesson-slider"><label for="line-mttf2">Station 2 MTTF</label><input id="line-mttf2" type="range" min="10" max="600" step="2" value="180"><output for="line-mttf2" id="line-mttf2-out"></output></div>
+          <div class="lesson-slider"><label for="line-mttr2">Station 2 MTTR</label><input id="line-mttr2" type="range" min="1" max="90" step="1" value="20"><output for="line-mttr2" id="line-mttr2-out"></output></div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show (numbers checked by running the model)</div>
+            <ul>
+              <li><strong>1 · Rigid pair:</strong> each station alone would make 54.0/h. Linked rigidly they make <strong>49.10/h</strong>, matching Buzacott's formula 1 ÷ (1 + 2 × 20/180) × 60 = 49.09/h to rounding.</li>
+              <li><strong>2 · 10-part buffer:</strong> only <strong>50.04/h</strong>. Ten minutes of cover against 20-minute stops recovers about 19% of the gap to 54.</li>
+              <li><strong>3 · 2-minute stops, same 0.9:</strong> the same buffer now gives <strong>52.84/h</strong> and recovers about 75% of the gap. Nothing about either machine's uptime changed; only how long each stop lasts.</li>
+              <li><strong>4 · 1-hour stops:</strong> 49.45/h. The buffer barely matters.</li>
+              <li><strong>5 · 1-hour stops, 60-part buffer:</strong> 50.73/h. Even six times the buffer only recovers about a third of the gap, because most stops still outlast an hour of cover.</li>
+              <li><strong>6 vs 7 · two ways to lift station 1 from 0.900 to 0.947:</strong> with no buffer both give exactly 51.44/h. With the 10-part buffer, halving MTTR gives <strong>52.35/h</strong> and doubling MTTF gives <strong>52.10/h</strong>. Same availability, different output, because shorter stops are the kind a buffer can absorb. The gap is small, so the practice script also checks it by simulation: over 40 seeded runs of 60 days, with the same random numbers for both designs, the difference is +0.28 ± 0.07 parts/h (95% interval), clear of zero.</li>
+            </ul>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">Four calculations you can do on paper</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Question</th><th scope="col">Working</th><th scope="col" class="num">Answer</th></tr></thead>
+              <tbody>
+                <tr><td>Rigid pair: output with operation-dependent failures</td><td>MTTR/MTTF = 20/180 = 0.111 per station. 1 ÷ (1 + 0.111 + 0.111) = 0.818. × 60 parts/h</td><td class="num">49.1 parts/h</td></tr>
+                <tr><td>Same pair if each failed on its own clock (time-dependent)</td><td>Both up = 0.9 × 0.9 = 0.81. × 60</td><td class="num">48.6 parts/h</td></tr>
+                <tr><td>How often does a 20-min-average stop outlast a full 10-part buffer?</td><td>Memoryless stop: chance it is still going after 10 one-minute steps = (1 − 1/20)¹⁰</td><td class="num">0.60</td></tr>
+                <tr><td>Same question for 2-min-average stops</td><td>(1 − 1/2)¹⁰</td><td class="num">0.001</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>What the third and fourth rows mean on the floor.</strong> Six in ten long stops drain even a full buffer and starve the grinder; almost no short stop does. That is why the 10-part buffer is worth 3.6 parts/h against 2-minute stops and under 1 part/h against 20-minute stops, at the same 90% uptime. Size a buffer in minutes of the stops you actually have, not in parts per hour of the machines.</p>
+          <p><strong>One shift of OEE, with every denominator named.</strong> These are illustrative numbers.</p>          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Quantity</th><th scope="col">Working</th><th scope="col" class="num">Value</th></tr></thead>
+              <tbody>
+                <tr><td>Planned production time</td><td>480 min shift − 30 min planned break</td><td class="num">450 min</td></tr>
+                <tr><td>Run time</td><td>450 − 45 min of stops</td><td class="num">405 min</td></tr>
+                <tr><td>Availability</td><td>run time ÷ planned production time = 405 ÷ 450</td><td class="num">0.900</td></tr>
+                <tr><td>Performance</td><td>(ideal cycle 1 min × 380 parts) ÷ 405 min</td><td class="num">0.938</td></tr>
+                <tr><td>Quality</td><td>370 good ÷ 380 made</td><td class="num">0.974</td></tr>
+                <tr><td>OEE</td><td>0.900 × 0.938 × 0.974 (equals 370 × 1 min ÷ 450 min)</td><td class="num">0.822</td></tr>
+                <tr><td>Takt</td><td>450 min ÷ 360 parts demanded</td><td class="num">75 s per part</td></tr>
+                <tr><td>Good-output rate vs demand</td><td>370 ÷ 7.5 h against 360 ÷ 7.5 h</td><td class="num">49.3 vs 48.0 per hour</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Spare capacity.</strong> If the customer pulls 30 parts/h and your line's long-run efficiency is 0.90, the line must be able to run at 30 ÷ 0.90 = 33.3 parts/h while running. The cycle time has to beat takt by the margin your stops eat.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Accounting</span><h2 class="ops-title">Counting lost time once</h2></div>
+          </div>
+          <p>From the practice script: long stops (MTTF 180 min, MTTR 20 min) on both stations, a 10-part buffer, 20 seeded replications of 30 days after one day of warm-up. Each station-minute has exactly one state.</p>          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Station</th><th scope="col" class="num">Down</th><th scope="col" class="num">Working</th><th scope="col" class="num">Blocked or starved</th><th scope="col" class="num">Sum</th></tr></thead>
+              <tbody>
+                <tr><td>1 (never starved)</td><td class="num">0.093</td><td class="num">0.833</td><td class="num">0.074 blocked</td><td class="num">1.000</td></tr>
+                <tr><td>2 (never blocked)</td><td class="num">0.093</td><td class="num">0.833</td><td class="num">0.074 starved</td><td class="num">1.000</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Read it like this.</strong> Station 2 lost 0.093 + 0.074 = 16.7% of its time, so it made 83.3% of 60 = 50.0 parts/h, matching the exact 50.04/h. Station 1's 9.3% down time is the cause of most of station 2's starving. Adding it on top would claim 26% losses for a line that lost 16.7%. When you attribute losses, pick one reference station (usually the last one, or the bottleneck), count its own down, starved and blocked time, and then trace each starved or blocked minute back to the neighbour that caused it.</p>
+          <p><strong>Why down is 9.3%, not 10%.</strong> A blocked station is not working, so under operation-dependent failures it cannot fail. Station 1 spent 7.4% of its time blocked, so it fails a little less often than its MTTF alone suggests. If your log shows down time below 1 − e, check whether the machines spend time blocked or starved before concluding they became more reliable.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Signals</span><h2 class="ops-title">Handshakes, gates and safety stops</h2></div>
+          </div>
+          <p>Each station runs a small sequence that waits for signals before it moves. The diagram is an educational outline of one station's cycle. It is not a PLC program, and a real cell has many more steps, fault branches and timers.</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+stateDiagram-v2
+    [*] --> Waiting
+    Waiting --> Loaded: part present
+    Loaded --> Checked: code read OK
+    Loaded --> Reject: record missing
+    Checked --> Cycling: clamp confirmed
+    Cycling --> Done: cycle complete
+    Done --> Waiting: unload clear
+    Cycling --> Fault: alarm
+            </pre>
+          </figure>
+          <p class="lesson-caption">Every arrow is a condition the logic waits for. A station that is "up" can still sit in Waiting (starved), in Done because unload is not clear (blocked), or in Reject. That is why "machine is up" and "machine is making good parts" are different signals.</p>          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Signal</th><th scope="col">Comes from</th><th scope="col">Logic does</th><th scope="col">Kind of logic</th><th scope="col">Consequence on the line</th></tr></thead>
+              <tbody>
+                <tr><td>Part present</td><td>Proximity sensor at the load position</td><td>Allows the clamp step</td><td>Standard PLC logic</td><td>Missing signal looks like starving even if a part is there</td></tr>
+                <tr><td>Clamp confirmed</td><td>Pressure switch or position sensor on the fixture</td><td>Allows cycle start</td><td>Standard PLC logic (machine-protecting)</td><td>A failed switch stops the station; a wrongly bypassed one risks a crash</td></tr>
+                <tr><td>Code read and record OK</td><td>2D-code reader plus the traceability database</td><td>Starts the cycle or routes the part to reject</td><td>Standard logic plus an IT system</td><td>Database or reader outage becomes a line stop or a pile of held parts</td></tr>
+                <tr><td>Guard door closed and locked</td><td>Safety-rated interlock switch</td><td>Permits hazardous motion</td><td>Safety function, designed and validated to a standard such as ISO 13849-1</td><td>Must never be bypassed to recover output; opening it stops motion by design</td></tr>
+                <tr><td>Emergency stop</td><td>Safety-rated e-stop circuit</td><td>Removes energy from motion</td><td>Safety function</td><td>A stop with a cause to log, not an availability problem to tune away</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Why the split matters for anyone adding software to a line.</strong> Standard logic decides whether a good, traceable part can move on; a mistake there loses output or lets a bad part through. Safety functions decide whether motion is allowed near people; they are engineered, verified and changed under a separate discipline. Advice software can read both kinds of signal, but changing either is a controls-engineering decision made on site, not something to automate from a dashboard.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Proving</span><h2 class="ops-title">What each acceptance test can and cannot show</h2></div>
+          </div>
+          <p>The tests below are an <strong>illustrative</strong> commissioning outline. Real acceptance plans are agreed between the machine builder, the buyer and often the buyer's customer, and differ by part, process, company and contract.</p>          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Test</th><th scope="col">Conditions you should write down</th><th scope="col">What it exercises</th><th scope="col">What it cannot prove</th></tr></thead>
+              <tbody>
+                <tr><td>Geometry and positioning checks</td><td>Machine levelled, temperature noted, the builder's documented method</td><td>Squareness, straightness and positioning of the axes</td><td>How the machine behaves under cutting load or after hours of running</td></tr>
+                <tr><td>Dry cycle run (no cutting)</td><td>Full program and automation running for an agreed period; alarms, leaks and noises logged</td><td>Axis motions, tool changes, transfers, lubrication, coolant plumbing, alarm handling, reliability of the automation</td><td>Cutting forces, chip handling, tool life, size and surface while cutting</td></tr>
+                <tr><td>Machine capability study</td><td>Consecutive parts from one setup, one tool set, one material lot, warmed-up machine; every part measured in sequence</td><td>Short-term spread and centring on the chosen features (Cm, Cmk)</td><td>Tool wear, lot-to-lot material change, operators, seasons; the long-run process</td></tr>
+                <tr><td>Cold-start first part</td><td>Machine powered off or idle for a stated time (for example overnight), no offset or program changes before the first cycle, first part measured on the same gauge</td><td>Whether size holds before thermal growth settles</td><td>Whether size holds after a tool change or a mid-shift stop of a different length</td></tr>
+                <tr><td>Production capability</td><td>Samples spread over many shifts, tools and lots, after the line is stable</td><td>Long-run spread and centring (Cp/Cpk with within-subgroup σ, Pp/Ppk with overall σ)</td><td>Anything outside the period sampled</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Thresholds depend on who sets them.</strong> One published example: Bosch's quality booklet on machine and process capability asks for at least 50 consecutively made parts (100 preferred) and Cm and Cmk of at least 1.67 under its current internal rule, and notes customers may set different names and limits. The same booklet uses 1.33 as its minimum for long-term process capability. Treat 1.33 and 1.67 as common examples set by a customer or a company rule, not universal law.</p>
+          <p><strong>A 50-part study is a noisy measurement.</strong> The practice script repeats a 50-part study 4,000 times on a simulated process whose true Cpk is 1.33. The middle 90% of the estimates run from <strong>1.13 to 1.61</strong>. For a process whose true Cpk is 1.67, they run from 1.43 to 2.02, and only 52% of studies read 1.67 or more. The NIST handbook notes that capability estimates need about 50 independent values as a minimum and that 100 or more is generally needed. ISO 22514-3 excludes studies with tool wear trends or autocorrelation.</p>
+          <p><strong>Within versus overall spread.</strong> In the same script, a 50-part study taken while the machine warms up drifts by about 8 µm from first to last part. The short-term spread from part-to-part differences is 1.89 µm; the overall standard deviation is 3.01 µm. An index computed with the within-part spread reads 2.30; with the overall spread it reads 1.44. The difference is the warm-up drift. Report which σ you used, and check that the process was stable before calling either number capability. The <a href="statistical-process-control.html">SPC lesson</a> covers control charts and these indices in more depth; the <a href="cnc-machine-inside-out.html">CNC lesson</a> explains where the warm-up drift comes from.</p>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>A forging cell feeding machining.</strong> Die changes and heating stops last tens of minutes; machining stops are often short tool or chip issues. A conveyor buffer sized in parts per hour covers the short machining stops and does almost nothing for a die change. That is the 2-minute versus 20-minute contrast in presets 2 and 3.</p>
+          <p><strong>A heat-treatment furnace in a machining line.</strong> The furnace works in batches and is usually the bottleneck. Upstream buffers decide whether it ever waits. The <a href="bottleneck-scheduling-cp-sat.html">bottleneck scheduling lesson</a> covers how to plan that furnace; this lesson covers why the buffer in front of it needs to be measured in hours of the upstream stops.</p>
+          <p><strong>Reading a downtime report.</strong> When a report adds every machine's down minutes and blocked/starved minutes together, it is counting minutes, not lost parts. Ask which station's output the losses are measured against.</p>
+          <p><strong>Buying a machine.</strong> An acceptance protocol is only as good as the conditions it names. If the cold-start condition is "machine warmed up for one hour", the test is not a cold start.</p>
+        </section>
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>The model has two stations with equal 1-minute cycles, no scrap, no rework loop, no changeovers and no shift breaks. Real lines have unequal cycles and quality losses that interact with buffers; long lines need decomposition methods (Gershwin's notes) or a discrete-event simulation.</li>
+            <li>Stop lengths here are memoryless. Real repair times are often a mix of very short resets and long breakdowns. The practice script shows that changing to fixed-length repairs, at the same mean, raises output by 0.28 ± 0.09 parts/h in one case (paired simulation, 40 runs of 60 days). The time lost to a stop is roughly the part that outlasts the buffer's cover, and memoryless stops include more very long ones. Heavy-tailed real stops can make the effect larger; fit the distribution from your own downtime log.</li>
+            <li>Operation-dependent failures are an assumption. Some failures (a hydraulic leak, a controller fault, a coolant pump) happen whether the machine is working or not.</li>
+            <li>Capability indices assume a stable, roughly normal process with independent parts. Warm-up drift, tool wear and autocorrelated data break that, and the index then measures the drift as much as the machine.</li>
+          </ul>
+        </div>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your two-station line has a 10-part conveyor buffer and loses output. Station 1's stops average 25 minutes. Someone proposes doubling the conveyor to 20 parts. What should you expect?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Buffer value depends on stop length. Twenty minutes of cover against 25-minute average stops still lets most long stops drain it. Expect a small gain; check with the curve.">A large gain: double the buffer, roughly half the losses</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Run the numbers on the curve, and look at the stop-length distribution. Many 25-minute averages hide a few very long breakdowns that no buffer covers.">A modest gain; shortening the stops (or splitting them into short resets and true breakdowns) may be worth more</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Buffers clearly help against stops shorter than their cover; preset 3 recovers about three quarters of the gap.">No gain, buffers never help</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A maintenance report says station 1 was down 9.3% and station 2 was starved 7.4%, so the line lost 16.7% to station 1. Is that right?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Station 2's starved time is the part of station 1's down time the buffer could not cover. Adding both counts the same minutes twice.">Yes, add them</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Measure losses at one reference station and trace each starved or blocked minute to its cause.">No: station 2 lost 16.7% in total (its own down plus starved); trace the starved part to station 1</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="It does whenever the buffer runs dry; that is what starved means.">No: down time never affects other stations</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A new machine passes a 24-hour dry cycle run and a 50-part capability study with Cmk 1.70. In the first week of production, the first part after the night shutdown is out of tolerance. What did the acceptance tests miss?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The study was run on a warm machine. It says nothing about the first part from cold.">Nothing, the machine is capable, the operator must be wrong</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Add a cold-start first-part check with stated conditions, and look at warm-up compensation or a warm-up cycle.">The cold-start condition: neither a dry run nor a warm 50-part study exercises thermal growth from a cold start</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A longer dry run still cuts nothing and still runs warm. It tests different things.">The dry run should have been 48 hours</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, numpy only. It solves the exact model, simulates the same rules with seeded replications and confidence intervals, does the state accounting, the OEE arithmetic and a capability-study experiment. Educational model only.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/line-exercise.py" download="line-exercise.py">Download line-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 line-exercise.py</code> · numpy · about 15 s</span>
+          </div>
+          <p>Lines it printed when this lesson was written:</p>          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Rigid pair, 20-min stops</td><td>product of uptimes 48.60/h · Buzacott 49.09/h · exact chain 49.10/h</td></tr>
+                <tr><td>2</td><td>10-part buffer, three stop lengths at 0.9</td><td>2-min stops 52.84 · 20-min 50.04 · 60-min 49.45 parts/h</td></tr>
+                <tr><td>3</td><td>Simulation vs exact, 20 reps × 30 days</td><td>20-min stops, N=10: 49.99 ± 0.30 vs 50.04 · N=60: 52.01 ± 0.25 vs 52.07</td></tr>
+                <tr><td>4</td><td>Halve MTTR vs double MTTF on station 1</td><td>exact N=0: 51.44 both · N=10: 52.35 vs 52.10 · N=60: 53.72 vs 53.46 · simulated N=10, paired over 40 × 60 days: +0.28 ± 0.07</td></tr>
+                <tr><td>5</td><td>Memoryless vs fixed-length repairs (40 reps × 60 days)</td><td>50.02 ± 0.12 vs 50.30 ± 0.09 parts/h · paired difference +0.28 ± 0.09</td></tr>
+                <tr><td>6</td><td>OEE shift</td><td>A 0.900 · P 0.938 · Q 0.974 · OEE 0.822 · takt 75 s</td></tr>
+                <tr><td>7</td><td>50-part studies, true Cpk 1.33 / 1.67</td><td>5th–95th percentile 1.13–1.61 / 1.43–2.02</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find the step rules in <code>simulate</code> and <code>exact_rate</code>. Why does station 2 move first in each step?</strong>
+              <details><summary>Answer</summary><p>So that a part taken from a full buffer frees space that station 1 can use in the same step. With the opposite order a buffer of size N would behave like N − 1. Both functions use the same order, which is why the simulation agrees with the exact answer.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Change the 'long stops' case to MTTF 90, MTTR 10 (still 0.9). Will the 10-part buffer recover more or less of the gap than with 180/20?</strong>
+              <details><summary>What you should see</summary><p>More. Stops of 10 minutes on average are about the size of the buffer's cover, so far fewer of them drain it. Output with N = 10 is 50.71/h, between the 2-minute (52.84) and 20-minute (50.04) rows.</p></details></li>
+            <li><span class="ops-label">Task 3 · Break it</span><strong>Make failures time-dependent: let an up station fail with probability p every step, working or not. Re-run Part 1 with N = 0.</strong>
+              <details><summary>What you should see</summary><p>The exact chain needs the same change in <code>moves</code>. Output drops to exactly e₁ × e₂ × 60 = 48.60/h, because idle stations now fail too. The difference is small at 0.9 but grows for less reliable machines and long lines.</p></details></li>
+            <li><span class="ops-label">Task 4 · Build</span><strong>Add a third station and a second buffer to <code>simulate</code>. Put the least reliable station in the middle and compare buffer placements with the same total buffer space.</strong>
+              <details><summary>Check yourself</summary><p>Space next to the unreliable station is worth more than space next to reliable ones, and splitting the space evenly is often not the best use of it. You have just met the buffer allocation problem; Gershwin's notes treat it with decomposition.</p></details></li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Decomposition for long lines</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the process line stops buffers proving lesson: how two-machine building blocks approximate a ten-station line, with a worked example">Copy prompt</button></li>
+            <li><span>Stop-length distributions from a real downtime log</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the process line stops buffers proving lesson: how to separate micro-stops from breakdowns and what each does to buffer sizing">Copy prompt</button></li>
+            <li><span>Rework loops and quality gates</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the process line stops buffers proving lesson: what a rework loop does to throughput and to the buffer in front of the bottleneck">Copy prompt</button></li>
+            <li><span>Designing a commissioning plan</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the process line stops buffers proving lesson: how to write acceptance conditions for a new machining cell, and how to read the results">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Time unit.</strong> One step is one cycle, τ = 1 min. A working station makes one part per step.</p>
+            <p><strong>Stop probabilities.</strong> For station i, p<sub>i</sub> = τ / MTTF<sub>i</sub> is the chance a working station fails during a step and r<sub>i</sub> = τ / MTTR<sub>i</sub> is the chance a down station is repaired during a step. Times between events are then geometric, the discrete version of exponential.</p>
+            <p><strong>One station alone.</strong> Long-run fraction of steps it works:</p>
+            <p class="lesson-formula">e<sub>i</sub> = r<sub>i</sub> / (r<sub>i</sub> + p<sub>i</sub>) = MTTF<sub>i</sub> / (MTTF<sub>i</sub> + MTTR<sub>i</sub>)</p>
+            <p><strong>Zero buffer, operation-dependent failures (Buzacott).</strong> If at most one station is down at a time, every failure of station i costs on average 1/r<sub>i</sub> steps of the whole line, and happens once per 1/p<sub>i</sub> working steps:</p>
+            <p class="lesson-formula">P = (1/τ) · 1 / (1 + Σ<sub>i</sub> p<sub>i</sub>/r<sub>i</sub>)</p>
+            <p>Our step model lets both stations fail in the same step, which is why the exact answer for 2-minute stops (49.26/h) is a little above the formula (49.09/h); for 20-minute stops they agree to 0.01/h.</p>
+            <p><strong>Zero buffer, time-dependent failures.</strong> If each station fails on its own clock whether working or idle, the stations are independent and the line works only when both are up: P = (1/τ) Π<sub>i</sub> e<sub>i</sub>. This is lower than the operation-dependent value.</p>
+            <p><strong>Finite buffer.</strong> The state is (up/down of station 1, up/down of station 2, buffer level n from 0 to N): 4(N + 1) states. The step rules give a transition matrix T. Its stationary distribution π solves π = πT with Σπ = 1, and output is Σ π(s) × [station 2 works in s]. The page and the script both solve this linear system directly.</p>
+            <p><strong>State accounting.</strong> For station 1: down + working + blocked = 1. For station 2: down + working + starved = 1. Output per step = working fraction of station 2 = working fraction of station 1 in the long run (parts are conserved).</p>
+            <p><strong>OEE.</strong> Availability A = run time / planned production time. Performance P = ideal cycle time × total count / run time. Quality Q = good count / total count. OEE = A × P × Q = good count × ideal cycle time / planned production time.</p>
+            <p><strong>Capability.</strong> With specification limits LSL and USL, mean μ and standard deviation σ: Cp = (USL − LSL) / 6σ and Cpk = min(USL − μ, μ − LSL) / 3σ. Using the within-subgroup (short-term) σ gives Cp/Cpk; using the overall σ of all the data gives Pp/Ppk. Machine studies (Cm/Cmk, or Pm/Pmk in ISO 22514-3) use the same arithmetic on a short, controlled, consecutive sample. NIST's approximate 95% interval for Cpk is Ĉpk ± 1.96 √(1/(9n) + Ĉpk²/(2(n − 1))); for n = 50 and Ĉpk = 1.33 that is about ±0.28, consistent with the simulated spread above.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://ocw.mit.edu/courses/2-852-manufacturing-systems-analysis-spring-2010/00f767946947aca163c372381f8bdaf3_MIT2_852S10_transfer_lines.pdf">Gershwin, MIT 2.852 lecture slides: Flow lines (MIT OpenCourseWare, PDF)</a>. Operation-dependent failures with MTTF in working time, p = τ/MTTF and r = τ/MTTR, Buzacott's zero-buffer formula, the time-dependent product, and the two-machine finite-buffer models.</li>
+            <li><a href="https://www.itl.nist.gov/div898/handbook/pmc/section1/pmc16.htm">NIST/SEMATECH e-Handbook, 6.1.6 What is process capability?</a> Definitions of Cp and Cpk, the normality assumption, about 50 independent values as a minimum and n ≥ 100 generally needed, and approximate confidence limits.</li>
+            <li><a href="https://www.iso.org/standard/69642.html">ISO 22514-3:2020, machine performance studies (abstract)</a>. Short-term studies on consecutively produced parts; not suitable below 30 observations, or with tool wear patterns or autocorrelation.</li>
+            <li><a href="https://assets.bosch.com/media/global/bosch_group/purchasing_and_logistics/information_for_business_partners/downloads/quality_docs/general_regulations/bosch_publications/booklet-no09-machine-and-process-capability_en.pdf">Bosch, Booklet No. 9: Machine and process capability (PDF)</a>. One company's published procedure: at least 50 consecutive parts (100 preferred) for a machine study, Cm and Cmk ≥ 1.67 under its internal rule at the time of publication, and a note that customers may set other designations and limits.</li>
+            <li><a href="https://www.oee.com/calculating-oee/">OEE.com: Calculate OEE</a>. Planned production time, run time, availability, performance, quality, and the identity OEE = good count × ideal cycle time / planned production time.</li>
+            <li><a href="https://www.lean.org/lexicon-terms/takt-time/">Lean Enterprise Institute: Takt time</a>. Available production time divided by customer demand.</li>
+            <li><a href="https://webstore.iec.ch/en/publication/4552">IEC 61131-3 (2013 edition page; a 2025 edition now exists)</a>. The programming languages for programmable controllers, including ladder diagram and structured text.</li>
+            <li><a href="https://www.iso.org/standard/73481.html">ISO 13849-1:2023, safety-related parts of control systems (abstract)</a>. A design methodology for parts of control systems that perform safety functions; it does not set which safety functions an application needs.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Cycle time</strong></td><td>Time one station takes to finish one part when it is running and has a part to work on.</td></tr>
+              <tr><td><strong>Takt time</strong></td><td>Available production time divided by customer demand: the pace demand asks for.</td></tr>
+              <tr><td><strong>MTTF</strong></td><td>Mean working time between the end of one repair and the next failure (some plants call this MTBF).</td></tr>
+              <tr><td><strong>MTTR</strong></td><td>Mean time from a stop until the station can run again, including waiting for people and parts.</td></tr>
+              <tr><td><strong>Starved</strong></td><td>Up and ready but with no part to work on.</td></tr>
+              <tr><td><strong>Blocked</strong></td><td>Up and finished but unable to pass its part on.</td></tr>
+              <tr><td><strong>Operation-dependent failure</strong></td><td>A failure that can only happen while the machine is working.</td></tr>
+              <tr><td><strong>Buffer</strong></td><td>Space between stations where parts can wait; N parts at a 1-minute cycle is about N minutes of cover.</td></tr>
+              <tr><td><strong>Traceability gate</strong></td><td>A check that reads a part's ID and only starts the cycle if its record shows the earlier operations passed.</td></tr>
+              <tr><td><strong>PLC</strong></td><td>Programmable logic controller: scans inputs, runs logic and sets outputs many times a second.</td></tr>
+              <tr><td><strong>Safety function</strong></td><td>A function whose failure could hurt someone, built and validated as a safety-related part of the control system.</td></tr>
+              <tr><td><strong>Machine capability study</strong></td><td>A short-term study on consecutive parts from one machine under controlled conditions (Cm/Cmk).</td></tr>
+              <tr><td><strong>OEE</strong></td><td>Overall equipment effectiveness: good parts × ideal cycle time ÷ planned production time.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-11-10</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the process line stops, buffers and proving lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/line-sim.js"></script>
+</body>
+</html>
