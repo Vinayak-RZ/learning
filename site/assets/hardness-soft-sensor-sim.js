@@ -1,0 +1,195 @@
+/* Hardness soft sensor for quench and temper: an EDUCATIONAL model, not a design tool.
+   - DI from composition: ASTM A255 multiplying-factor equations (grain size 7, non-boron).
+   - Cooling of a round bar: 1D radial conduction, implicit finite volumes, Biot number Bi = H·D
+     (Grossmann H = h/2k). Each location is mapped to the Jominy distance with the same
+     half-temperature time (ideal quenched end, semi-infinite bar: J² = 0.910 α t½).
+   - Martensite fraction f = 1 / (1 + (J/J50)^m), with J50 the Jominy distance that matches the
+     centre of an ideally quenched bar of diameter DI_eff = KCAL · DI_calc.
+   - As-quenched hardness HRC = HN + (HM − HN) f; HM, HN, m and KCAL calibrated to the Jominy
+     readings quoted in Tsao (2026) for the richer SAE 1038 heat.
+   - Tempering: Hollomon–Jaffe P = T_K (20 + log10 t_h); HRC_t = Hq − (Hq − 10) φ(P), φ logistic,
+     fitted to the paper's Table 2 (richer heat, 2 h tempers).
+   - UTS ≈ 41.22·HRC − 237.5 MPa: a straight line through the same Table 2 (this steel only).
+   Same model as hardness-soft-sensor-exercise.py. */
+(function () {
+  const N = 40, C_HJ = 20, G = 0.5 * Math.sqrt(0.90987 * 0.20145);
+  const P_ = { KCAL: 1.2399, M: 4.2304, HN_PER_C: 63.304, HF: 10, PMID: 15.205, PW: 3.0456, UTS_A: 41.222, UTS_B: -237.49 };
+  const HM = (C) => 42 + 40 * C;              // 56 HRC at 0.35 %C, 58 at 0.40 %C (Jominy quenched ends in the paper)
+  const HN = (C) => P_.HN_PER_C * C;          // non-martensitic floor, about 25 HRC at 0.40 %C (fitted)
+
+  function carbonFactor(C) {
+    if (C <= 0.39) return 0.54 * C;
+    if (C <= 0.55) return 0.171 + 0.001 * C + 0.265 * C * C;
+    if (C <= 0.65) return 0.115 + 0.268 * C - 0.038 * C * C;
+    if (C <= 0.75) return 0.143 + 0.2 * C;
+    return 0.062 + 0.409 * C - 0.135 * C * C;
+  }
+  function factors(c) {
+    const Mn = c.Mn || 0;
+    return {
+      C: carbonFactor(c.C), Mn: Mn <= 1.2 ? 3.3333 * Mn + 1 : 5.1 * Mn - 1.12, Si: 1 + 0.7 * (c.Si || 0),
+      Ni: 1 + 0.363 * (c.Ni || 0), Cr: 1 + 2.16 * (c.Cr || 0), Mo: 1 + 3 * (c.Mo || 0), Cu: 1 + 0.365 * (c.Cu || 0), V: 1 + 1.73 * (c.V || 0),
+    };
+  }
+  function DIin(c) { const f = factors(c); return Object.values(f).reduce((a, b) => a * b, 1); }
+  const DImm = (c) => 25.4 * DIin(c);
+  const HJ = (T, h) => (T + 273.15) * (C_HJ + Math.log10(h));
+
+  function thomas(a, b, c, d) {
+    const n = d.length, cp = new Float64Array(n), dp = new Float64Array(n), x = new Float64Array(n);
+    cp[0] = c[0] / b[0]; dp[0] = d[0] / b[0];
+    for (let i = 1; i < n; i++) { const m = b[i] - a[i] * cp[i - 1]; cp[i] = i < n - 1 ? c[i] / m : 0; dp[i] = (d[i] - a[i] * dp[i - 1]) / m; }
+    x[n - 1] = dp[n - 1]; for (let i = n - 2; i >= 0; i--) x[i] = dp[i] - cp[i] * x[i + 1];
+    return x;
+  }
+  /* Dimensionless half-temperature times Fo½ = α t½ / R² at nodes r/R = i/N. Bi = Infinity for an ideal quench. */
+  const cache = new Map();
+  function halfFo(Bi) {
+    const key = Number.isFinite(Bi) ? Bi.toFixed(4) : "inf";
+    if (cache.has(key)) return cache.get(key);
+    const dr = 1 / N, V = new Float64Array(N + 1), A = new Float64Array(N);
+    for (let i = 1; i < N; i++) V[i] = i * dr * dr;
+    V[0] = dr * dr / 8; V[N] = (dr / 2) * (1 - dr / 4);
+    for (let i = 0; i < N; i++) A[i] = (i + 0.5) * dr;
+    let th = new Float64Array(N + 1).fill(1), t = 0, dt = 1e-6;
+    const out = new Float64Array(N + 1).fill(NaN);
+    while (Number.isNaN(out[0])) {
+      const a = new Float64Array(N + 1), b = new Float64Array(N + 1), c = new Float64Array(N + 1), d = new Float64Array(N + 1);
+      for (let i = 0; i <= N; i++) {
+        b[i] = V[i] / dt; d[i] = V[i] / dt * th[i];
+        if (i > 0) { a[i] = -A[i - 1] / dr; b[i] += A[i - 1] / dr; }
+        if (i < N) { c[i] = -A[i] / dr; b[i] += A[i] / dr; }
+      }
+      if (!Number.isFinite(Bi)) { a[N] = 0; b[N] = 1; c[N] = 0; d[N] = 0; } else b[N] += Bi;
+      const nw = thomas(a, b, c, d);
+      for (let i = 0; i <= N; i++) if (Number.isNaN(out[i]) && nw[i] <= 0.5) out[i] = th[i] > 0.5 ? t + dt * (th[i] - 0.5) / (th[i] - nw[i]) : t;
+      th = nw; t += dt; dt = Math.min(dt * 1.05, 2e-3);
+    }
+    cache.set(key, out);
+    return out;
+  }
+  const martFrac = (J, J50) => 1 / (1 + Math.pow(Math.max(J, 1e-9) / J50, P_.M));
+  const temper = (Hq, P) => Hq - (Hq - P_.HF) / (1 + Math.exp(-(P / 1000 - P_.PMID) / P_.PW));
+  const uts = (hrc) => P_.UTS_A * hrc + P_.UTS_B;
+  function J50of(c) { return P_.KCAL * DImm(c) * G; }
+  function jominy(c, J) { const f = martFrac(J, J50of(c)); return HN(c.C) + (HM(c.C) - HN(c.C)) * f; }
+  /* o: {chem, D (mm), H (in⁻¹), T (°C), hours} */
+  function part(o) {
+    const R = o.D / 2, Bi = (o.H / 25.4) * o.D, fo = halfFo(Bi), J50 = J50of(o.chem), P = HJ(o.T, o.hours);
+    const hm = HM(o.chem.C), hn = HN(o.chem.C);
+    const nodes = [];
+    for (let i = N; i >= 0; i--) {                       // from surface (i = N) to core (i = 0)
+      const J = R * Math.sqrt(0.90987 * fo[i]), f = martFrac(J, J50), Hq = hn + (hm - hn) * f;
+      nodes.push({ depth: R * (1 - i / N), J, f, Hq, Ht: temper(Hq, P) });
+    }
+    const at = (i) => nodes[N - i];
+    return { nodes, P, J50, DI: DImm(o.chem), DIeff: P_.KCAL * DImm(o.chem), Bi, surface: at(N), mid: at(N / 2), core: at(0) };
+  }
+  /* Critical diameter in a real quench: the largest bar whose centre reaches 50% martensite. */
+  function criticalD(c, H) {
+    let lo = 1, hi = 300;
+    for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (part({ chem: c, D: mid, H, T: 20, hours: 1 }).core.f >= 0.5) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  /* A descriptor soft sensor fitted (least squares) to noise-free model outputs on a training
+     domain: heats between the lean and rich SAE 1038 heats, bars 3–12 mm, H 0.3–0.7, 400–600 °C for 2 h. */
+  const LEAN = { C: 0.35, Mn: 0.70, Si: 0.22 }, RICH = { C: 0.40, Mn: 0.87, Si: 0.23 };
+  const feats = (DI, D, H, P) => [1, DI, D, H, P / 1000, (P / 1000) ** 2, DI * D / 100];
+  let coef = null, trainDI = null;
+  function solve(Ab, n) {  // Gaussian elimination on an augmented n×(n+1) matrix
+    for (let i = 0; i < n; i++) {
+      let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(Ab[r][i]) > Math.abs(Ab[p][i])) p = r;
+      [Ab[i], Ab[p]] = [Ab[p], Ab[i]];
+      for (let r = 0; r < n; r++) if (r !== i) { const q = Ab[r][i] / Ab[i][i]; for (let k = i; k <= n; k++) Ab[r][k] -= q * Ab[i][k]; }
+    }
+    return Ab.map((row, i) => row[n] / row[i]);
+  }
+  function train() {
+    if (coef) return coef;
+    const rows = [], ys = [];
+    for (const s of [0, 0.25, 0.5, 0.75, 1]) {
+      const chem = { C: LEAN.C + s * (RICH.C - LEAN.C), Mn: LEAN.Mn + s * (RICH.Mn - LEAN.Mn), Si: LEAN.Si + s * (RICH.Si - LEAN.Si) };
+      for (const D of [3, 4.5, 6, 8, 10, 12]) for (const H of [0.3, 0.4, 0.5, 0.6, 0.7]) for (const T of [400, 450, 500, 550, 600]) {
+        const p = part({ chem, D, H, T, hours: 2 });
+        rows.push(feats(p.DI, D, H, p.P)); ys.push(p.core.Ht);
+      }
+    }
+    const k = rows[0].length, Ab = Array.from({ length: k }, () => new Array(k + 1).fill(0));
+    rows.forEach((x, n) => { for (let i = 0; i < k; i++) { for (let j = 0; j < k; j++) Ab[i][j] += x[i] * x[j]; Ab[i][k] += x[i] * ys[n]; } });
+    coef = solve(Ab, k);
+    trainDI = [DImm(LEAN), DImm(RICH)];
+    return coef;
+  }
+  function softSensor(chem, D, H, T, hours) {
+    const c = train(), p = part({ chem, D, H, T, hours });
+    const pred = feats(p.DI, D, H, p.P).reduce((s, v, i) => s + v * c[i], 0);
+    const inRange = p.DI >= trainDI[0] * 0.98 && p.DI <= trainDI[1] * 1.02 && D >= 3 && D <= 12 && H >= 0.3 && H <= 0.7 && p.P >= HJ(400, 2) - 1 && p.P <= HJ(600, 2) + 1;
+    return { pred, truth: p.core.Ht, inRange, trainDI };
+  }
+  const API = { DIin, DImm, factors, HJ, halfFo, part, jominy, criticalD, temper, uts, softSensor, HM, HN, LEAN, RICH, params: P_ };
+  if (typeof module !== "undefined") module.exports = API;
+  if (typeof window === "undefined") return;
+  window.HardnessSS = API;
+  if (typeof document === "undefined" || !document.getElementById("hs-chart")) return;
+
+  const E = window.EqChart;
+  const PRESETS = {
+    leanc:  { C: 0.35, Mn: 0.70, Cr: 0,    D: 6,  H: 0.5, T: 500, hours: 2 },
+    richc:  { C: 0.40, Mn: 0.87, Cr: 0,    D: 6,  H: 0.5, T: 500, hours: 2 },
+    coupon: { C: 0.40, Mn: 0.87, Cr: 0,    D: 3,  H: 0.5, T: 500, hours: 2 },
+    part25: { C: 0.40, Mn: 0.87, Cr: 0,    D: 25, H: 0.5, T: 500, hours: 2 },
+    water:  { C: 0.40, Mn: 0.87, Cr: 0,    D: 25, H: 1.0, T: 500, hours: 2 },
+    tired:  { C: 0.40, Mn: 0.87, Cr: 0,    D: 6,  H: 0.3, T: 500, hours: 2 },
+    eqP:    { C: 0.40, Mn: 0.87, Cr: 0,    D: 6,  H: 0.5, T: 525, hours: 0.46 },
+    out:    { C: 0.40, Mn: 0.87, Cr: 0.25, D: 6,  H: 0.5, T: 500, hours: 2 },
+  };
+  const tl = (v) => Math.pow(10, v / 50 - 1);                 // slider 0..100 -> 0.1..10 h
+  const itl = (h) => Math.round(50 * (Math.log10(h) + 1));
+  E.widget({
+    attr: "data-hs-preset", presets: PRESETS, def: "leanc",
+    sliders: [
+      { id: "hs-C", key: "C", fmt: (v) => v.toFixed(2) + " %C" },
+      { id: "hs-Mn", key: "Mn", fmt: (v) => v.toFixed(2) + " %Mn" },
+      { id: "hs-Cr", key: "Cr", fmt: (v) => v.toFixed(2) + " %Cr" },
+      { id: "hs-D", key: "D", fmt: (v) => v + " mm" },
+      { id: "hs-H", key: "H", fmt: (v) => "H " + v.toFixed(2) + " in⁻¹" },
+      { id: "hs-T", key: "T", fmt: (v) => v + " °C" },
+      { id: "hs-t", key: "hours", from: tl, to: itl, fmt: (v) => (v < 1 ? Math.round(v * 60) + " min" : v.toFixed(v < 10 ? 1 : 0) + " h") },
+    ],
+    run(s) {
+      const chem = { C: s.C, Mn: s.Mn, Si: 0.22, Cr: s.Cr };
+      const p = part({ chem, D: s.D, H: s.H, T: s.T, hours: s.hours });
+      const xs = p.nodes.map((n) => n.depth);
+      E.plot(document.getElementById("hs-chart"), {
+        ratio: 0.5, maxH: 320, xlabel: "depth below surface, mm (core at right)", ylabel: "hardness, HRC", xmin: 0, xmax: s.D / 2, ymin: 10, ymax: 62,
+        hlines: [{ y: 0.9 * HM(s.C) + 0.1 * HN(s.C), label: "90% martensite (as quenched)", color: "--text-muted" }],
+        series: [
+          { x: xs, y: p.nodes.map((n) => n.Hq), color: "--chart-muted", width: 1.5, dash: [5, 4], label: "as quenched" },
+          { x: xs, y: p.nodes.map((n) => n.Ht), color: "--accent-500", width: 2.5, label: "after temper" },
+        ],
+      });
+      const J = Array.from({ length: 61 }, (_, i) => 1 + i * 0.4);
+      E.plot(document.getElementById("hs-jominy"), {
+        ratio: 0.4, maxH: 260, xlabel: "distance from quenched end, mm", ylabel: "Jominy hardness, HRC", xmin: 0, xmax: 25, ymin: 15, ymax: 62,
+        series: [
+          { x: J, y: J.map((j) => jominy(chem, j)), color: "--accent-500", width: 2.5, label: "this heat (model)" },
+          { x: [1.5, 5, 9, 13], y: [58, 50, 32, 27], color: "--cat-2", points: true, r: 4, label: "paper, richer heat" },
+          { x: [1.5, 3], y: [56, 50], color: "--chart-muted", points: true, r: 4, label: "paper, leaner heat" },
+        ],
+      });
+      const ss = softSensor(chem, s.D, s.H, s.T, s.hours), err = ss.pred - ss.truth, cf = p.core.f;
+      let kind, word, msg;
+      if (!ss.inRange) { kind = "critical"; word = "Outside training range"; msg = `This heat or recipe lies outside what the soft sensor was fitted on (DI ${ss.trainDI[0].toFixed(1)}–${ss.trainDI[1].toFixed(1)} mm, 3–12 mm bars, H 0.3–0.7, 400–600 °C for 2 h). It predicts ${ss.pred.toFixed(1)} HRC at the core; the model says ${ss.truth.toFixed(1)}, an error of ${err >= 0 ? "+" : ""}${err.toFixed(1)} HRC. Measure before you trust it.`; }
+      else if (cf < 0.9) { kind = "warning"; word = "Core not hardened through"; msg = `Only ${Math.round(cf * 100)}% martensite at the core, so the core misses the >90% martensite condition the paper's equation assumes. Hardness now depends on section size and quench, not just DI and tempering. Soft sensor: ${ss.pred.toFixed(1)} HRC vs model ${ss.truth.toFixed(1)}.`; }
+      else { kind = "success"; word = "Through-hardened"; msg = `${Math.round(cf * 100)}% martensite even at the core, so DI and the tempering parameter carry most of the story. Soft sensor: ${ss.pred.toFixed(1)} HRC vs model ${ss.truth.toFixed(1)} at the core.`; }
+      E.readout("hs-readout", kind, word, msg);
+      E.kpis("hs-kpis", [
+        ["DI (A255 calc)", p.DI.toFixed(1) + " mm", "effective " + p.DIeff.toFixed(1) + " mm in this model"],
+        ["Core martensite", Math.round(cf * 100) + "%", "mid-radius " + Math.round(p.mid.f * 100) + "%"],
+        ["Core after temper", p.core.Ht.toFixed(1) + " HRC", "surface " + p.surface.Ht.toFixed(1)],
+        ["Tempering P", (p.P / 1000).toFixed(2) + " × 10³", "T(20 + log₁₀ t)"],
+        ["Core UTS, approx", p.core.Ht >= 24 ? Math.round(uts(p.core.Ht) / 10) * 10 + " MPa" : "n/a", p.core.Ht >= 24 ? "paper's line, ±~100" : "below the paper's 24–58 HRC data"],
+      ]);
+    },
+  });
+})();
