@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/hardness-soft-sensor-quench-temper",
+    title: "Soft sensors for heat treatment: predicting hardness and case depth from physics descriptors (DI, P and √(Dt))",
+    area: "manufacturing",
+    summary: "Predict quenched-and-tempered hardness from a mill certificate with DI, Jominy, the mass effect and the tempering parameter, then carburised case depth from a diffusion length integrated along the real furnace trace. Two open papers checked against their own tables, and why a score on physics-augmented data overstates plant accuracy.",
+    tags: ["soft sensor", "hardenability", "tempering", "carburising", "case depth"],
+    learned: "2026-11-16",
+    interactive: true,
+  },
+  {
     id: "manufacturing/furnace-digital-twin",
     title: "A furnace digital twin, engineered end to end: heat paths, sensors, identification, estimation and the soak decision",
     area: "manufacturing",

@@ -192,6 +192,7 @@ flowchart LR
           <p><strong>Image models on micrographs.</strong> Several fields of view from one specimen are nearly the same picture. Split by specimen, not by image. That is the 0.97 vs 0.43 case in <a href="https://doi.org/10.1177/14644207261493824">Alabi et al. (2026)</a>.</p>
           <p><strong>Equation-generated targets.</strong> If the training labels came from an empirical hardness formula, a model that matches them has learned the formula. The review notes such targets "merely emulate encoded correlations rather than validate physics".</p>
           <p><strong>Shared heats.</strong> Parts from one steel heat share composition and inclusions. Group by heat when composition matters, even if the parts went through different furnace loads.</p>
+          <p><strong>Physics-augmented data.</strong> Synthetic samples whose labels come from the model's own physics give a score near 1 by construction. In a case-depth example, an augmented test set scores R² 1.0000, while the same model on new synthetic plant runs scores 0.73 when fed set-points and 0.95 when fed the logged furnace trace. See <a href="../manufacturing/hardness-soft-sensor-quench-temper.html">hardness and case-depth soft sensors</a>.</p>
         </section>
         <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
           <div class="ops-label">
