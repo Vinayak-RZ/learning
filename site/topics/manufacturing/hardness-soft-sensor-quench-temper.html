@@ -365,7 +365,7 @@ flowchart LR
           </div>
           <p class="lesson-lead">The method: cut the trace into short pieces, take D at each piece's temperature, multiply by its duration, add them up, and take the square root. Here it is for preset 3, a 3 °C/min ramp to 950 °C, 42 min boost, 100 min diffuse. Constants: Callister's D₀ and Q.</p>
           <div class="lesson-table-wrap">
-            <table class="ops-table">
+            <table class="ops-table lesson-worked">
               <thead><tr><th scope="col">Step</th><th scope="col">Working</th><th scope="col" class="num">Result</th></tr></thead>
               <tbody>
                 <tr><td>1. D at the set-point</td><td>2.3 × 10⁻⁵ × exp(−148,000 / (8.314 × 1223.15 K))</td><td class="num">1.099 × 10⁻¹¹ m²/s</td></tr>
@@ -398,7 +398,7 @@ flowchart LR
             <li><strong>Claim: √(Dt) alone is about 42% of the importance.</strong> <strong>True as a number, with a qualifier.</strong> 42.2% is the permutation importance of √(Dt) in the model for <em>surface carbon</em>, not case depth. The paper reports no depth-specific importance.</li>
             <li><strong>Claim: Physics features together exceed 70%.</strong> <strong>Overstated.</strong> The paper's 71.7% (42.2 + 18.3 + 11.2) counts the raw carburising temperature as "physics-derived", though it is a furnace setting. Features actually computed from T and t (√(Dt) and log₁₀ D) total 53.4%. The abstract's grouping (42.2 + 22.4 temperature + 14.8 time) gives 79.4% by also counting raw temperature and time columns.</li>
             <li><strong>Claim: R² 0.96–0.999 on physics-augmented test data.</strong> <strong>True</strong> (0.968, 0.963, 0.999). The score is nearly guaranteed by the construction; see the next section.</li>
-            <li><strong>Claim: LOOCV on raw experiments gives 0.87–0.95.</strong> <strong>Reported, but I couldn't reproduce it.</strong> From the per-run residuals in the paper's Table 20, the pooled R² is 0.52 (carbon), 0.28 (hardness) and 0.74 (depth), not 0.912, 0.874 and 0.945. The pooled sum of squares doesn't depend on row order. The mean and maximum errors in Table 19 do match those residuals. Table 20 also lists a 960 °C run that Table 2 doesn't have. Treat 0.87–0.95 as unverified.</li>
+            <li><strong>Claim: LOOCV on raw experiments gives 0.87–0.95.</strong> <strong>Reported, but I couldn't reproduce it.</strong> If Table 20's residuals belong to the seven Table 2 runs, the pooled R² is 0.52 (carbon), 0.28 (hardness) and 0.74 (depth), not 0.912, 0.874 and 0.945. The pooled sum of squares doesn't depend on row order. The mean and maximum errors in Table 19 do match those residuals. But Table 20 lists a 960 °C run that Table 2 doesn't have, so the two tables may not describe the same runs, and I can't settle which is right. Treat 0.87–0.95 as unverified, not as wrong.</li>
             <li><strong>Claim: Augmented-data R² is misleading.</strong> <strong>True, and the paper partly says so.</strong> It labels the LOOCV score as the real one. The augmented score measures how well the model reproduces its own generator.</li>
             <li><strong>Claim: A 20 °C rise doubles D (or raises it about 35%).</strong> <strong>Neither.</strong> The paper's text says both in different places. Its own D values give +28% per 20 °C step (7.5 → 9.6 → 12.1 × 10⁻¹²), and the same law gives ×1.27.</li>
           </ul>
@@ -519,7 +519,7 @@ flowchart LR
             <h3 class="ops-heading">A paper reports R² 0.999 on augmented test data and 0.945 leave-one-out on seven original runs. Which number tells you what to expect on the plant?</h3>
             <div class="lesson-options">
               <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Its labels are computed from the model's own physics, so it measures how well the model reproduces its generator.">0.999: it is the larger test set</button>
-              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="It is closer to honest, but seven runs at three temperatures can't tell physics from a temperature column, and (as the evidence section shows) it can't be reproduced from the paper's own tables.">0.945: it is real data, so it is the plant's accuracy</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="It is closer to honest, but seven runs at three temperatures can't tell physics from a temperature column, and (as the evidence section shows) I couldn't reproduce it from the paper's printed tables.">0.945: it is real data, so it is the plant's accuracy</button>
               <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Neither. 0.945 is the better of the two, but the plant number comes from new plant runs the model never saw, scored against a baseline such as temperature alone.">Neither: only a trial on new plant runs does</button>
             </div>
             <div class="lesson-feedback ops-inset" hidden></div>
@@ -547,7 +547,7 @@ flowchart LR
                 <tr><td>7</td><td>D at 930 / 950 / 970 °C</td><td>8.63 / 10.99 / 13.89 × 10⁻¹² m²/s; ×1.27 per 20 °C</td></tr>
                 <tr><td>7</td><td>Harris at 950 °C, 2.37 h</td><td>1.12 mm total; implied Q 142.5 kJ/mol</td></tr>
                 <tr><td>8</td><td>Ramp 3 °C/min, 950 °C, 42 + 100 min</td><td>0.3061 mm set-point, 0.3292 mm trace (+7.6%)</td></tr>
-                <tr><td>9</td><td>Paper's Table 20 pooled R², carbon / hardness / depth</td><td>0.52 / 0.28 / 0.74 (printed 0.912 / 0.874 / 0.945)</td></tr>
+                <tr><td>9</td><td>Paper's Table 20 pooled R², carbon / hardness / depth, if its rows are Table 2's runs</td><td>0.52 / 0.28 / 0.74 (printed 0.912 / 0.874 / 0.945)</td></tr>
                 <tr><td>9</td><td>Depth vs T alone, leave-one-out</td><td>R² 0.88 (a one-parameter √(Dt) model: 0.08)</td></tr>
                 <tr><td>10</td><td>Synthetic plant, 60 runs</td><td>augmented R² 1.0000; set-points 0.727; trace integral 0.947</td></tr>
               </tbody>

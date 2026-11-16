@@ -388,7 +388,7 @@ if __name__ == "__main__":
     print(f"inverting Eq. 6 at 550 HV gives C = {(550 - 521.4) / 498.2:.3f} wt%, not the 0.35 wt% the text uses")
     for j, (nm, y) in enumerate((("carbon", Cw), ("hardness", HV), ("depth", dep))):
         e = LIANG_RES[:, j]
-        print(f"Table 20 residuals, {nm}: MAE {np.mean(np.abs(e)):.4g}, max {np.max(np.abs(e)):.4g} (Table 19: " + ("0.018, 0.031", "8.4, 14.2", "0.024, 0.042")[j] + f"); pooled R2 = 1 - SSE/SST = {1 - np.sum(e**2) / np.sum((y - y.mean())**2):.2f} (Table 19: " + ("0.912", "0.874", "0.945")[j] + ")")
+        print(f"Table 20 residuals (if they belong to the Table 2 runs), {nm}: MAE {np.mean(np.abs(e)):.4g}, max {np.max(np.abs(e)):.4g} (Table 19: " + ("0.018, 0.031", "8.4, 14.2", "0.024, 0.042")[j] + f"); pooled R2 = 1 - SSE/SST = {1 - np.sum(e**2) / np.sum((y - y.mean())**2):.2f} (Table 19: " + ("0.912", "0.874", "0.945")[j] + ")")
     print(f"error propagation: 498.2 HV/wt% x 0.0023 wt% = {498.2*0.0023:.2f} HV = {498.2*0.0023/1.27*100:.0f}% of the 1.27 HV hardness RMSE")
     print(f"importance (permutation, surface-carbon stage): sqrt(Dt) 42.2 + T_carb 18.3 + log10 D 11.2 = {42.2+18.3+11.2:.1f}%; "
           f"abstract's groups 42.2 + 22.4 + 14.8 = {42.2+22.4+14.8:.1f}%; sqrt(Dt) + log10 D only (both derived from T and t) = {42.2+11.2:.1f}%")
