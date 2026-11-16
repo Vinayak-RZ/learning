@@ -10,6 +10,9 @@
    - Tempering: Hollomon–Jaffe P = T_K (20 + log10 t_h); HRC_t = Hq − (Hq − 10) φ(P), φ logistic,
      fitted to the paper's Table 2 (richer heat, 2 h tempers).
    - UTS ≈ 41.22·HRC − 237.5 MPa: a straight line through the same Table 2 (this steel only).
+   - Case-depth part (carburising): Arrhenius D = D0 exp(-Q/RT) with the textbook D0, Q for carbon in
+     austenite, the characteristic length sqrt(D t) from set-points vs sqrt(integral of D(T(t)) dt) from a
+     furnace temperature trace, Harris's rule, and a one-point depth scale. Illustrative, not a recipe tool.
    Same model as hardness-soft-sensor-exercise.py. */
 (function () {
   const N = 40, C_HJ = 20, G = 0.5 * Math.sqrt(0.90987 * 0.20145);
@@ -126,7 +129,43 @@
     const inRange = p.DI >= trainDI[0] * 0.98 && p.DI <= trainDI[1] * 1.02 && D >= 3 && D <= 12 && H >= 0.3 && H <= 0.7 && p.P >= HJ(400, 2) - 1 && p.P <= HJ(600, 2) + 1;
     return { pred, truth: p.core.Ht, inRange, trainDI };
   }
-  const API = { DIin, DImm, factors, HJ, halfFo, part, jominy, criticalD, temper, uts, softSensor, HM, HN, LEAN, RICH, params: P_ };
+
+  /* ---------- Case depth: set-point sqrt(Dt) vs sqrt(integral of D(T(t)) dt) ----------
+     D0 = 2.3e-5 m2/s, Q = 148 kJ/mol: carbon in FCC iron, as tabulated in Callister's Table 5.2.
+     The cascade paper uses D0 = 2.0e-5 with the same Q; both are checked in the practice script. */
+  const R_GAS = 8.314, D0_C = 2.3e-5, Q_C = 148000, T_CUT = 800;
+  const Dc = (Tc, D0 = D0_C, Q = Q_C) => D0 * Math.exp(-Q / (R_GAS * (Tc + 273.15)));
+  /* o: {Tset °C, ramp °C/min from 20 °C, tBoost min, tDiff min, dB, dD (°C offsets of the real furnace from the
+     set-point in boost / diffuse), cool min (linear fall to Tq after diffuse; 0 = none), Tq °C}.
+     Returns segments [{name, t0, t1, Ta, Tb}] in minutes. */
+  function furnaceTrace(o) {
+    const T0 = 20, tr = (o.Tset - T0) / o.ramp, tq = o.Tq ?? 830, seg = [];
+    let t = 0;
+    seg.push({ name: "ramp", t0: t, t1: t + tr, Ta: T0, Tb: o.Tset }); t += tr;
+    seg.push({ name: "boost", t0: t, t1: t + o.tBoost, Ta: o.Tset + o.dB, Tb: o.Tset + o.dB }); t += o.tBoost;
+    seg.push({ name: "diffuse", t0: t, t1: t + o.tDiff, Ta: o.Tset + o.dD, Tb: o.Tset + o.dD }); t += o.tDiff;
+    if (o.cool > 0) seg.push({ name: "cool", t0: t, t1: t + o.cool, Ta: o.Tset + o.dD, Tb: tq });
+    return seg;
+  }
+  /* integral of D dt in m2 (time in seconds), only where T >= T_CUT, midpoint rule at 0.05 min */
+  function integrateD(seg, D0 = D0_C, Q = Q_C) {
+    const by = {}; let total = 0;
+    for (const s of seg) {
+      const n = Math.max(1, Math.round((s.t1 - s.t0) / 0.05)), dt = (s.t1 - s.t0) / n;
+      let acc = 0;
+      for (let i = 0; i < n; i++) { const T = s.Ta + (s.Tb - s.Ta) * (i + 0.5) / n; if (T >= T_CUT) acc += Dc(T, D0, Q) * dt * 60; }
+      by[s.name] = acc; total += acc;
+    }
+    return { total, by };
+  }
+  const harris = (Tc, hours) => 25.4 * 31.6 * Math.sqrt(hours) / Math.pow(10, 6700 / (Tc * 1.8 + 32 + 459.67)); // total case, mm
+  function caseDepthDemo(o) {
+    const seg = furnaceTrace(o), I = integrateD(seg);
+    const sp = Math.sqrt(Dc(o.Tset) * (o.tBoost + o.tDiff) * 60), tr = Math.sqrt(I.total);   // metres
+    const k = 0.98 / Math.sqrt(Dc(950) * 142 * 60);   // mm per metre of sqrt(Dt): one-point scale, row 1 of the cascade paper's Table 2 (950 °C, 42 + 100 min, 0.98 mm)
+    return { seg, I, sp, tr, ratio: tr / sp, depthSet: k * sp, depthTrace: k * tr, k, harris: harris(o.Tset, (o.tBoost + o.tDiff) / 60) };
+  }
+  const API = { Dc, furnaceTrace, integrateD, harris, caseDepthDemo, DIin, DImm, factors, HJ, halfFo, part, jominy, criticalD, temper, uts, softSensor, HM, HN, LEAN, RICH, params: P_ };
   if (typeof module !== "undefined") module.exports = API;
   if (typeof window === "undefined") return;
   window.HardnessSS = API;
@@ -189,6 +228,73 @@
         ["Core after temper", p.core.Ht.toFixed(1) + " HRC", "surface " + p.surface.Ht.toFixed(1)],
         ["Tempering P", (p.P / 1000).toFixed(2) + " × 10³", "T(20 + log₁₀ t)"],
         ["Core UTS, approx", p.core.Ht >= 24 ? Math.round(uts(p.core.Ht) / 10) * 10 + " MPa" : "n/a", p.core.Ht >= 24 ? "paper's line, ±~100" : "below the paper's 24–58 HRC data"],
+      ]);
+    },
+  });
+  /* ---------- widget 2: case depth from a furnace trace ---------- */
+  if (!document.getElementById("cs-chart")) return;
+  const CS_BASE = { Tset: 950, tBoost: 42, tDiff: 100, dB: 0, dD: 0, cool: 0, ramp: 40 };
+  const CS_PRESETS = {
+    ideal:  { ...CS_BASE },
+    ramp8:  { ...CS_BASE, ramp: 8 },
+    ramp3:  { ...CS_BASE, ramp: 3 },
+    sag:    { ...CS_BASE, dD: -12 },
+    swing:  { ...CS_BASE, dB: 8, dD: -8 },
+    cool30: { ...CS_BASE, cool: 30 },
+    real:   { ...CS_BASE, ramp: 6, dB: -6, dD: -10, cool: 25 },
+  };
+  const sgn = (v, u) => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v) + " " + u;
+  E.widget({
+    attr: "data-cs-preset", presets: CS_PRESETS, def: "ideal",
+    sliders: [
+      { id: "cs-T", key: "Tset", fmt: (v) => v + " °C" },
+      { id: "cs-ramp", key: "ramp", fmt: (v) => v + " °C/min" },
+      { id: "cs-diff", key: "tDiff", fmt: (v) => v + " min" },
+      { id: "cs-dB", key: "dB", fmt: (v) => sgn(v, "°C") },
+      { id: "cs-dD", key: "dD", fmt: (v) => sgn(v, "°C") },
+      { id: "cs-cool", key: "cool", fmt: (v) => (v ? v + " min" : "none") },
+    ],
+    run(s) {
+      const r = caseDepthDemo(s), seg = r.seg, tEnd = seg[seg.length - 1].t1;
+      const ts = [], Tt = [], cum = [], cumSet = [];
+      let acc = 0; const step = 0.5;
+      const Tat = (t) => { const g = seg.find((q) => t >= q.t0 && t <= q.t1) || seg[seg.length - 1]; return g.Ta + (g.Tb - g.Ta) * (t - g.t0) / Math.max(1e-9, g.t1 - g.t0); };
+      const tHold0 = seg[1].t0, tHold1 = seg[2].t1, Dset = Dc(s.Tset);
+      for (let t = 0; t <= tEnd + 1e-9; t += step) {
+        const T = Tat(t); ts.push(t); Tt.push(T);
+        if (t > 0 && Tat(t - step / 2) >= T_CUT) acc += Dc(Tat(t - step / 2)) * step * 60;
+        cum.push(Math.sqrt(acc) * 1e3);
+        cumSet.push(Math.sqrt(Dset * Math.max(0, Math.min(t, tHold1) - tHold0) * 60) * 1e3);
+      }
+      E.plot(document.getElementById("cs-chart"), {
+        ratio: 0.45, maxH: 300, xlabel: "time since furnace start, min", ylabel: "furnace temperature, °C", xmin: 0, xmax: Math.ceil(tEnd / 10) * 10, ymin: 0, ymax: 1000,
+        hlines: [{ y: T_CUT, label: "800 °C: diffusion below this is ignored", color: "--text-muted" }],
+        series: [
+          { x: [0, seg[0].t1, tHold1], y: [20, s.Tset, s.Tset], color: "--chart-muted", width: 1.5, dash: [5, 4], label: "set-point recipe" },
+          { x: ts, y: Tt, color: "--accent-500", width: 2.5, label: "actual trace" },
+        ],
+      });
+      E.plot(document.getElementById("cs-cum"), {
+        ratio: 0.4, maxH: 260, xlabel: "time since furnace start, min", ylabel: "diffusion length √(∫D dt), mm", xmin: 0, xmax: Math.ceil(tEnd / 10) * 10, ymin: 0,
+        series: [
+          { x: ts, y: cumSet, color: "--chart-muted", width: 1.5, dash: [5, 4], label: "set-point: √(D(T set)·t held)" },
+          { x: ts, y: cum, color: "--accent-500", width: 2.5, label: "trace-integrated" },
+        ],
+      });
+      const d = (r.ratio - 1) * 100, dd = r.depthTrace - r.depthSet, a = Math.abs(d);
+      let kind, word, msg;
+      if (a < 2) { kind = "success"; word = "Set-point is close"; msg = `The trace-integrated length is ${d >= 0 ? "+" : ""}${d.toFixed(1)}% from the set-point value. Depth shift about ${dd >= 0 ? "+" : "−"}${Math.abs(dd).toFixed(3)} mm, inside the ±0.05 mm tolerance the cascade paper quotes.`; }
+      else if (Math.abs(dd) < 0.05) { kind = "warning"; word = "Set-point is off, but inside tolerance"; msg = `The trace gives ${d >= 0 ? "+" : ""}${d.toFixed(1)}% on the diffusion length, about ${dd >= 0 ? "+" : "−"}${Math.abs(dd).toFixed(3)} mm of depth. Small against ±0.05 mm, but it is a bias the set-point descriptor can't see and a regression would have to absorb.`; }
+      else { kind = "critical"; word = "Set-point descriptor misleads"; msg = `The trace gives ${d >= 0 ? "+" : ""}${d.toFixed(1)}% on the diffusion length: about ${dd >= 0 ? "+" : "−"}${Math.abs(dd).toFixed(3)} mm of depth, beyond ±0.05 mm. A model fed set-points would predict ${r.depthSet.toFixed(2)} mm for a part that really got about ${r.depthTrace.toFixed(2)} mm.`; }
+      E.readout("cs-readout", kind, word, msg);
+      const share = (n) => (r.I.by[n] === undefined ? 0 : 100 * r.I.by[n] / r.I.total);
+      E.kpis("cs-kpis", [
+        ["Set-point √(Dt)", (r.sp * 1e3).toFixed(3) + " mm", "D(" + s.Tset + " °C) = " + (Dc(s.Tset) * 1e12).toFixed(2) + " × 10⁻¹² m²/s"],
+        ["Trace √(∫D dt)", (r.tr * 1e3).toFixed(3) + " mm", (d >= 0 ? "+" : "") + d.toFixed(1) + "% vs set-point"],
+        ["Depth, set-point input", r.depthSet.toFixed(3) + " mm", "one-point scale, paper's row 1 = 0.98"],
+        ["Depth, trace input", r.depthTrace.toFixed(3) + " mm", (dd >= 0 ? "+" : "−") + Math.abs(dd).toFixed(3) + " mm"],
+        ["Where it accrues", `ramp ${share("ramp").toFixed(0)}% · boost ${share("boost").toFixed(0)}% · diffuse ${share("diffuse").toFixed(0)}%` + (r.I.by.cool !== undefined ? ` · cool ${share("cool").toFixed(0)}%` : ""), "of ∫D dt, above 800 °C"],
+        ["Harris, total case", r.harris.toFixed(2) + " mm", "at set-point, same hours; total ≠ effective depth"],
       ]);
     },
   });
