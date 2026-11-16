@@ -293,7 +293,7 @@
         ["Trace √(∫D dt)", (r.tr * 1e3).toFixed(3) + " mm", (d >= 0 ? "+" : "") + d.toFixed(1) + "% vs set-point"],
         ["Depth, set-point input", r.depthSet.toFixed(3) + " mm", "one-point scale, paper's row 1 = 0.98"],
         ["Depth, trace input", r.depthTrace.toFixed(3) + " mm", (dd >= 0 ? "+" : "−") + Math.abs(dd).toFixed(3) + " mm"],
-        ["Where it accrues", `ramp ${share("ramp").toFixed(0)}% · boost ${share("boost").toFixed(0)}% · diffuse ${share("diffuse").toFixed(0)}%` + (r.I.by.cool !== undefined ? ` · cool ${share("cool").toFixed(0)}%` : ""), "of ∫D dt, above 800 °C"],
+        ["From the ramp", share("ramp").toFixed(0) + "%", `of ∫D dt above 800 °C; boost ${share("boost").toFixed(0)}% · diffuse ${share("diffuse").toFixed(0)}%` + (r.I.by.cool !== undefined ? ` · cool ${share("cool").toFixed(0)}%` : "")],
         ["Harris, total case", r.harris.toFixed(2) + " mm", "at set-point, same hours; total ≠ effective depth"],
       ]);
     },
