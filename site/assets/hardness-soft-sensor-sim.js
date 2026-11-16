@@ -134,14 +134,14 @@
 
   const E = window.EqChart;
   const PRESETS = {
-    leanc:  { C: 0.35, Mn: 0.70, Cr: 0,    D: 6,  H: 0.5, T: 500, hours: 2 },
-    richc:  { C: 0.40, Mn: 0.87, Cr: 0,    D: 6,  H: 0.5, T: 500, hours: 2 },
-    coupon: { C: 0.40, Mn: 0.87, Cr: 0,    D: 3,  H: 0.5, T: 500, hours: 2 },
-    part25: { C: 0.40, Mn: 0.87, Cr: 0,    D: 25, H: 0.5, T: 500, hours: 2 },
-    water:  { C: 0.40, Mn: 0.87, Cr: 0,    D: 25, H: 1.0, T: 500, hours: 2 },
-    tired:  { C: 0.40, Mn: 0.87, Cr: 0,    D: 6,  H: 0.3, T: 500, hours: 2 },
-    eqP:    { C: 0.40, Mn: 0.87, Cr: 0,    D: 6,  H: 0.5, T: 525, hours: 0.46 },
-    out:    { C: 0.40, Mn: 0.87, Cr: 0.25, D: 6,  H: 0.5, T: 500, hours: 2 },
+    leanc:  { C: 0.35, Mn: 0.70, Si: 0.22, Cr: 0,    D: 6,  H: 0.5, T: 500, hours: 2 },
+    richc:  { C: 0.40, Mn: 0.87, Si: 0.23, Cr: 0,    D: 6,  H: 0.5, T: 500, hours: 2 },
+    coupon: { C: 0.40, Mn: 0.87, Si: 0.23, Cr: 0,    D: 3,  H: 0.5, T: 500, hours: 2 },
+    part25: { C: 0.40, Mn: 0.87, Si: 0.23, Cr: 0,    D: 25, H: 0.5, T: 500, hours: 2 },
+    water:  { C: 0.40, Mn: 0.87, Si: 0.23, Cr: 0,    D: 25, H: 1.0, T: 500, hours: 2 },
+    tired:  { C: 0.40, Mn: 0.87, Si: 0.23, Cr: 0,    D: 6,  H: 0.3, T: 500, hours: 2 },
+    eqP:    { C: 0.40, Mn: 0.87, Si: 0.23, Cr: 0,    D: 6,  H: 0.5, T: 525, hours: 0.46 },
+    out:    { C: 0.40, Mn: 0.87, Si: 0.23, Cr: 0.25, D: 6,  H: 0.5, T: 500, hours: 2 },
   };
   const tl = (v) => Math.pow(10, v / 50 - 1);                 // slider 0..100 -> 0.1..10 h
   const itl = (h) => Math.round(50 * (Math.log10(h) + 1));
@@ -157,7 +157,7 @@
       { id: "hs-t", key: "hours", from: tl, to: itl, fmt: (v) => (v < 1 ? Math.round(v * 60) + " min" : v.toFixed(v < 10 ? 1 : 0) + " h") },
     ],
     run(s) {
-      const chem = { C: s.C, Mn: s.Mn, Si: 0.22, Cr: s.Cr };
+      const chem = { C: s.C, Mn: s.Mn, Si: s.Si ?? 0.22, Cr: s.Cr };
       const p = part({ chem, D: s.D, H: s.H, T: s.T, hours: s.hours });
       const xs = p.nodes.map((n) => n.depth);
       E.plot(document.getElementById("hs-chart"), {
