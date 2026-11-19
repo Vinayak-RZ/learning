@@ -35,7 +35,7 @@
       <header class="ops-page-header">
         <div class="ops-label">Manufacturing · Lesson</div>
         <h1 class="ops-display">Soft sensors for heat treatment: predicting hardness and case depth from physics descriptors (DI, P and √(Dt))</h1>
-        <div class="ops-meta">How the core of a thick part ends up softer (Grossmann DI from a mill certificate, Jominy, quench severity, the mass effect), how time and temperature trade in tempering (Hollomon–Jaffe), then the same trick for carburised case depth: Arrhenius diffusivity, the diffusion length √(Dt) and why it should be integrated along the real furnace trace. Two open papers checked against their own tables, and an honest look at what a score on augmented data proves · About 4 h with the practice set · Two interactives · Worked examples · Python practice set</div>
+        <div class="ops-meta">How the core of a thick part ends up softer (Grossmann DI from a mill certificate, Jominy, quench severity, the mass effect), how time and temperature trade in tempering (Hollomon–Jaffe), then the same trick for carburised case depth: Arrhenius diffusivity, the diffusion length √(Dt) and why it should be integrated along the real furnace trace. Two open papers checked against their own tables, an honest look at what a score on augmented data proves, and how to validate a case-depth sensor on plant data · About 4.5 h with the practice set · Two interactives · Worked examples · Python practice set</div>
         <div class="ops-tags">
           <span class="ops-tag ops-cat-4">Manufacturing</span>
           <span class="ops-tag">heat treatment</span>
@@ -408,6 +408,28 @@ flowchart LR
 
         <section class="ops-section lesson-prose">
           <div class="ops-section__header">
+            <div><span class="ops-label">One-paper note · Theory only</span><h2 class="ops-title">A different place for the machine learning: the boundary, not the outputs</h2></div>
+          </div>
+          <p>Sagalovych, Sagalovych, Dudnik and Sagalovych (2026) propose a hybrid model of low-pressure carburising that keeps the diffusion equation for carbon in austenite and lets machine learning learn only the <span class="term" data-def="The rate at which carbon crosses from the furnace gas into the steel surface, per unit area. In a diffusion model it is the boundary condition at x = 0.">carbon flux at the surface</span>. Their reason: in LPC the most uncertain part is not bulk diffusion but the transient uptake of carbon at the gas–metal interface. The flux takes the form J = u(t) K<sub>θ</sub>(z<sub>t</sub>) [C<sub>lim</sub>(T, X) − C<sub>s</sub>(t)]<sub>+</sub>. Here u(t) marks the active-enrichment (boost) stages, the bracket is the positive part of the gap between the limiting surface carbon and the actual surface carbon, and K<sub>θ</sub> is a learned, non-negative function of the process state z<sub>t</sub> (pressure, flow, temperature, load, surface state).</p>
+          <p><strong>What kind of paper it is.</strong> A formulation, with no results. It contains no experiments, no simulation results and no accuracy numbers. It lays out the calibration functional, identifiability conditions, a tuning algorithm and an online-adaptation scheme. It says itself that it "should not be presented as a completed industrial model without validation", and calls its contribution a testable hypothesis: the boundary is the most rational place for machine learning in an LPC model. The usual one-line summary, that the PDE stays and machine learning learns only the uncertain flux boundary condition, matches the paper. Read it as theory only.</p>
+          <p><strong>How it differs from the cascade.</strong> Liang's cascade feeds physics features into regressors that predict the <em>outputs</em> (carbon, hardness, depth) and then corrects them with residual learning. Sagalovych's scheme never predicts an output directly: every output comes out of the diffusion solver, and machine learning supplies only the one input the solver can't know. The <a href="carburising-kinetics.html">carburising kinetics</a> lesson already has the simplest version of this: a single mass-transfer coefficient β in J = β(C<sub>p</sub> − C<sub>s</sub>). The proposal replaces the constant β with a learned function of the process state.</p>
+          <p><strong>Why it is a stronger way to use few samples.</strong></p>
+          <ul>
+            <li><strong>The model class is small and physical.</strong> Whatever K<sub>θ</sub> learns, the predicted profile still obeys Fick's law, mass balance and a flux that can't run backwards (the paper enforces K<sub>θ</sub> ≥ 0 with a softplus). An output regressor can produce profiles no diffusion process could make.</li>
+            <li><strong>Extrapolation is carried by the physics.</strong> A new diffuse time, a new depth threshold or a new boost sequence goes through the solver. An output model has to have seen something like it.</li>
+            <li><strong>Each measurement constrains the right thing.</strong> A carbon profile, a surface carbon or a mass gain all speak to the same flux history. A regressor needs separate data for each output.</li>
+          </ul>
+          <p><strong>What it costs.</strong></p>
+          <ul>
+            <li><strong>A solver in the training loop.</strong> Fitting is an inverse problem, slower and harder to debug than a regression.</li>
+            <li><strong>Identifiability needs richer labels.</strong> The paper says so plainly: with only final case depths, the flux history is weakly identifiable. It wants concentration profiles, surface carbon, mass gain and process logs. That is the same lesson as the β example in the carburising lesson: one depth number can't separate two unknowns.</li>
+            <li><strong>D has to be fixed separately.</strong> If diffusivity, flux and limiting carbon all float, different combinations give the same profile. The paper asks for D from separate data, so any error in D gets absorbed into the learned flux.</li>
+            <li><strong>No evidence yet.</strong> The paper lists the baselines a validation must beat (constant flux, segmented flux, an empirical transfer coefficient, a direct regime-to-result model) and the honest tests (transfer between regimes, noise, uncertainty). None has been run.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
             <div><span class="ops-label">Honest validation</span><h2 class="ops-title">Why a score on augmented data overstates plant accuracy</h2></div>
           </div>
           <p class="lesson-lead">Seven real runs were blown up to a thousand synthetic ones, and the model was scored on 200 of those. Whatever generated the labels, the model sees the same generator in training and in testing.</p>
@@ -444,6 +466,86 @@ flowchart LR
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Honest validation · Plant data</span><h2 class="ops-title">Validating a soft sensor honestly</h2></div>
+          </div>
+          <p class="lesson-lead">Augmented data is one way to overstate a soft sensor. Liu et al. (2026) measured four more on two years of real plant records. <strong>Their study is about water treatment, not heat treatment:</strong> hourly phosphate in a full-scale wastewater reactor, predicted from SCADA signals at one plant (the public Agtrup data set). Nothing in it is about furnaces. It is useful here because it puts a number on each trap in one data set, and each trap has a direct furnace equivalent.</p>
+          <p><strong>The four numbers, checked.</strong> All four figures quoted for the paper match its abstract and supplementary tables. The main-text PDF was not retrievable when this was written (the link served the article page), so the context below comes from the abstract and supplementary Tables S3, S8, S10 and S16.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Trap</th><th scope="col">Figure</th><th scope="col">Context the headline leaves out</th></tr></thead>
+              <tbody>
+                <tr><td>Random vs chronological split</td><td>Test R² 0.688 chronological, 0.834 random</td><td>Hourly data from one plant; the chronological test block is March–July 2023</td></tr>
+                <tr><td>Controller-response inputs</td><td>R² 0.697 with dose inputs, 0.470 without (± 0.006 / 0.005, ten seeds)</td><td>Across five rolling-origin windows: 0.670 and 0.398. Lagged correlations run both ways: phosphate one hour earlier vs dose now ρ = 0.563, dose one hour earlier vs phosphate now ρ = 0.524</td></tr>
+                <tr><td>Coverage in the high tail</td><td>90% intervals cover 91.4% overall, 29.2% of high-phosphate hours</td><td>Model without dose inputs; 185 high-state hours out of 3,504 test hours; one fixed width (1.036 mg/L). For the 98 hours outside the training data's support: 70.4%</td></tr>
+                <tr><td>Alert burden</td><td>43 of 73 excursions caught, 3.21 false notifications a week</td><td>One-sided 90% upper bound, 6 h cooldown, 20.86 test weeks: 48 true and 67 false notices, so 58% of notices were false and 30 excursions were missed</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The last column matters most. "3.21 false alerts a week" sounds tolerable. "More than half of all alerts were false, and 30 of 73 excursions were still missed" is the same result in the terms an operator lives with.</p>
+
+          <p><strong>Why each one happens, and what it looks like on a furnace.</strong></p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Trap</th><th scope="col">Mechanism</th><th scope="col">On a carburising or hardening furnace</th></tr></thead>
+              <tbody>
+                <tr><td>Temporal leakage</td><td>Neighbouring samples are nearly the same. A random split puts the neighbours of every test point into training, so the model interpolates instead of predicting forward.</td><td>Successive loads share the atmosphere state, furnace condition, quench oil and often the steel heat. Inputs like load number or loads since burnout let a flexible model look up its neighbours.</td></tr>
+                <tr><td>Controller-response leakage</td><td>A controller sets an input <em>in response to</em> the target. The input carries the answer back into the model. When the sensor is actually needed (analyser down, controller retuned), that information disappears.</td><td>Carbon-potential trims made after a shim or section result, boost or diffuse extended after a shallow load, set-points changed after an off-spec lot, rework and re-run flags. All of them are chosen after seeing the outcome, or something tied to it.</td></tr>
+                <tr><td>Tail under-coverage</td><td>One interval width is calibrated mostly on normal states. Rare high states have larger, one-sided errors the inputs don't explain, so the interval misses them.</td><td>Deep-case and off-spec loads are rare, and often come from excursions the log doesn't record (a sticking valve, an overshoot, a load positioned differently).</td></tr>
+                <tr><td>Alert burden</td><td>Rare events plus imperfect predictions mean that most alerts are false, unless the threshold is so high that most events are missed.</td><td>Each alert is a held load, a section cut and a delayed shipment. A model that holds three loads a week for nothing loses the floor's trust quickly.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The <a href="../ai/model-validation-ladder.html">validation ladder</a> lesson covers grouped and time-based splits in general. The <a href="../ai/conformal-prediction-under-drift.html">conformal prediction under drift</a> lesson covers how to build intervals and keep them calibrated as the plant drifts. What is new here is applying them to a case-depth sensor: which inputs are leaks, and checking coverage separately in the tail.</p>
+
+          <p><strong>See it on synthetic data (Part 11 of the practice script).</strong> One furnace, 52 weeks of 20 loads, in time order. Depth follows the logged diffusion length, times a hidden furnace state that carries over from load to load, plus rare excursions that no input sees. One logged input, a diffuse-time trim, is written to the record <em>after</em> each load's own section result. Everything is synthetic; the numbers show mechanisms, not the size of any real effect.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Test (mean of 20 synthetic campaigns)</th><th scope="col" class="num">Result</th><th scope="col">What it shows</th></tr></thead>
+              <tbody>
+                <tr><td>Flexible model (kNN, with load number and loads since burnout), random split</td><td class="num">R² 0.674</td><td rowspan="2">Random split higher in 19 of 20 campaigns: the model looks up neighbouring loads</td></tr>
+                <tr><td>Same model, chronological split (last 20% of loads)</td><td class="num">R² 0.389</td></tr>
+                <tr><td>Linear model on diffusion length only, random / chronological</td><td class="num">0.617 / 0.587</td><td>A model that can't see time is hardly inflated</td></tr>
+                <tr><td>Add the trim logged after the section, chronological test</td><td class="num">R² 0.869</td><td rowspan="2">The input holds the answer; in use only the previous load's trim exists</td></tr>
+                <tr><td>Same model in use</td><td class="num">R² 0.164</td></tr>
+                <tr><td>90% split-conformal interval, all test loads</td><td class="num">89.9% covered</td><td rowspan="2">Coverage collapses in the tail (pooled: 3,740 of 4,160 loads; 106 of 224 deep loads)</td></tr>
+                <tr><td>Same interval, deep-case loads (&gt; 1.10 mm)</td><td class="num">47.3% covered</td></tr>
+                <tr><td>Alert when the upper bound passes 1.10 mm</td><td class="num">71% caught, 3.71 false a week</td><td>83% of alerts are false</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="ops-meta">All synthetic, from <code>honest_validation()</code> in the practice script. In a single campaign (seed 11) the linear model scores higher on the chronological split (0.736) than the random one (0.598). One test block of 208 loads is noisy, which is itself a reason to report more than one split.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked checklist</span><h2 class="ops-title">Before you trust a case-depth soft sensor</h2></div>
+          </div>
+          <p class="lesson-lead">Five checks, worked with the synthetic campaign's numbers (20 loads a week, a 1.10 mm upper limit on depth). Put your own plant's numbers in.</p>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Check 1 · Split</span><strong>Split by time or by campaign, never at random.</strong> Hold out the most recent block of loads, or whole campaigns (the loads between two burnouts or rebuilds, or one steel heat), and leave a gap. In the synthetic campaign the furnace state keeps 0.9 of itself from one load to the next, so correlation falls to 0.9<sup>22</sup> ≈ 0.10 after about 22 loads: about a week's gap. Report the random-split score only as a warning. A big gap between the two means the model is leaning on neighbours.</li>
+            <li><span class="ops-label">Check 2 · Leakage audit</span><strong>For every input, ask: was it set after the outcome, or because of it?</strong>
+              <div class="lesson-table-wrap">
+                <table class="ops-table">
+                  <thead><tr><th scope="col">Input</th><th scope="col">Fixed when, from what</th><th scope="col">Verdict</th></tr></thead>
+                  <tbody>
+                    <tr><td>Diffusion length from the logged load thermocouple</td><td>During the cycle, from physics</td><td>Keep</td></tr>
+                    <tr><td>Recipe set-points</td><td>Before the cycle; may have been changed after earlier loads' results</td><td>Keep, but check: a set-point changed after an off-spec lot marks that period as unusual</td></tr>
+                    <tr><td>Carbon-potential controller output</td><td>During the cycle, from the oxygen probe</td><td>Keep if it answers only the probe; leak if trims from this load's shim or section result are written into it</td></tr>
+                    <tr><td>Boost or diffuse extension</td><td>Operator decision</td><td>Keep if decided before the cycle ended from information available then; leak if logged after the section</td></tr>
+                    <tr><td>Rework, re-run or lab-hold flags; "corrected recipe" notes</td><td>After the outcome</td><td>Drop</td></tr>
+                    <tr><td>Load number, loads since burnout</td><td>Always known</td><td>Not a leak, but a shortcut to temporal leakage under a random split; keep only with a time-based test</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              Then measure it: report the time-split score with and without each controller-set input, as the water study did (0.697 against 0.470). In the synthetic campaign the leaky trim lifts the test score to 0.869, and in use the model scores 0.164.</li>
+            <li><span class="ops-label">Check 3 · Coverage by regime</span><strong>Report interval coverage overall, in normal loads, and in each tail.</strong> That means deep-case loads, shallow loads, and each furnace and part family. Each needs enough labelled loads to say anything. To show 90% coverage to within ±10 points at 95% confidence takes about n = 1.96² × 0.9 × 0.1 / 0.1² ≈ 35 labelled loads in that regime; ±5 points takes about 139. The synthetic test block (10.4 weeks) holds 5 deep loads, too few to check anything. Only the 224 deep loads pooled over 20 campaigns show the collapse to 47%. If one width under-covers the tail, calibrate per regime (a separate residual quantile for each), and keep the interval adaptive as in the conformal lesson.</li>
+            <li><span class="ops-label">Check 4 · Alert budget</span><strong>Write the budget in operator terms before looking at results.</strong> For example: at most 1 false hold per furnace per week, and at least 80% of deep-case loads caught. The synthetic sensor gives 3.71 false holds a week and catches 71%, so it fails both, and 83% of its alerts are false. Raising the threshold trades catches for fewer false holds, as the water study's table of thresholds and cooldowns shows. Pick a point on that trade-off with the people who handle the holds.</li>
+            <li><span class="ops-label">Check 5 · Labels and cadence</span><strong>Decide how many loads get sectioned, and which ones.</strong> Section all flagged loads, plus a random sample of the rest. Without the random sample you only ever see the loads the model already doubted, so the misses stay invisible. At 20 loads a week, sectioning 1 in 20 at random gives one unbiased label a week: about 35 weeks to reach the 35 labels for an overall coverage check. Rare regimes need targeted sampling on top (all loads above a predicted depth, the first loads after maintenance or a recipe change). Re-check coverage after every controller retune, quench-oil change or new steel source, because each one breaks the record the sensor learned from.</li>
+          </ol>
         </section>
 
         <section class="ops-section lesson-prose">
@@ -524,13 +626,23 @@ flowchart LR
             </div>
             <div class="lesson-feedback ops-inset" hidden></div>
           </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A case-depth model scores R² 0.86 on the last three months of loads. Its strongest input is the "diffuse adjustment" field from the MES. What do you check first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A chronological split guards against neighbouring loads, not against an input that is written after the answer is known. Part 11's leaky model scores 0.869 on a chronological split too.">Nothing: the split is already chronological, so the score is honest</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="If operators fill the field after the section result, it encodes the depth. In Part 11 that input lifts the test score to 0.869 and leaves 0.164 in use. Score the model without it, as the water study did with dose inputs (0.697 against 0.470).">When that field is written, and whether it is set after the load's section result</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="More data in the same leaky form gives the same leaky score. The question is what the input knows at the moment the prediction is needed.">Collect another year of data to confirm the score</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
         </section>
 
         <section class="ops-section lesson-prose">
           <div class="ops-section__header">
             <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
           </div>
-          <p class="lesson-lead">One file, only <code>numpy</code>, about ten seconds. Parts 1–6 cover DI, the Jominy curve, the mass effect, tempering, soft sensors on synthetic heats and hardness to strength. Parts 7–10 cover Arrhenius diffusivity, the trace integral, a check of the carburising paper against its own tables, and an augmented-data score against a synthetic plant. All "measurements" in Parts 5 and 10 are generated by a model plus noise.</p>
+          <p class="lesson-lead">One file, only <code>numpy</code>, about ten seconds. Parts 1–6 cover DI, the Jominy curve, the mass effect, tempering, soft sensors on synthetic heats and hardness to strength. Parts 7–10 cover Arrhenius diffusivity, the trace integral, a check of the carburising paper against its own tables, and an augmented-data score against a synthetic plant. Part 11 runs the honest-validation checks on a synthetic year of furnace loads. All "measurements" in Parts 5, 10 and 11 are generated by a model plus noise.</p>
           <div class="ops-actions" style="margin-bottom: var(--space-4)">
             <a class="ops-btn ops-btn--secondary" href="../../assets/hardness-soft-sensor-exercise.py" download="hardness-soft-sensor-exercise.py">Download hardness-soft-sensor-exercise.py</a>
             <span class="ops-meta">Run <code>python3 hardness-soft-sensor-exercise.py</code> · numpy only · about ten seconds</span>
@@ -550,6 +662,9 @@ flowchart LR
                 <tr><td>9</td><td>Paper's Table 20 pooled R², carbon / hardness / depth, if its rows are Table 2's runs</td><td>0.52 / 0.28 / 0.74 (printed 0.912 / 0.874 / 0.945)</td></tr>
                 <tr><td>9</td><td>Depth vs T alone, leave-one-out</td><td>R² 0.88 (a one-parameter √(Dt) model: 0.08)</td></tr>
                 <tr><td>10</td><td>Synthetic plant, 60 runs</td><td>augmented R² 1.0000; set-points 0.727; trace integral 0.947</td></tr>
+                <tr><td>11</td><td>Synthetic furnace year, 20 campaigns: kNN random / chronological split</td><td>R² 0.674 / 0.389 (random higher in 19 of 20)</td></tr>
+                <tr><td>11</td><td>Trim logged after the section: test / in use</td><td>R² 0.869 / 0.164 (honest model 0.587)</td></tr>
+                <tr><td>11</td><td>90% interval coverage, all / deep-case loads</td><td>89.9% / 47.3%; alerts catch 71% at 3.71 false a week</td></tr>
               </tbody>
             </table>
           </div>
@@ -570,6 +685,10 @@ flowchart LR
               <details><summary>What you should see</summary><p>Implied α per run runs from 2.86 to 3.51 (mean 3.23), so one α doesn't fit all seven. Eq. 7 as printed gives R² of −0.75 and a mean error of 0.050 mm. Since depth goes as √D, α = 3.26 is a diffusivity 10.6 times the Arrhenius value, the wrong direction for the paper's own explanation (alloy drag lowers D).</p></details></li>
             <li><span class="ops-label">Task 8 · Break it</span><strong>Part 10: replace <code>plant_run</code> with a furnace that follows its recipe (ramp 40 °C/min, no offsets, no cool-down). What does the set-point model score?</strong>
               <details><summary>What you should see</summary><p>About R² 0.94 and RMSE 0.019 mm on 60 runs (seed 1), close to the 0.947 of the trace model on the messier plant. The set-point descriptor wasn't wrong in itself: it fails when the furnace doesn't do what the recipe says. The augmented-data score (R² 1.0000) can't show either case.</p></details></li>
+            <li><span class="ops-label">Task 9 · Break it</span><strong>Part 11: take away the furnace's memory (change <code>0.9 * s[i - 1]</code> to <code>0.0 * s[i - 1]</code> in <code>furnace_campaign</code>). Does the random split still flatter the kNN model?</strong>
+              <details><summary>What you should see</summary><p>Mean R² over 20 campaigns is 0.717 random against 0.652 chronological, and random wins in only 13 of 20 (it was 0.674 against 0.389, 19 of 20). The inflation comes from loads resembling their neighbours. The small gap that remains comes from the excursions, which still last 3–8 loads.</p></details></li>
+            <li><span class="ops-label">Task 10 · Push</span><strong>Part 11: alert at an upper bound above 1.12 mm, then 1.15 mm, instead of 1.10 mm. Which setting meets a budget of 1 false hold a week and 80% of deep loads caught?</strong>
+              <details><summary>What you should see</summary><p>Pooled over 20 campaigns: 1.10 mm catches 71% at 3.71 false a week; 1.12 mm catches 55% at 1.90; 1.15 mm catches 24% at 0.47. None meets both. A threshold can only trade catches against false holds. Meeting the budget needs a better model, or an input that sees the excursions.</p></details></li>
           </ol>
         </section>
 
@@ -585,6 +704,8 @@ flowchart LR
               <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the hardness soft sensor lesson: grain size, boron and the limits of DI calculations">Copy prompt</button></li>
             <li><span>Building the trace integral from a real furnace log, with load thermocouple lag</span>
               <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the hardness soft sensor lesson: trace-integrated diffusion length from a furnace log with thermocouple lag">Copy prompt</button></li>
+            <li><span>Per-regime (Mondrian) conformal intervals for deep-case and off-spec loads</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the hardness soft sensor lesson: per-regime conformal intervals for deep-case loads">Copy prompt</button></li>
             <li><span>An honest validation plan for a case-depth model with a few dozen runs</span>
               <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the hardness soft sensor lesson: validation plan for a case-depth model with few runs">Copy prompt</button></li>
             <li><span>Propagating error through a cascade without teacher forcing</span>
@@ -621,6 +742,8 @@ flowchart LR
             <li><a href="https://www.cabww.com/wp-content/uploads/2024/06/CorrelationHardnessTensile-wp.pdf">Correlation of Hardness Values to Tensile Strength (a manufacturer's white paper)</a>. Hardness-to-strength conversions are approximate and should be developed per steel.</li>
             <li><a href="https://org.coloradomesa.edu/~skessler/kessler_msc1/ENGR_224_files/ENGR%20224%20L5%20Diffusion.pdf">Colorado Mesa University, Diffusion in solids (lecture slides after Callister)</a>. D₀ = 2.3 × 10⁻⁵ m²/s and Q = 148 kJ/mol for carbon in FCC iron, quoted from Callister's Table 5.2. The textbook itself was not opened.</li>
             <li><a href="https://doi.org/10.2320/matertrans.MT-H2022001">Effect of the Atmosphere for Heat Treatment on Carbon Flux in Ultra-Rapid Carburizing, Materials Transactions 64(1), 272 (2023)</a>. Harris's formula, as quoted from E. F. Harris, Metal Progress 44 (1943) 265–272, which was not opened.</li>
+            <li><a href="https://doi.org/10.1038/s41545-026-00647-7">Liu, Balasubramanian, Zhang et al., Machine learning phosphate soft sensing from full-scale wastewater SCADA: data leakage, predictor availability and alert burden, npj Clean Water (2026)</a> (open access; <a href="https://static-content.springer.com/esm/art%3A10.1038%2Fs41545-026-00647-7/MediaObjects/41545_2026_647_MOESM1_ESM.pdf">supplementary PDF</a>). A water-treatment study, used for the four validation traps. The figures come from the abstract and supplementary Tables S3, S8, S10 and S16; the main-text PDF was not retrievable when this was written.</li>
+            <li><a href="https://doi.org/10.20535/2521-1943.2026.10.3(110).371577">Sagalovych, Sagalovych, Dudnik and Sagalovych, Physically Informed Data-Driven Modeling of Low-Pressure Carburizing (LPC): A Self-Calibrating Boundary Condition for Carbon Flux, Mechanics and Advanced Technologies 10(3), 343–350 (2026)</a> (open access). A formulation only: no experiments or simulation results.</li>
           </ul>
         </section>
         <section class="ops-section">
@@ -646,6 +769,11 @@ flowchart LR
               <tr><td><strong>Cascade model</strong></td><td>Stages in physical order, each using the previous stage's prediction.</td></tr>
               <tr><td><strong>Teacher forcing</strong></td><td>Training a later stage on the true upstream value, not the upstream prediction it will see in use.</td></tr>
               <tr><td><strong>Physics-constrained augmentation</strong></td><td>Generating synthetic samples inside physical limits. If the labels come from a model, scores on them test the model against itself.</td></tr>
+              <tr><td><strong>Temporal leakage</strong></td><td>A test score inflated because test samples have near-copies in training, usually their neighbours in time under a random split.</td></tr>
+              <tr><td><strong>Controller-response leakage</strong></td><td>An input set in response to the target (a controller output, a trim after a section result). It carries the answer into the model, and won't carry it in use.</td></tr>
+              <tr><td><strong>Regime coverage</strong></td><td>The share of true values inside the interval, counted separately for normal loads and for each tail.</td></tr>
+              <tr><td><strong>Alert burden</strong></td><td>What alerts cost the floor: false holds per week, and the share of alerts that are false.</td></tr>
+              <tr><td><strong>Boundary operator</strong></td><td>The rule that sets the flux at the surface in a diffusion model. In the LPC proposal it is the only part that is learned.</td></tr>
               <tr><td><strong>LOOCV</strong></td><td>Leave-one-out cross-validation: train on all runs but one, test on the one, repeat for each run.</td></tr>
               <tr><td><strong>Permutation importance</strong></td><td>The drop in score when one feature's values are shuffled. It depends on the model and the evaluation data.</td></tr>
             </tbody>

@@ -5,7 +5,7 @@ window.LEARNING_TOPICS = [
     id: "manufacturing/hardness-soft-sensor-quench-temper",
     title: "Soft sensors for heat treatment: predicting hardness and case depth from physics descriptors (DI, P and √(Dt))",
     area: "manufacturing",
-    summary: "Predict quenched-and-tempered hardness from a mill certificate with DI, Jominy, the mass effect and the tempering parameter, then carburised case depth from a diffusion length integrated along the real furnace trace. Two open papers checked against their own tables, and why a score on physics-augmented data overstates plant accuracy.",
+    summary: "Predict quenched-and-tempered hardness from a mill certificate with DI, Jominy, the mass effect and the tempering parameter, then carburised case depth from a diffusion length integrated along the real furnace trace. Two open papers checked against their own tables, why a score on physics-augmented data overstates plant accuracy, and a checklist for validating a case-depth sensor on plant data (time splits, leaky controller inputs, tail coverage, alert burden).",
     tags: ["soft sensor", "hardenability", "tempering", "carburising", "case depth"],
     learned: "2026-11-16",
     interactive: true,
