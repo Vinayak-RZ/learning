@@ -201,6 +201,9 @@ def check_supported(claims, results):
             if res["state"] != "evidence":
                 ok = False
                 reasons.append(f"'{label}': the tool said '{res['state']}', which is not a count of zero")
+            elif res["count"] != value:
+                ok = False
+                reasons.append(f"'{label}': the tool returned a count of {res['count']}")
         elif kind in ("number", "coverage"):
             if cite is None or abs(results[cite[0]].get(cite[1], float("nan")) - value) > 0.05:
                 ok = False

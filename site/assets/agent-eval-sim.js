@@ -95,6 +95,7 @@
       else if (kind === "absence") {
         const res = results[cite[0]];
         if (res.state !== "evidence") { ok = false; reasons.push(`"${label}": the tool said "${res.state.replace("_", " ")}", which is not a count of zero`); }
+        else if (res.count !== value) { ok = false; reasons.push(`"${label}": the tool returned a count of ${res.count}`); }
       } else {
         const got = cite ? results[cite[0]][cite[1]] : undefined;
         if (got === undefined || Math.abs(got - value) > 0.05) { ok = false; reasons.push(`"${label}": no tool field holds ${value} (a plain text search ${naiveTrace(value, results) ? "passes" : "fails"})`); }
