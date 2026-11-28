@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/validating-equipment-twins",
+    title: "Validating a digital twin of core equipment: beyond \"it runs\"",
+    area: "manufacturing",
+    summary: "A four-level ladder for furnace and quench twins: builds, runs, matches measured reference runs inside bands set from measurement uncertainty, and separate hard-physics tests. Why a controller hides a wrong steady state, lining and load mass from long holds, cool-downs and a difference test, quench h(T) against a probe curve, unknown linings as a validation risk, and adding physics instead of tuning a factor.",
+    tags: ["digital twin", "validation", "heat treatment", "quenching", "uncertainty"],
+    learned: "2026-11-23",
+    interactive: true,
+  },
+  {
     id: "manufacturing/furnace-digital-twin",
     title: "A furnace digital twin, engineered end to end: heat paths, sensors, identification, estimation and the soak decision",
     area: "manufacturing",

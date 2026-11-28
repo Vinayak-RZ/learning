@@ -192,6 +192,7 @@ flowchart LR
           <p><strong>Image models on micrographs.</strong> Several fields of view from one specimen are nearly the same picture. Split by specimen, not by image. That is the 0.97 vs 0.43 case in <a href="https://doi.org/10.1177/14644207261493824">Alabi et al. (2026)</a>.</p>
           <p><strong>Equation-generated targets.</strong> If the training labels came from an empirical hardness formula, a model that matches them has learned the formula. The review notes such targets "merely emulate encoded correlations rather than validate physics".</p>
           <p><strong>Shared heats.</strong> Parts from one steel heat share composition and inclusions. Group by heat when composition matters, even if the parts went through different furnace loads.</p>
+          <p><strong>Physics twins of equipment.</strong> A simulation twin of a furnace or quench tank has no train/test split, but the same rule holds: the evidence that counts comes from runs it was not tuned on, judged on every signal. See <a href="../manufacturing/validating-equipment-twins.html">Validating a digital twin of core equipment</a>.</p>
         </section>
         <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
           <div class="ops-label">
