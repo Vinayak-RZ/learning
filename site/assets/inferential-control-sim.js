@@ -61,7 +61,7 @@
   const PRESETS = {
     p1: { label: "1 · Lab results only", cfg: { mode: "lab" }, note: "No soft sensor. The circulation is moved after each lab result, half-way to where it should be. Load changes between samples go uncorrected, so the product wanders (sd 5.24 ppm) and the set-point has to sit 11.6 ppm under the limit." },
     p2: { label: "2 · Soft sensor, no bias update", cfg: { bias: false }, note: "The soft sensor follows the load changes every 6 minutes, but it can't see the slow drift or the step on day 40. The controller faithfully holds the wrong number, so the margin barely shrinks: 11.2 ppm." },
-    p3: { label: "3 · Add a filtered lab-bias update", cfg: {}, note: "Each lab result is compared with what the soft sensor said when the sample was taken, and 30% of the difference goes into the bias. The drift is now corrected within a day or so, the product's spread falls to 3.37 ppm and the margin to 8.1 ppm: 10.7% less circulation than lab-only." },
+    p3: { label: "3 · Add a filtered lab-bias update", cfg: {}, note: "Each lab result is compared with what the soft sensor said when the sample was taken, and 30% of the difference goes into the bias. Most of the drift is now corrected within a day or two, the product's spread falls to 3.37 ppm and the margin to 8.1 ppm: 10.7% less circulation than lab-only." },
     p4: { label: "4 · Bias unfiltered", cfg: { alpha: 1 }, note: "Every lab result is trusted completely. Lab repeatability (0.7 ppm) and the soft sensor's own error at that moment now jump straight into the bias, and the controller chases them. A small loss here (8.3 against 8.1 ppm); with a noisier lab it grows." },
     p5: { label: "5 · Compared at arrival time", cfg: { align: false }, note: "The lab result is compared with the soft sensor's value when the result arrived, 4 hours after the sample. Whatever the load did in those 4 hours lands in the bias as if it were sensor error. Margin 8.6 ppm." },
     p6: { label: "6 · Lab result 12 h late", cfg: { labDelay: 12 }, note: "The bias update can only correct drift slower than the lab cycle. With results 12 hours late, the step on day 40 is uncorrected for longer. Margin 8.4 ppm. The soft sensor still handles the fast load changes, which is why this hurts less than you might expect." },
@@ -105,11 +105,11 @@
     for (let v = 0; v <= ymax; v += 5) { ctx.beginPath(); ctx.moveTo(pad.l, Y(v)); ctx.lineTo(pad.l + iw, Y(v)); ctx.stroke(); ctx.fillText(String(v), 4, Y(v) + 4); }
     for (let d = d0; d <= d1; d += w0 < 520 ? 2 : 1) { const lab = "day " + d, tw = ctx.measureText(lab).width, x = X(Math.round((d * 24) / DT)); ctx.fillText(lab, Math.min(Math.max(pad.l, x - tw / 2), wd - tw - 2), h - pad.b + 14); }
     ctx.fillText("Impurity, ppm · synthetic unit", pad.l, h - 4);
-    const hline = (v, col, dash, label) => { ctx.strokeStyle = col; ctx.setLineDash(dash); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(pad.l, Y(v)); ctx.lineTo(pad.l + iw, Y(v)); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = col; ctx.fillText(label, pad.l + iw - ctx.measureText(label).width - 2, Y(v) - 4); };
-    hline(SPEC, tok("--critical"), [5, 4], "limit 20");
+    const hline = (v, col, dash, label) => { ctx.strokeStyle = col; ctx.setLineDash(dash); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(pad.l, Y(v)); ctx.lineTo(pad.l + iw, Y(v)); ctx.stroke(); ctx.setLineDash([]); const lw = ctx.measureText(label).width, lx = pad.l + iw - lw - 4; ctx.fillStyle = tok("--surface"); ctx.fillRect(lx - 3, Y(v) - 17, lw + 6, 15); ctx.fillStyle = col; ctx.fillText(label, lx, Y(v) - 5); };
     const line = (arr, col, wdt, dash) => { ctx.strokeStyle = col; ctx.lineWidth = wdt; ctx.setLineDash(dash); ctx.beginPath(); for (let i = i0; i <= i1; i += 2) { const p = [X(i), Y(arr[i] + shift)]; i === i0 ? ctx.moveTo(...p) : ctx.lineTo(...p); } ctx.stroke(); ctx.setLineDash([]); };
     line(r.y, tok("--text-secondary"), 1.5, []);
     if (st.cfg.mode === "soft") line(r.yhat, tok("--accent-500"), 2, [6, 3]);
+    hline(SPEC, tok("--critical"), [5, 4], "limit 20");
     hline(s.sp, tok("--accent-700"), [2, 3], "set-point " + s.sp.toFixed(1));
     ctx.fillStyle = tok("--cat-2");
     r.labs.forEach(([ks, ka, val]) => { if (ks >= i0 && ks <= i1) { ctx.beginPath(); ctx.arc(X(ks), Y(val + shift), 3.5, 0, 2 * Math.PI); ctx.fill(); if (ka <= i1) { ctx.strokeStyle = tok("--cat-2"); ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(X(ks), Y(val + shift)); ctx.lineTo(X(ka), Y(val + shift)); ctx.stroke(); ctx.globalAlpha = 1; } } });
