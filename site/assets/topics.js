@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/edge-inference-optimisation",
+    title: "Edge inference optimisation, quantisation and licensing traps",
+    area: "manufacturing",
+    summary: "Budgeting FPS across 12 plant cameras with ROI crops, motion gating and two-stage cascades, comparing OpenVINO NNCF INT8 against TensorRT FP16 dynamic batching, and choosing Apache-2.0 detectors over AGPL-3.0 traps. Part 2 of the industrial visual AI set.",
+    tags: ["visual AI", "OpenVINO", "TensorRT", "quantisation", "licensing"],
+    learned: "2026-12-18",
+    interactive: true,
+  },
+  {
     id: "manufacturing/multi-stream-rtsp-pipelines",
     title: "Multi-stream RTSP video pipelines on a single plant PC",
     area: "manufacturing",

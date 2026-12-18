@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Edge inference optimisation, quantisation and licensing traps · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/edge-inference-optimisation">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Edge inference optimisation</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="lesson-head">
+        <p class="ops-label">Manufacturing · Part 2 of 6</p>
+        <h1 class="ops-title-lg">Edge inference optimisation, quantisation and licensing traps</h1>
+        <p class="lesson-lead">How to fit a dozen factory cameras onto an Intel PC or an entry NVIDIA GPU by skipping empty frames, shrinking weights to INT8 or FP16, and picking an Apache-2.0 detector before you ship.</p>
+        <div class="ops-actions">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">OpenVINO</span>
+          <span class="ops-tag">TensorRT</span>
+          <span class="ops-tag">quantisation</span>
+          <span class="ops-tag">licensing</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · Industrial visual AI on a single plant PC</div>
+          <ol>
+            <li><a href="multi-stream-rtsp-pipelines.html">1 · Multi-stream RTSP video pipelines on a single plant PC</a></li>
+            <li aria-current="step"><strong>2 · Edge inference optimisation, quantisation and licensing traps</strong> <span class="ops-meta">you are here</span></li>
+            <li><a href="industrial-counting-tracking-state-machines.html">3 · Industrial counting, tracking and cycle-time state machines</a></li>
+            <li><a href="industrial-ocr-manifest-utilisation.html">4 · Two-stage industrial OCR, manifest verification and privacy-safe utilisation</a></li>
+            <li><a href="visual-quality-anomaly-detection.html">5 · Automated visual quality inspection and anomaly detection</a></li>
+            <li><a href="drishti-ai-visual-ops-case-study.html">6 · Drishti AI case study: architecture, patents and unit-economics lessons</a></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Running a detector on every frame of every camera wastes most of a plant PC's compute; cutting frame rates to match each machine's speed, gating on motion, quantising weights to INT8 or FP16, and standardising on an Apache-2.0 ONNX detector turns an overloaded box into a reliable commercial deployment.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Think of a quality inspector watching twelve conveyors. Reading every inch of an empty belt fifteen times a second is exhausting and pointless. Instead, the inspector glances at the fast drop hammer often, checks the slow packing table twice a second, only leans in when a motion sensor shows a part actually arrived (gating), and uses a quick ruler instead of a six-decimal-place micrometer when a quick measurement is enough (quantisation). Where the picture breaks: shrinking numerical precision too aggressively without calibrating on real plant frames can distort a neural network's bounding boxes even when clean lab images look fine.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Once <a href="multi-stream-rtsp-pipelines.html">Lesson 1's hardware decoder</a> hands you decoded frames without burning the CPU, the next bottleneck is running neural networks fast enough across all cameras while staying legally free to ship the software.</p>
+          <ol class="lesson-steps">
+            <li><strong>Clear the licensing gate first.</strong> Accuracy and speed across modern real-time detectors are close, so the licence is the first filter. Ultralytics states that YOLO26, YOLOv8 and YOLO11 models trained on custom data are <span class="term" data-def="GNU Affero General Public License v3: a strong copyleft licence that requires releasing source code for network-facing or distributed derivative software unless a separate commercial licence is bought.">AGPL-3.0</span> by default and require a paid Enterprise License for closed-source commercial or embedded deployments. Permissive <span class="term" data-def="A permissive open-source software licence that allows commercial, closed-source and embedded use with attribution and no requirement to disclose your source code.">Apache-2.0</span> alternatives include <strong>RT-DETR</strong>, <strong>D-FINE</strong>, and <strong>RF-DETR</strong> (specifically the Nano, Small, Medium and Large sizes; note that RF-DETR Atto/Pico/XL/2XL carry Roboflow PML 1.0, so always verify the exact weight size's licence).</li>
+            <li><strong>Export to a single ONNX contract.</strong> Exporting the chosen detector to <span class="term" data-def="Open Neural Network Exchange: a portable model file format (.onnx) that lets the same trained network run on OpenVINO, TensorRT or ONNX Runtime without rewriting application code.">ONNX</span> decouples model training from the customer's PC. One deployment codebase can target an Intel CPU/iGPU box on one site and an NVIDIA GPU box on the next.</li>
+            <li><strong>Gate compute before the neural network ever runs.</strong> Apply four cheap filters: crop to a static <span class="term" data-def="Region of Interest: a fixed polygon or rectangle inside the camera frame containing only the machine, belt or workstation that matters.">ROI</span>, skip idle frames with a tiny frame-difference motion gate, sample each camera at its physical <span class="term" data-def="Sampling each camera only as fast as its physical process requires — e.g., 10–12 FPS for fast drop-hammer ejection, 8 FPS for conveyors, 1–2 FPS for warehouse occupancy.">task-adaptive FPS</span>, and invoke heavy Stage-2 models (OCR or defect inspection) only on cropped boxes when Stage-1 fires.</li>
+            <li><strong>Quantise weights and activations to fit the hardware.</strong> Standard models run in 32-bit floating point (FP32). On an NVIDIA GPU, <span class="term" data-def="NVIDIA's inference compiler that fuses layers and runs networks in 16-bit floating point (FP16) or 8-bit integer (INT8) on Tensor Cores.">TensorRT</span> with <span class="term" data-def="16-bit floating point: halves memory bandwidth and roughly doubles throughput on modern NVIDIA GPUs with negligible accuracy loss.">FP16</span> roughly doubles speed with almost zero accuracy loss, and <span class="term" data-def="Grouping frames from multiple active cameras into one GPU tensor so one kernel launch processes 8–16 cameras together.">dynamic batching</span> processes all active cameras in one pass. On an Intel CPU/iGPU without a discrete GPU, <span class="term" data-def="Intel's inference runtime and Neural Network Compression Framework (NNCF), which calibrates FP32 models down to 8-bit integers (INT8) using representative plant frames.">OpenVINO NNCF INT8</span> post-training quantisation maps weights and activations to 8-bit integers using 300–500 real plant calibration frames for roughly 2×–3× throughput over FP32.</li>
+            <li><strong>Size the box for peak simultaneous load, not just averages.</strong> Motion gating cuts average load in half, yet all seven hammers and both packing benches can be active at the same moment. Keep headroom so a busy minute never backs up the decode queue.</li>
+          </ol>
+
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+  F["Decoded Sub-stream"] --> R["Static ROI Crop"]
+  R --> G["Motion + Adaptive FPS Gate"]
+  G -->|Idle| S["Skip Inference"]
+  G -->|Active| O["ONNX Stage-1 Detector (Apache-2.0)"]
+  O -->|Intel PC| OV["OpenVINO INT8 (NNCF)"]
+  O -->|NVIDIA PC| TR["TensorRT FP16 Batched"]
+  OV --> C["Stage-2 Trigger (OCR / Defect)"]
+  TR --> C
+            </pre>
+          </figure>
+          <p class="lesson-caption">Cheap CPU gates cut two-thirds of the frames before the neural network runs; a single ONNX contract then compiles to OpenVINO INT8 on Intel PCs or batched TensorRT FP16 on NVIDIA GPUs.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" id="edge-sim" aria-labelledby="edge-sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Illustrative engineering model</span><h2 class="ops-title" id="edge-sim-title">Try it: budget 12 cameras across Intel OpenVINO and NVIDIA TensorRT</h2></div>
+          </div>
+          <p class="lesson-lead">Toggle compute gates and hardware backends for a 12-camera plant (7 drop hammers, 2 trim conveyors, 3 warehouse zones) and see where each PC tier runs out of headroom.</p>
+
+          <div class="ops-label">Presets</div>
+          <div class="ops-actions" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-btn ops-btn--secondary" data-edge-preset="ungated">Un-gated FP32 (overload)</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-edge-preset="ov_opt">Gated · OpenVINO INT8</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-edge-preset="peak">All-active peak · OpenVINO</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-edge-preset="trt_opt">Gated · TensorRT FP16</button>
+          </div>
+
+          <div class="ops-kpis lesson-kpis" id="edge-kpis"></div>
+
+          <div class="ops-label" style="margin-top: var(--space-3)">Inference runtime</div>
+          <div class="ops-actions" role="group" aria-label="Inference runtime" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-chip" data-edge-be="fp32" aria-pressed="false">Intel i7 · ONNX FP32</button>
+            <button type="button" class="ops-chip" data-edge-be="ov" aria-pressed="true">Intel i7 + iGPU · OpenVINO INT8</button>
+            <button type="button" class="ops-chip" data-edge-be="trt" aria-pressed="false">Entry NVIDIA GPU · TensorRT FP16</button>
+          </div>
+
+          <div class="ops-label">Compute gates</div>
+          <div class="ops-actions" role="group" aria-label="Compute gates" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-chip" data-edge-opt="adaptive" aria-pressed="true">Task-adaptive FPS (12 / 8 / 2)</button>
+            <button type="button" class="ops-chip" data-edge-opt="motion" aria-pressed="true">Motion gating</button>
+            <button type="button" class="ops-chip" data-edge-opt="roi" aria-pressed="true">Static ROI crop</button>
+          </div>
+
+          <label style="display:block; margin-bottom: var(--space-3)"><span class="ops-label">Hammer active duty cycle: <strong id="edge-duty-val">50% active motion</strong></span><input id="edge-duty" type="range" min="20" max="100" step="5" value="50" style="width:100%"></label>
+
+          <svg id="edge-svg" viewBox="0 0 560 110" width="100%" role="img" aria-label="Inference load versus box capacity"></svg>
+          <p class="lesson-readout" id="edge-readout"></p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · Illustrative numbers</span><h2 class="ops-title">Cutting a 12-camera plant from 180 inf/s to 58.8 inf/s</h2></div>
+          </div>
+          <p>Consider a 12-camera forging and warehouse PC: 7 hammers, 2 trim conveyors, and 3 warehouse zones. Running every camera at 15 FPS demands <strong>180.0 inferences/second</strong>. Applying task-adaptive FPS (12 FPS on hammers, 8 FPS on conveyors, 2 FPS in the warehouse) drops that to <strong>106.0 inf/s</strong> (a <strong>41.1%</strong> reduction). Adding motion gating (50% active duty on hammers, 75% on conveyors, 80% in warehouse) drops steady-state load to <strong>58.8 inf/s</strong> — a <strong>67.3%</strong> reduction before touching model weights.</p>
+          <div class="ops-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th>Hardware &amp; runtime (illustrative)</th><th>Load at 58.8 inf/s</th><th>Status</th><th>Licence-safe detector family</th></tr></thead>
+              <tbody>
+                <tr><td>Intel Core i7 CPU · ONNX FP32</td><td><strong>168.0%</strong></td><td><span class="ops-tag ops-tag--critical">Overload</span></td><td>RT-DETR / D-FINE / RF-DETR (N–L)</td></tr>
+                <tr><td>Intel Core i7 + iGPU · OpenVINO INT8</td><td><strong>58.8%</strong></td><td><span class="ops-tag ops-tag--success">Fits (tight at 100% peak)</span></td><td>Apache-2.0 ONNX → OpenVINO IR</td></tr>
+                <tr><td>Entry NVIDIA GPU · TensorRT FP16 batched</td><td><strong>14.0%</strong></td><td><span class="ops-tag ops-tag--success">Large headroom</span></td><td>Apache-2.0 ONNX → TensorRT engine</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The same cascade logic applies to Stage-2 models. Running PaddleOCR's <strong>PP-OCRv4</strong> mobile detector (which PaddleOCR's own OpenVINO benchmark measures at <strong>67 ms</strong> on an Intel Xeon Gold 6148 CPU) continuously at 5 FPS across 2 packing benches burns <strong>670.0 ms of CPU every second</strong> (67.0% of a core). Triggering one burst every 12 seconds when a carton settles burns only <strong>11.2 ms/s</strong> — <strong>60× less work</strong>.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Boundaries</span><h2 class="ops-title">Where the picture breaks</h2></div>
+          </div>
+          <div class="ops-banner ops-banner--warning">
+            <p><strong>1. INT8 calibration on the wrong frames silently breaks night shifts.</strong> If you calibrate OpenVINO NNCF INT8 using 400 clean daytime frames, glowing hot billets and harsh night LEDs can saturate activation ranges and drop recall. Always calibrate on a balanced mix of day, night, smoke and empty frames from the actual plant.</p>
+          </div>
+          <div class="ops-banner ops-banner--warning" style="margin-top: var(--space-3)">
+            <p><strong>2. Motion gating can be fooled by steam, flickering sodium lamps or swaying curtains.</strong> In a noisy forge bay, a raw pixel-difference threshold stays permanently "active" at 100% duty. Combine a background subtractor with a minimum changed-area threshold inside the die/chute ROI only.</p>
+          </div>
+          <div class="ops-banner ops-banner--warning" style="margin-top: var(--space-3)">
+            <p><strong>3. Permissive family names hide mixed licences.</strong> Even within one model family, different sizes can carry different licences (for example, RF-DETR Nano through Large are Apache-2.0 while Atto, Pico, XL and 2XL use Roboflow PML 1.0). Pin the exact repo commit and licence file in your build manifest.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, standard library only, runs in under a second. It computes the 12-camera gating budget, hardware headroom, symmetric INT8 quantisation error on 64 synthetic activations, and two-stage OCR cascade savings.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/edge-inference-exercise.py" download="edge-inference-exercise.py">Download edge-inference-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 edge-inference-exercise.py</code> · stdlib only · &lt;1 s</span>
+          </div>
+          <ol class="lesson-practice">
+            <li><span class="ops-label">Task 1 · Verify</span><strong>Run the script and check the steady-state inference reduction and hardware load percentages.</strong>
+              <details><summary>What you should see</summary><p>Naive 15 FPS is <code>180.0 inf/s</code>, task-adaptive FPS is <code>106.0 inf/s</code> (<code>41.1%</code> drop), and adaptive + motion gating is <code>58.8 inf/s</code> (<code>67.3%</code> drop). Against 58.8 inf/s, FP32 CPU is <code>168.0%</code> (OVERLOAD), OpenVINO INT8 is <code>58.8%</code>, and TensorRT FP16 is <code>14.0%</code>.</p></details></li>
+            <li><span class="ops-label">Task 2 · INT8 outlier stress</span><strong>In <code>symmetric_int8_quant_demo()</code>, append a single outlier activation of <code>25.0</code> to <code>vals</code> and re-run. What happens to the quantisation scale and MAE?</strong>
+              <details><summary>What you should see</summary><p>Because symmetric max-abs quantisation sets <code>scale = max_abs / 127</code>, one outlier widens <code>scale</code> from <code>0.02634</code> to <code>0.19685</code> (~7.5× coarser), blowing up the rounding error on all 64 normal activations. That is why real calibrators (NNCF / TensorRT entropy calibration) clip outliers instead of using raw max-abs.</p></details></li>
+            <li><span class="ops-label">Task 3 · Cascade ratio</span><strong>Confirm Part 4's two-stage OCR savings and calculate what happens if cartons arrive every 4 seconds instead of every 12 seconds.</strong>
+              <details><summary>What you should see</summary><p>At 1 burst per 12 s, CPU cost is <code>11.2 ms/s</code> (<code>60x</code> less than continuous 5 FPS at <code>670.0 ms/s</code>). At 1 burst per 4 s, it is <code>33.5 ms/s</code> — still <code>20x</code> cheaper than continuous OCR.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Check your judgement</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-prose">
+            <div class="lesson-think">
+              <h3 class="ops-heading">An engineer trains a custom forging detector using Ultralytics' default package and wants to ship the exported ONNX weights inside a commercial plant PC box. What is the risk?</h3>
+              <div class="lesson-options">
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Exporting to ONNX changes the file format, not the licence. Ultralytics explicitly states that custom-trained weights remain AGPL-3.0 even as an exported model unless you buy an Enterprise License.">None, because exporting to ONNX removes the AGPL licence</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Ultralytics states that custom-trained models are AGPL-3.0 by default and require an Enterprise License for closed-source commercial or embedded deployments. Switching to an Apache-2.0 architecture (RT-DETR, D-FINE, or RF-DETR N–L) avoids the trap cleanly.">Commercial/embedded deployment triggers AGPL-3.0 unless you buy an Enterprise License or use an Apache-2.0 detector</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="OpenVINO and TensorRT are runtimes; they do not re-licence the model weights you feed into them.">None if you run the model inside OpenVINO</button>
+              </div>
+            </div>
+            <div class="lesson-think">
+              <h3 class="ops-heading">Your 12-camera plant runs at 58.8 inf/s on average, which is 58.8% of an Intel i7 OpenVINO INT8 box. Why might you still recommend an entry NVIDIA GPU?</h3>
+              <div class="lesson-options">
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. When all 7 hammers and both packing benches are active simultaneously, load jumps to 106+ inf/s plus OCR bursts, exceeding the i7's 100 inf/s ceiling. An entry GPU absorbs peaks at ~14–25% load and leaves room for Stage-2 tasks.">Simultaneous peak activity plus Stage-2 OCR bursts can push the i7 past 100%, whereas an entry GPU absorbs peaks easily</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="OpenVINO runs Apache-2.0 ONNX models directly on Intel CPUs and iGPUs; you do not need NVIDIA hardware for licence compliance.">Because Apache-2.0 detectors only run on NVIDIA GPUs</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="INT8 quantisation works well when calibrated on representative day/night plant frames; the real issue here is peak headroom.">Because INT8 quantisation never works on factory cameras</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <div class="ops-actions">
+            <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on edge-inference-optimisation: how NNCF entropy/percentile calibration avoids INT8 outlier collapse">NNCF INT8 calibration &amp; outlier clipping</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on edge-inference-optimisation: comparing RT-DETR, D-FINE and RF-DETR architectures and export quirks">RT-DETR vs D-FINE vs RF-DETR</button>
+          </div>
+        </section>
+
+        <!-- deep-dives -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">References</span><h2 class="ops-title">Sources</h2></div>
+          </div>
+          <ul>
+            <li>Intel OpenVINO Documentation — <a href="https://docs.openvino.ai/2024/openvino-workflow/model-optimization-guide/quantizing-models-post-training.html" target="_blank" rel="noopener">Post-Training Quantization with NNCF (INT8)</a>.</li>
+            <li>Zhao et al. (CVPR 2024) — <a href="https://arxiv.org/abs/2304.08069" target="_blank" rel="noopener">DETRs Beat YOLOs on Real-time Object Detection (RT-DETR)</a> (Apache-2.0).</li>
+            <li>Peng et al. (2024) — <a href="https://arxiv.org/abs/2410.13842" target="_blank" rel="noopener">D-FINE: Redefine Regression Task in DETRs as Fine-grained Distribution Refinement</a> (Apache-2.0).</li>
+            <li>PaddleOCR Documentation — <a href="https://paddlepaddle.github.io/PaddleOCR/v3.8.0/version2.x/ppocr/blog/PP-OCRv4_introduction.html" target="_blank" rel="noopener">PP-OCRv4 Introduction &amp; OpenVINO CPU Benchmarks</a> (4.8 MB detection model, 67 ms on Intel Xeon Gold 6148).</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="ops-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th>Term</th><th>Plain meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>AGPL-3.0</strong></td><td>A strong copyleft licence requiring source disclosure for commercial/networked derivative products unless a paid commercial licence is bought.</td></tr>
+              <tr><td><strong>Apache-2.0</strong></td><td>A permissive open-source licence allowing closed-source commercial and embedded deployment.</td></tr>
+              <tr><td><strong>ONNX</strong></td><td>A standard portable file format for neural networks so one trained model runs on OpenVINO, TensorRT or ONNX Runtime.</td></tr>
+              <tr><td><strong>FP16 / INT8</strong></td><td>16-bit floating point and 8-bit integer number formats that speed up inference by shrinking memory and using dedicated vector/tensor silicon.</td></tr>
+              <tr><td><strong>NNCF</strong></td><td>Intel's Neural Network Compression Framework for calibrating FP32 models to INT8 inside OpenVINO.</td></tr>
+              <tr><td><strong>Dynamic batching</strong></td><td>Grouping frames from multiple active cameras into a single GPU tensor so one inference pass serves all of them together.</td></tr>
+              <tr><td><strong>Two-stage cascade</strong></td><td>Running a cheap detector continuously and triggering a heavy model (OCR or anomaly check) only on cropped regions when needed.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="multi-stream-rtsp-pipelines.html">← Previous: 1 · Multi-stream RTSP video pipelines</a>
+          <a class="ops-btn ops-btn--secondary" href="industrial-counting-tracking-state-machines.html">Next: 3 · Industrial counting, tracking and cycle-time state machines →</a>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-12-18</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the edge inference optimisation lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/edge-inference-sim.js"></script>
+</body>
+</html>
