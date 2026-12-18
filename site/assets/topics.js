@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/drishti-ai-visual-ops-case-study",
+    title: "Drishti AI case study: architecture, patents and unit-economics lessons",
+    area: "manufacturing",
+    summary: "Temporal action recognition vs 2D detector state machines, object-free cycle detection (US 11,321,944), cloud-upload and labelling cost traps, edge-first economics, and why live cameras per engineer decides the business. Part 6 of the industrial visual AI set.",
+    tags: ["visual AI", "Drishti AI", "action recognition", "patents", "unit economics"],
+    learned: "2026-12-18",
+    interactive: true,
+  },
+  {
     id: "manufacturing/visual-quality-anomaly-detection",
     title: "Automated visual quality inspection and anomaly detection",
     area: "manufacturing",
