@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/multi-stream-rtsp-pipelines",
+    title: "Multi-stream RTSP video pipelines on a single plant PC",
+    area: "manufacturing",
+    summary: "Why OpenCV loops collapse on 12 factory cameras, and how hardware decode (VA-API/NVDEC), dual sub/main streams, zero-transcode GOP ring buffers and TCP watchdogs keep one PC running 24/7. Part 1 of the industrial visual AI set.",
+    tags: ["visual AI", "RTSP", "GStreamer", "hardware decode", "video pipelines"],
+    learned: "2026-12-18",
+    interactive: true,
+  },
+  {
     id: "manufacturing/validating-equipment-twins",
     title: "Validating a digital twin of core equipment: beyond \"it runs\"",
     area: "manufacturing",

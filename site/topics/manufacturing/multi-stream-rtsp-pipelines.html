@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Multi-stream RTSP video pipelines on a single plant PC · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/multi-stream-rtsp-pipelines">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Multi-stream RTSP video pipelines</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="lesson-head">
+        <p class="ops-label">Manufacturing · Part 1 of 6</p>
+        <h1 class="ops-title-lg">Multi-stream RTSP video pipelines on a single plant PC</h1>
+        <p class="lesson-lead">Why wrapping OpenCV around twelve factory camera streams crashes by lunchtime, and how hardware decode, dual feeds, encoded ring buffers and watchdogs keep one ordinary PC running 24/7.</p>
+        <div class="ops-actions">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">RTSP</span>
+          <span class="ops-tag">GStreamer</span>
+          <span class="ops-tag">hardware decode</span>
+          <span class="ops-tag">video pipelines</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · Industrial visual AI on a single plant PC</div>
+          <ol>
+            <li aria-current="step"><strong>1 · Multi-stream RTSP video pipelines on a single plant PC</strong> <span class="ops-meta">you are here</span></li>
+            <li><a href="edge-inference-optimisation.html">2 · Edge inference optimisation, quantisation and licensing traps</a></li>
+            <li><a href="industrial-counting-tracking-state-machines.html">3 · Industrial counting, tracking and cycle-time state machines</a></li>
+            <li><a href="industrial-ocr-manifest-utilisation.html">4 · Two-stage industrial OCR, manifest verification and privacy-safe utilisation</a></li>
+            <li><a href="visual-quality-anomaly-detection.html">5 · Automated visual quality inspection and anomaly detection</a></li>
+            <li><a href="drishti-ai-visual-ops-case-study.html">6 · Drishti AI case study: architecture, patents and unit-economics lessons</a></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">To run a dozen factory cameras on one plant PC without melting the CPU, decode the low-resolution sub-stream on fixed-function video silicon, tap the high-resolution main stream only when detail is needed, buffer compressed video packets instead of decoded pictures for clip history, and supervise every stream with a frame-freshness watchdog.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Picture a busy mailroom receiving twelve sacks of folded blueprints every second. Opening every giant blueprint on the main desk just to count how many envelopes arrived buries the clerk. Instead, you scan the small barcode on the outside of each sack (the sub-stream), use a dedicated letter-opener machine instead of your fingernails (hardware decode), keep the last minute of unopened sacks on a turntable shelf so you can hand one over intact if a supervisor asks (an encoded ring buffer), and ring a bell if any conveyor belt stops delivering for five seconds (the watchdog). Where the picture breaks: compressed video is not independent envelopes; each short video packet depends on a full anchor picture that arrived a second or two earlier, so you can only cut a clean clip starting at an anchor.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Most multi-camera prototypes start with Python threads calling <code>cv2.VideoCapture</code> on each <span class="term" data-def="Real Time Streaming Protocol: the standard network protocol IP cameras and NVRs use to serve live video streams.">RTSP</span> address. On one camera at a desk, that works. On twelve cameras in a forging or assembly plant, four bottlenecks pile up at once: software video decoding saturates the CPU, Python's global interpreter lock serialises frame handling, re-encoding history clips burns every remaining core, and a rebooting <span class="term" data-def="Network Video Recorder: the factory box that records IP cameras on a local network and re-serves their RTSP streams.">NVR</span> leaves TCP sockets hanging silently with no error.</p>
+          <ol class="lesson-steps">
+            <li><strong>Compressed video travels in groups of pictures.</strong> An IP camera does not send twenty full photographs per second. It sends one complete anchor image — an <span class="term" data-def="Instantaneous Decoder Refresh frame (a clean keyframe): a self-contained image in H.264/H.265 that resets decoder state so playback can start there without any earlier frames.">IDR frame</span> — every one to two seconds, followed by small difference frames that only describe what moved. One anchor plus its trailing difference frames is a <span class="term" data-def="Group of Pictures: one keyframe followed by the predicted difference frames up to the next keyframe, typically 1–2 seconds long on CCTV cameras.">GOP</span>.</li>
+            <li><strong>Offload decoding to dedicated video silicon.</strong> Modern Intel chips include <span class="term" data-def="Video Acceleration API (Linux) and Intel Quick Sync Video: fixed-function hardware video decoders built into Intel integrated graphics.">VA-API / QuickSync</span>, Windows PCs expose Direct3D 11 decode, and NVIDIA cards include <span class="term" data-def="NVIDIA Video Decoder: dedicated fixed-function silicon on NVIDIA GPUs that decodes H.264/H.265 independently of CUDA compute cores.">NVDEC</span>. That silicon decodes H.264 streams without touching general CPU cores or AI compute cores.</li>
+            <li><strong>Pull two profiles, not twelve 1080p streams.</strong> Nearly every commercial IP camera and NVR serves a low-resolution <span class="term" data-def="A secondary, lower-resolution RTSP stream from the same camera (typically 640×360 or 704×576 at 5–15 FPS and 300–512 kbps) meant for multi-view monitoring and lightweight analytics.">sub-stream</span> alongside the full <span class="term" data-def="The primary high-resolution RTSP stream from a camera (typically 1920×1080 or 2560×1440 at 15–25 FPS and 2–4 Mbps).">main-stream</span>. Object detectors usually shrink frames to 640×640 anyway, so decoding 1080p just to shrink it wastes more than ten times the pixel rate.</li>
+            <li><strong>Batch in GPU memory when you have an NVIDIA card.</strong> Frameworks like <span class="term" data-def="An open-source multimedia pipeline framework that chains plugins (RTSP receiver, parser, hardware decoder, scaler) in C without Python thread overhead.">GStreamer</span> and <span class="term" data-def="NVIDIA's GStreamer-based streaming analytics SDK that keeps decoded frames inside GPU memory from decode through batched inference.">NVIDIA DeepStream</span> link decode straight into a stream muxer (<code>nvstreammux</code>) so frames move from NVDEC to the detector inside GPU memory, avoiding slow copies across the PCIe bus.</li>
+            <li><strong>Buffer compressed GOPs for event video history.</strong> Instead of decoding frames and re-encoding MP4 clips with a CPU encoder, tee the compressed H.264 packets right after the parser into a 60-second <span class="term" data-def="A fixed-size circular memory buffer that overwrites the oldest packets as new ones arrive, holding a rolling window such as the last 60 seconds.">ring buffer</span> aligned on IDR boundaries. When a stoppage or count variance fires, flush those packets straight to disk by <span class="term" data-def="Muxing compressed video packets directly into a file container (.mp4 or .ts) without decoding or re-encoding them, using near-zero CPU.">stream copy</span>.</li>
+            <li><strong>Guard every camera with an isolated watchdog.</strong> Force RTSP over TCP (so a noisy plant switch does not drop UDP packets into smeared frames), run a freshness timer per camera that restarts only that pipeline if no new frame arrives for 5 seconds, and back off reconnects exponentially so a rebooting NVR is not hammered.</li>
+          </ol>
+
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+  C["IP Cameras / NVR"] -->|Sub-stream| D["HW Decode (VA-API / NVDEC)"]
+  C -->|Compressed H.264| R["60 s GOP Ring Buffer"]
+  D --> M["Batch / Scale"]
+  M --> A["Analytics (Count / OCR)"]
+  A -->|Event trigger| F["Stream-Copy Clip Flush"]
+  R --> F
+  W["Per-Cam Watchdog"] -.->|Freshness check| C
+            </pre>
+          </figure>
+          <p class="lesson-caption">Two paths leave the same camera feed. Decoded sub-stream frames drive always-on analytics, while compressed H.264 packets sit in a tiny RAM ring buffer until an event flushes an IDR-aligned clip to disk with zero re-encoding.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" id="rtsp-sim" aria-labelledby="rtsp-sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Illustrative engineering model</span><h2 class="ops-title" id="rtsp-sim-title">Try it: budget decode load and GOP ring-buffer RAM</h2></div>
+          </div>
+          <p class="lesson-lead">Switch between a naive software OpenCV loop and hardware-accelerated dual-stream pipelines. Watch what happens to pixel decode rate, CPU share and ring-buffer RAM as you move cameras from main-stream to sub-stream.</p>
+
+          <div class="ops-label">Presets</div>
+          <div class="ops-actions" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-btn ops-btn--secondary" data-rtsp-preset="naive">Naive 12-cam OpenCV</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-rtsp-preset="igpu">12-cam Intel iGPU dual</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-rtsp-preset="nvdec">16-cam NVIDIA NVDEC</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-rtsp-preset="burst">12-cam sub + 90 s buffer</button>
+          </div>
+
+          <div class="ops-kpis lesson-kpis" id="rtsp-kpis"></div>
+
+          <div class="ops-label" style="margin-top: var(--space-3)">Decoder backend</div>
+          <div class="ops-actions" role="group" aria-label="Decoder backend" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-chip" data-rtsp-dec="opencv" aria-pressed="false">CPU software (OpenCV)</button>
+            <button type="button" class="ops-chip" data-rtsp-dec="vaapi" aria-pressed="true">Intel VA-API / QuickSync</button>
+            <button type="button" class="ops-chip" data-rtsp-dec="nvdec" aria-pressed="false">NVIDIA NVDEC</button>
+          </div>
+
+          <div class="ops-label">Ring-buffer stream bitrate</div>
+          <div class="ops-actions" role="group" aria-label="Ring buffer bitrate" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-chip" data-rtsp-rate="512" aria-pressed="true">512 kbps (sub-stream)</button>
+            <button type="button" class="ops-chip" data-rtsp-rate="2000" aria-pressed="false">2000 kbps (main-stream)</button>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-3)">
+            <label><span class="ops-label">Total cameras: <strong id="rtsp-cams-val">12 cameras</strong></span><input id="rtsp-cams" type="range" min="2" max="24" step="1" value="12" style="width:100%"></label>
+            <label><span class="ops-label">Main-stream cameras: <strong id="rtsp-main-val">2 main + 10 sub</strong></span><input id="rtsp-main" type="range" min="0" max="12" step="1" value="2" style="width:100%"></label>
+            <label><span class="ops-label">Ring buffer window: <strong id="rtsp-buf-val">60 s</strong></span><input id="rtsp-buf" type="range" min="15" max="120" step="15" value="60" style="width:100%"></label>
+          </div>
+
+          <svg id="rtsp-svg" viewBox="0 0 560 110" width="100%" role="img" aria-label="Decode pixel rate versus decoder budget"></svg>
+          <p class="lesson-readout" id="rtsp-readout"></p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · Illustrative numbers</span><h2 class="ops-title">Twelve cameras on one forging-and-dispatch plant PC</h2></div>
+          </div>
+          <p>Suppose a single plant PC sits beside an NVR with 12 IP cameras: 7 watching drop hammers, 3 watching conveyors and staging zones, and 2 watching close-range packing benches that need high-resolution snapshots. Every number below comes from the downloadable Python script.</p>
+          <div class="ops-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th>Pipeline choice</th><th>Decode rate</th><th>Software CPU equiv.</th><th>60 s ring buffer (12 cams)</th></tr></thead>
+              <tbody>
+                <tr><td>12× main-stream (1920×1080 @ 15 FPS)</td><td><strong>373.25 MP/s</strong></td><td>~20.7 cores (collapses)</td><td>180.00 MB encoded (2 Mbps)</td></tr>
+                <tr><td>12× sub-stream (640×360 @ 10 FPS)</td><td><strong>27.65 MP/s</strong></td><td>~1.5 cores</td><td>46.08 MB encoded (512 kbps)</td></tr>
+                <tr><td>Hybrid (10 sub + 2 main)</td><td><strong>85.25 MP/s</strong></td><td>77.2% less decode work</td><td>Easily fits on VA-API or NVDEC</td></tr>
+                <tr><td>Raw decoded 1080p RGB buffer (for contrast)</td><td>—</td><td>—</td><td><strong>5,598.7 MB per camera</strong> (373× larger)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Notice two numbers that decide the architecture. First, decoding all 12 main-streams pushes <strong>13.50×</strong> more pixels per second than decoding 12 sub-streams. Second, holding a 60-second history buffer in compressed H.264 takes <strong>3.84 MB per camera</strong> at 512 kbps (or <strong>15.00 MB per camera</strong> at 2 Mbps), whereas buffering decoded 1080p RGB frames takes <strong>5,598.7 MB per camera</strong> — over 67 GB for 12 cameras. When a stoppage triggers at <code>t = 143.4 s</code> and you want 20 s before and 10 s after (<code>[123.4 s, 153.4 s]</code>), the ring buffer snaps the start down to the preceding 2-second IDR keyframe at <code>122.0 s</code>, writing a clean <strong>31.4 s</strong> clip (16 GOPs) with <strong>0 frames re-encoded</strong>.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Boundaries</span><h2 class="ops-title">Where the picture breaks</h2></div>
+          </div>
+          <div class="ops-banner ops-banner--warning">
+            <p><strong>1. Sub-streams cannot read fine print or hairline paint flaws.</strong> A 640×360 feed is plenty for counting hot billets or people in a zone, but small stencilled markings and glossy surface scratches vanish into blur. That is why dual-stream pipelines still pull the main-stream on demand for OCR and quality inspection (Lessons 4 and 5).</p>
+          </div>
+          <div class="ops-banner ops-banner--warning" style="margin-top: var(--space-3)">
+            <p><strong>2. Cheap NVRs limit simultaneous RTSP clients.</strong> Many factory NVRs allow only a small number of concurrent outgoing RTSP connections or cap total outgoing bitrate. Pulling both sub-stream and main-stream continuously from every channel can saturate the NVR's own network port even if your PC is idle; pull main-stream only on triggered snapshots or directly from the camera's PoE switch where allowed.</p>
+          </div>
+          <div class="ops-banner ops-banner--warning" style="margin-top: var(--space-3)">
+            <p><strong>3. Long GOP intervals bloat clip pre-roll.</strong> If a camera is configured with a 10-second keyframe interval to save NVR disk space, snapping down to the previous IDR adds up to 10 extra seconds to every event clip. Set the camera GOP to 1–2 seconds during commissioning.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, Python standard library only, runs in under a second. It computes the exact decode pixel rates, ring-buffer RAM, IDR-aligned clip flush window, and exponential-backoff watchdog schedule shown above.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/rtsp-pipeline-exercise.py" download="rtsp-pipeline-exercise.py">Download rtsp-pipeline-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 rtsp-pipeline-exercise.py</code> · stdlib only · &lt;1 s</span>
+          </div>
+          <ol class="lesson-practice">
+            <li><span class="ops-label">Task 1 · Verify</span><strong>Run the script as written and confirm the main-to-sub pixel ratio and the 12-camera encoded ring-buffer RAM.</strong>
+              <details><summary>What you should see</summary><p>Main-stream is <code>373.25 MP/s</code> versus <code>27.65 MP/s</code> for sub-stream (a <code>13.50x</code> ratio). At 512 kbps, 60 s across 12 cameras uses <code>46.08 MB</code> (<code>3.84 MB/cam</code>); at 2000 kbps it uses <code>180.00 MB</code> (<code>15.00 MB/cam</code>), versus <code>5598.7 MB/cam</code> for decoded RGB.</p></details></li>
+            <li><span class="ops-label">Task 2 · Change GOP length</span><strong>In <code>aligned_clip_window</code>, change <code>gop_s</code> from <code>2.0</code> to <code>5.0</code> for the same event at <code>t = 143.4 s</code>. What happens to the clip start?</strong>
+              <details><summary>What you should see</summary><p><code>123.4 s</code> snaps down to <code>120.0 s</code> instead of <code>122.0 s</code>, giving a <code>33.4 s</code> clip across 7 GOPs. Longer GOPs always force longer pre-roll when you avoid re-encoding.</p></details></li>
+            <li><span class="ops-label">Task 3 · Watchdog storm</span><strong>Inspect Part 5's reconnect schedule. After a silent 5 s stall, when does attempt 6 fire, and why is the backoff capped at 30 s?</strong>
+              <details><summary>What you should see</summary><p>Attempts fire at <code>5.0 s, 7.0 s, 11.0 s, 19.0 s, 35.0 s, 65.0 s</code>. Exponential backoff stops a dozen cameras from hammering an NVR while it reboots; capping at 30 s ensures the stream comes back within half a minute once the NVR is up.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Check your judgement</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-prose">
+            <div class="lesson-think">
+              <h3 class="ops-heading">A 12-camera counting service runs smoothly for six hours, then silently stops updating counts on three hammers after a brief power dip on the NVR. CPU is at 12%. What failed?</h3>
+              <div class="lesson-options">
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="At 12% CPU, decode throughput is fine. The failure happened right after an NVR power dip, which points to dead network sockets rather than compute load.">The PC ran out of CPU cores</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. A half-open RTSP TCP socket can hang forever without raising an exception. A per-camera freshness watchdog (restarting only the stalled pipeline after 5 s with no frame) recovers automatically.">Three RTSP sockets hung silently with no freshness watchdog</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A 60 s encoded ring buffer uses only ~46–180 MB total across 12 cameras and overwrites old packets in place, so it would not hang three specific streams after an NVR dip.">The GOP ring buffer filled the hard disk</button>
+              </div>
+            </div>
+            <div class="lesson-think">
+              <h3 class="ops-heading">Your plant needs a 30-second video clip whenever a conveyor stops, across 12 cameras on a mid-range PC. Which design should you pick?</h3>
+              <div class="lesson-options">
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Continuously encoding 12 streams with x264 in software saturates a standard PC CPU even when nothing interesting is happening.">Decode all 12 streams and re-encode rolling MP4s with x264</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Buffering the raw H.264 packets in RAM uses only 4–15 MB per camera and flushing on an IDR boundary costs almost zero CPU because no frame is re-encoded.">Keep a 60 s compressed H.264 GOP ring buffer and stream-copy on trigger</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="60 seconds of decoded 1080p RGB frames is ~5.6 GB per camera (~67 GB for 12 cameras), which blows past typical plant PC memory.">Buffer 60 seconds of decoded RGB NumPy arrays in RAM</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <div class="ops-actions">
+            <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on multi-stream-rtsp-pipelines: exact GStreamer pipeline strings for VA-API, Windows D3D11 and DeepStream nvstreammux">GStreamer pipelines for Linux &amp; Windows</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on multi-stream-rtsp-pipelines: how H.264 SPS/PPS headers and IDR frames work when cutting a stream-copied MP4">H.264 SPS/PPS headers in stream-copy</button>
+          </div>
+        </section>
+
+        <!-- deep-dives -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">References</span><h2 class="ops-title">Sources</h2></div>
+          </div>
+          <ul>
+            <li>NVIDIA DeepStream SDK Documentation — <a href="https://docs.nvidia.com/metropolis/deepstream/dev-guide/text/DS_plugin_gst-nvstreammux.html" target="_blank" rel="noopener">Gst-nvstreammux plugin</a> (GPU-memory batching across multiple RTSP sources).</li>
+            <li>GStreamer Documentation — <a href="https://gstreamer.freedesktop.org/documentation/va/index.html" target="_blank" rel="noopener">VA-API hardware-accelerated video plugins</a> and <code>rtspsrc</code> / <code>splitmuxsink</code>.</li>
+            <li>FFmpeg Documentation — <a href="https://ffmpeg.org/ffmpeg.html#Stream-copy" target="_blank" rel="noopener">Stream copy and segment muxing</a> (zero-transcode clip extraction).</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="ops-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th>Term</th><th>Plain meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>RTSP</strong></td><td>Real Time Streaming Protocol, used by IP cameras and NVRs to serve live video feeds.</td></tr>
+              <tr><td><strong>NVR</strong></td><td>Network Video Recorder, the on-site box that records CCTV cameras and exposes their RTSP streams.</td></tr>
+              <tr><td><strong>IDR frame</strong></td><td>A self-contained H.264/H.265 keyframe that resets decoder state so a clip can start cleanly there.</td></tr>
+              <tr><td><strong>GOP</strong></td><td>Group of Pictures: one keyframe plus the difference frames that follow it until the next keyframe.</td></tr>
+              <tr><td><strong>VA-API / NVDEC</strong></td><td>Dedicated hardware video decoders on Intel iGPUs and NVIDIA GPUs that decode video off the main CPU.</td></tr>
+              <tr><td><strong>Sub-stream / Main-stream</strong></td><td>The two simultaneous RTSP profiles on most IP cameras: low-res for always-on analytics, full-res for detail.</td></tr>
+              <tr><td><strong>Stream copy</strong></td><td>Writing compressed video packets straight into an MP4/TS container with zero decoding or re-encoding.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <span></span>
+          <a class="ops-btn ops-btn--secondary" href="edge-inference-optimisation.html">Next: 2 · Edge inference optimisation, quantisation and licensing traps →</a>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-12-18</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the multi-stream RTSP video pipelines lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/rtsp-pipeline-sim.js"></script>
+</body>
+</html>
