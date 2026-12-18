@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Two-stage industrial OCR, manifest verification and privacy-safe utilisation · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/industrial-ocr-manifest-utilisation">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Two-stage OCR &amp; privacy-safe utilisation</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="lesson-head">
+        <p class="ops-label">Manufacturing · Part 4 of 6</p>
+        <h1 class="ops-title-lg">Two-stage industrial OCR, manifest verification and privacy-safe utilisation</h1>
+        <p class="lesson-lead">Why ceiling CCTV cannot read carton stencils, how Laplacian sharpness bursts and PP-OCRv4 verify dispatch manifests in milliseconds, and how zone-only state machines measure packing utilisation without tracking faces or spamming supervisors.</p>
+        <div class="ops-actions">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">PP-OCRv4</span>
+          <span class="ops-tag">camera physics</span>
+          <span class="ops-tag">manifest matching</span>
+          <span class="ops-tag">privacy by design</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · Industrial visual AI on a single plant PC</div>
+          <ol>
+            <li><a href="multi-stream-rtsp-pipelines.html">1 · Multi-stream RTSP video pipelines on a single plant PC</a></li>
+            <li><a href="edge-inference-optimisation.html">2 · Edge inference optimisation, quantisation and licensing traps</a></li>
+            <li><a href="industrial-counting-tracking-state-machines.html">3 · Industrial counting, tracking and cycle-time state machines</a></li>
+            <li aria-current="step"><strong>4 · Two-stage industrial OCR, manifest verification and privacy-safe utilisation</strong> <span class="ops-meta">you are here</span></li>
+            <li><a href="visual-quality-anomaly-detection.html">5 · Automated visual quality inspection and anomaly detection</a></li>
+            <li><a href="drishti-ai-visual-ops-case-study.html">6 · Drishti AI case study: architecture, patents and unit-economics lessons</a></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Reliable dispatch verification starts with camera physics (at least 25 pixels per character height from a close-range bench camera), picks the sharpest frame from a triggered main-stream burst via Laplacian variance, runs PP-OCRv4 and barcode decoding only on the cropped label, matches against the shift manifest with domain-aware edit distance, and measures station utilisation purely from debounced zone occupancy with zero worker identity tracking.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Trying to read a 10 mm part code from a ceiling security camera seven metres up is like trying to read a licence plate from a third-floor balcony through a blurry peephole: no AI model can invent pixels that never hit the sensor. Put a close-range camera over the packing bench, wait half a second for the box to stop sliding, pick the crispest snapshot out of five, and check only the sticker against today's packing list. Meanwhile, the wide ceiling camera simply notes whether the packing table is busy or empty — like an occupancy light switch, never a roll call. Where the picture breaks: shiny shrink-wrap or wrinkled sacks can still bend a label even at 30 pixels per character, so mismatches must send a cropped photo to a human supervisor rather than blocking dispatch automatically.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Warehouse dispatch combines two very different visual jobs on the same plant PC: reading tiny markings on cartons and tracking whether packing stations are actively utilised. Mixing them into one camera or one continuous heavy pipeline fails both.</p>
+          <ol class="lesson-steps">
+            <li><strong>Check pixels-per-character physics before writing code.</strong> Character height in pixels equals <code>(character_mm / vertical_FOV_mm) × vertical_pixels</code>. Reliable <span class="term" data-def="Optical Character Recognition: detecting text regions in an image and decoding the characters inside them.">OCR</span> on stencilled or printed industrial labels needs roughly <strong>25–35 pixels per character height</strong>. A ceiling 1080p CCTV covering 4.8 m vertically gives only ~2.2 pixels for a 10 mm character; a dedicated 1080p bench camera covering 0.35 m gives ~30.9 pixels.</li>
+            <li><strong>Trigger a main-stream burst and pick the sharpest frame.</strong> Stage 1 watches the sub-stream until a carton settles in the packing ROI (centroid movement below threshold for 0.5 s). Stage 2 grabs 3–5 main-stream frames and scores each with <span class="term" data-def="The variance of the discrete second derivative (Laplacian) of pixel brightness; sharp text edges produce huge second-derivative spikes, while motion blur flattens them.">Laplacian variance</span>, keeping only the crispest frame so motion blur never reaches OCR.</li>
+            <li><strong>Run barcode decoding and PP-OCRv4 only on the cropped label.</strong> If a barcode or QR label is present, a fast decoder (<code>zxing-cpp</code> or <code>zbar</code>) reads it in under 5 ms. Otherwise, run <span class="term" data-def="PaddleOCR version 4 (Apache-2.0): a lightweight two-stage text detection and recognition pipeline whose 4.8 MB mobile detector runs in 67 ms on Intel Xeon CPU via OpenVINO.">PP-OCRv4</span> on the cropped label ROI only — never the full 1080p frame.</li>
+            <li><strong>Normalise domain confusions and fuzzy-match against the manifest.</strong> Stencilled characters frequently confuse <code>0/O</code>, <code>1/I/L</code>, and <code>5/S</code>. Apply the plant's part-code structure (for example, digits only after the hyphen in <code>FRG-1058</code>), then compute <span class="term" data-def="The minimum number of single-character insertions, deletions or substitutions needed to turn one string into another.">Levenshtein edit distance</span> against the shift's expected dispatch manifest. On a mismatch, send a supervisor alert with the cropped label image.</li>
+            <li><strong>Measure utilisation via privacy-by-design zone occupancy and alert debouncing.</strong> Run a lightweight person detector at 1–2 FPS inside fixed workstation polygons and log <em>only</em> numerical zone occupancy and motion energy — no facial recognition, no worker IDs, and optional edge face-blur on any exported audit clip. Mask scheduled tea/lunch breaks and require a sustained idle streak (e.g. 12–15 continuous minutes) plus a 30-minute cooldown before firing an alert.</li>
+          </ol>
+
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+  S1["Sub-stream: Carton Settled"] --> B["Grab 5 Main-stream Frames"]
+  B --> L["Laplacian Sharpness Pick"]
+  L --> C["Crop Label ROI"]
+  C --> O["Barcode / PP-OCRv4"]
+  O --> M["Normalise + Manifest Fuzzy Match"]
+  M -->|Mismatch| AL["Supervisor Alert + Label Crop"]
+            </pre>
+          </figure>
+          <p class="lesson-caption">Two-stage dispatch verification: cheap sub-stream monitoring triggers a high-resolution burst only when a unit settles, selects the sharpest frame, and checks the cropped label against the shift manifest.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" id="ocr-sim" aria-labelledby="ocr-sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Camera physics &amp; shift alert debouncer</span><h2 class="ops-title" id="ocr-sim-title">Try it: test camera FOV for OCR and debounce idle alerts</h2></div>
+          </div>
+          <p class="lesson-lead">Adjust camera resolution, field of view, stencil height and idle-alert thresholds to see why ceiling CCTV fails OCR and why naive minute-by-minute alerts cause instant alert fatigue.</p>
+
+          <div class="ops-label">Presets</div>
+          <div class="ops-actions" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-btn ops-btn--secondary" data-ocr-preset="ceiling">Ceiling CCTV (fails OCR + spam)</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-ocr-preset="bench">Dedicated bench cam + debounced</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-ocr-preset="fourk">4K dispatch arch (0.9 m FOV)</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-ocr-preset="spammy">Good cam, bad alert threshold</button>
+          </div>
+
+          <div class="ops-kpis lesson-kpis" id="ocr-kpis"></div>
+
+          <div class="ops-label" style="margin-top: var(--space-3)">Camera vertical resolution &amp; break mask</div>
+          <div class="ops-actions" role="group" aria-label="Camera resolution and break mask" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-chip" data-ocr-res="1080" aria-pressed="true">1080p (2 MP)</button>
+            <button type="button" class="ops-chip" data-ocr-res="2160" aria-pressed="false">4K (8 MP)</button>
+            <button type="button" class="ops-chip" data-ocr-break="true" aria-pressed="true">Mask scheduled lunch break</button>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-3)">
+            <label><span class="ops-label">Vertical FOV: <strong id="ocr-fov-val">0.35 m</strong></span><input id="ocr-fov" type="range" min="250" max="5000" step="50" value="350" style="width:100%"></label>
+            <label><span class="ops-label">Stencil char height: <strong id="ocr-char-val">10 mm</strong></span><input id="ocr-char" type="range" min="6" max="30" step="1" value="10" style="width:100%"></label>
+            <label><span class="ops-label">Sustained idle threshold: <strong id="ocr-idle-val">12 min</strong></span><input id="ocr-idle" type="range" min="1" max="20" step="1" value="12" style="width:100%"></label>
+          </div>
+
+          <svg id="ocr-svg" viewBox="0 0 560 80" width="100%" role="img" aria-label="Pixels per character versus 25 px reliable OCR floor"></svg>
+          <p class="lesson-readout" id="ocr-readout"></p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · Illustrative warehouse dispatch</span><h2 class="ops-title">From 2.2 px/char blur to 30.9 px/char verified dispatch</h2></div>
+          </div>
+          <p>All numbers below come directly from the downloadable script. On a 10 mm stencilled part code, an overhead 1080p CCTV camera with a 4.8 m vertical field of view yields <strong>2.2 pixels per character</strong> — less than one-tenth of the 25 px floor. Mounting a dedicated 1080p camera 1.2 m over the packing bench (0.35 m vertical FOV) raises that to <strong>30.9 pixels per character</strong>.</p>
+          <p>Across a 5-frame main-stream burst as a carton settles, Laplacian variance scores the frames <code>172.9</code>, <code>932.5</code>, <strong>14,635.7</strong>, <code>3,943.2</code>, and <code>188.2</code> — automatically picking Frame 3. When PP-OCRv4 reads <code>FRG-1O58</code> and <code>FRG-204O</code>, applying the plant's numeric-suffix rule converts them to <code>FRG-1058</code> and <code>FRG-2040</code> (edit distance <strong>0</strong> against the manifest → <strong>VERIFIED</strong>), whereas a wrong carton marked <code>FRG-9999</code> lands at edit distance <strong>3</strong> from the closest manifest code (<code>FRG-1059</code>) and triggers a <strong>MISMATCH ALERT</strong>.</p>
+          <p>On the same warehouse's 480-minute shift (containing six 2-minute walks to fetch tape, one scheduled 30-minute lunch break, and one real 18-minute unscheduled idle stretch), alerting on every empty minute fires <strong>60 alerts</strong>. Masking the scheduled lunch break and requiring ≥ 12 continuous empty minutes with a 30-minute cooldown reduces that to exactly <strong>1 actionable alert</strong> (at minute <strong>341</strong>) and reports <strong>93.3%</strong> active-shift zone utilisation (<strong>420/450 min</strong>) with zero worker identity data stored.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Boundaries</span><h2 class="ops-title">Where the picture breaks</h2></div>
+          </div>
+          <div class="ops-banner ops-banner--warning">
+            <p><strong>1. Fuzzy matching must stay tight when part codes differ by one digit.</strong> If a plant dispatches both <code>FRG-1058</code> and <code>FRG-1059</code> on the same shift, allowing an unconstrained edit distance of 1 could silently accept the wrong part! Restrict fuzzy tolerance strictly to known visual confusions (<code>0/O</code>, <code>1/I</code>, <code>5/S</code>) or require exact barcode matches for adjacent SKUs.</p>
+          </div>
+          <div class="ops-banner ops-banner--warning" style="margin-top: var(--space-3)">
+            <p><strong>2. Zone occupancy is not output.</strong> A person standing still inside the packing polygon chatting on a phone looks "occupied" to a person detector alone. Pairing polygon occupancy with local optical-flow motion energy distinguishes active packing from passive presence while still staying completely anonymous.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, standard library only, runs in under a second. It computes camera pixels-per-character, Laplacian burst sharpness, Levenshtein manifest matching, and shift-aware idle debouncing.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/ocr-utilisation-exercise.py" download="ocr-utilisation-exercise.py">Download ocr-utilisation-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 ocr-utilisation-exercise.py</code> · stdlib only · &lt;1 s</span>
+          </div>
+          <ol class="lesson-practice">
+            <li><span class="ops-label">Task 1 · Verify</span><strong>Run the script and confirm the pixels-per-character gap, winning burst frame, manifest verdicts and debounced alert count.</strong>
+              <details><summary>What you should see</summary><p>Ceiling CCTV gives <code>2.2 px/char</code> vs bench camera <code>30.9 px/char</code>. Frame 3 wins with Laplacian variance <code>14635.7</code>. <code>FRG-1O58</code> and <code>FRG-204O</code> verify at edit distance <code>0</code>; <code>FRG-9999</code> alerts at distance <code>3</code>. Alerts drop from <code>60</code> to <code>1</code> (at min <code>341</code>), utilisation <code>93.3%</code>.</p></details></li>
+            <li><span class="ops-label">Task 2 · Adjacent SKU trap</span><strong>Add <code>"FRG-1056"</code> to <code>ocr_reads</code> while keeping <code>dist &lt;= 1</code>. What happens?</strong>
+              <details><summary>What you should see</summary><p><code>FRG-1056</code> is edit distance <code>1</code> from <code>FRG-1058</code> and gets falsely marked <code>VERIFIED</code>! Tighten numeric digits to <code>dist == 0</code> after confusion normalisation so a real single-digit wrong SKU always triggers an alert.</p></details></li>
+            <li><span class="ops-label">Task 3 · Unmasked lunch</span><strong>In Part 4, set <code>in_break = False</code> and re-run. How many alerts fire?</strong>
+              <details><summary>What you should see</summary><p>An extra false alert fires at minute <code>251</code> right in the middle of the scheduled lunch break. Supervisors mute alert channels within two days if break schedules are not masked.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Check your judgement</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-prose">
+            <div class="lesson-think">
+              <h3 class="ops-heading">A warehouse manager asks you to verify 10 mm stencilled part numbers using their existing 1080p ceiling CCTV mounted 7 m high. What is the honest engineering answer?</h3>
+              <div class="lesson-options">
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="At ~2.2 pixels per character height, the letters are physically blurred into 2-pixel blobs. No OCR model or super-resolution network can reliably recover unseen digits.">Train a larger OCR model on the ceiling footage</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Physics sets the floor: reuse the ceiling CCTV for zone utilisation and carton presence, and add a dedicated close-range bench camera (~30+ px/char) for marking verification.">Reuse the ceiling camera for utilisation, and add a close-range bench camera for OCR</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Higher frame rate reduces motion blur, not spatial resolution; 2.2 pixels per character is still unreadable at 60 FPS.">Raise the ceiling camera from 15 FPS to 30 FPS</button>
+              </div>
+            </div>
+            <div class="lesson-think">
+              <h3 class="ops-heading">Why store only polygon occupancy and motion energy for warehouse utilisation instead of tracking individual workers by face or badge?</h3>
+              <div class="lesson-options">
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Operations teams need to know whether a packing station is starved or idle, not who stood there. Zone-only telemetry avoids privacy backlash, simplifies compliance, and uses a tiny 1–2 FPS detector.">The operational question is station flow, not personal identity — zone-only logs avoid privacy backlash and regulatory risk</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Face recognition runs on modern GPUs, so the constraint is privacy, trust and operational usefulness rather than raw speed.">Because face recognition is mathematically impossible on edge PCs</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <div class="ops-actions">
+            <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on industrial-ocr-manifest-utilisation: PP-OCRv4 LCNetV3 and SVTR architecture and how to tune detection thresholds on low-contrast metal stamps">PP-OCRv4 internals on metal stencils</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on industrial-ocr-manifest-utilisation: combining optical flow with zone polygons for anonymous active-vs-idle workstation scoring">Optical flow + polygon utilisation</button>
+          </div>
+        </section>
+
+        <!-- deep-dives -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">References</span><h2 class="ops-title">Sources</h2></div>
+          </div>
+          <ul>
+            <li>PaddleOCR Official Documentation — <a href="https://paddlepaddle.github.io/PaddleOCR/v3.8.0/version2.x/ppocr/blog/PP-OCRv4_introduction.html" target="_blank" rel="noopener">PP-OCRv4 Introduction &amp; Benchmarks</a> (Apache-2.0; 4.8 MB mobile detector, 67 ms on Intel Xeon Gold 6148 via OpenVINO, +6% English alphanumeric accuracy over PP-OCRv3).</li>
+            <li>Pech-Pacheco et al. (ICPR 2000) — Diatom autofocusing in brightfield microscopy (classic variance-of-Laplacian focus sharpness metric).</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="ops-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th>Term</th><th>Plain meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Pixels per character</strong></td><td>How many vertical sensor pixels span one printed letter; reliable industrial OCR needs at least ~25–35 px.</td></tr>
+              <tr><td><strong>Laplacian variance</strong></td><td>A fast sharpness score based on the second derivative of brightness, used to pick the crispest frame in a burst.</td></tr>
+              <tr><td><strong>PP-OCRv4</strong></td><td>PaddleOCR's Apache-2.0 lightweight two-stage text detection and recognition pipeline.</td></tr>
+              <tr><td><strong>Levenshtein distance</strong></td><td>The minimum single-character edits between two strings, used cautiously alongside domain regex rules for manifest matching.</td></tr>
+              <tr><td><strong>Privacy by design</strong></td><td>Architecting analytics to measure anonymous zone occupancy and flow rather than storing worker identities or faces.</td></tr>
+              <tr><td><strong>Alert debouncing</strong></td><td>Requiring a sustained condition (e.g. ≥ 12 min idle outside breaks) plus a cooldown timer so supervisors never get alert spam.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="industrial-counting-tracking-state-machines.html">← Previous: 3 · Counting, tracking and state machines</a>
+          <a class="ops-btn ops-btn--secondary" href="visual-quality-anomaly-detection.html">Next: 5 · Automated visual quality inspection and anomaly detection →</a>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-12-18</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the two-stage industrial OCR and privacy-safe utilisation lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/ocr-utilisation-sim.js"></script>
+</body>
+</html>

@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/industrial-ocr-manifest-utilisation",
+    title: "Two-stage industrial OCR, manifest verification and privacy-safe utilisation",
+    area: "manufacturing",
+    summary: "Pixels-per-character camera physics, Laplacian sharpness bursts, PP-OCRv4 and barcode manifest matching, plus privacy-by-design zone occupancy and shift-aware alert debouncing. Part 4 of the industrial visual AI set.",
+    tags: ["visual AI", "PP-OCRv4", "OCR", "manifest", "privacy"],
+    learned: "2026-12-18",
+    interactive: true,
+  },
+  {
     id: "manufacturing/industrial-counting-tracking-state-machines",
     title: "Industrial counting, tracking and cycle-time state machines",
     area: "manufacturing",
