@@ -141,9 +141,9 @@ flowchart LR
             <div><span class="ops-label">Worked example · Illustrative numbers</span><h2 class="ops-title">Twelve cameras on one forging-and-dispatch plant PC</h2></div>
           </div>
           <p>Suppose a single plant PC sits beside an NVR with 12 IP cameras: 7 watching drop hammers, 3 watching conveyors and staging zones, and 2 watching close-range packing benches that need high-resolution snapshots. Every number below comes from the downloadable Python script.</p>
-          <div class="ops-table-wrap">
+          <div class="ops-table-wrap" style="overflow-x:auto; max-width:calc(100vw - 2rem)">
             <table class="ops-table">
-              <thead><tr><th>Pipeline choice</th><th>Decode rate</th><th>Software CPU equiv.</th><th>60 s ring buffer (12 cams)</th></tr></thead>
+              <thead><tr><th>Pipeline choice</th><th>Decode</th><th>CPU equiv.</th><th>60 s ring (12 cams)</th></tr></thead>
               <tbody>
                 <tr><td>12× main-stream (1920×1080 @ 15 FPS)</td><td><strong>373.25 MP/s</strong></td><td>~20.7 cores (collapses)</td><td>180.00 MB encoded (2 Mbps)</td></tr>
                 <tr><td>12× sub-stream (640×360 @ 10 FPS)</td><td><strong>27.65 MP/s</strong></td><td>~1.5 cores</td><td>46.08 MB encoded (512 kbps)</td></tr>

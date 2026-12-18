@@ -138,9 +138,9 @@ flowchart LR
             <div><span class="ops-label">Worked example · Illustrative numbers</span><h2 class="ops-title">Cutting a 12-camera plant from 180 inf/s to 58.8 inf/s</h2></div>
           </div>
           <p>Consider a 12-camera forging and warehouse PC: 7 hammers, 2 trim conveyors, and 3 warehouse zones. Running every camera at 15 FPS demands <strong>180.0 inferences/second</strong>. Applying task-adaptive FPS (12 FPS on hammers, 8 FPS on conveyors, 2 FPS in the warehouse) drops that to <strong>106.0 inf/s</strong> (a <strong>41.1%</strong> reduction). Adding motion gating (50% active duty on hammers, 75% on conveyors, 80% in warehouse) drops steady-state load to <strong>58.8 inf/s</strong> — a <strong>67.3%</strong> reduction before touching model weights.</p>
-          <div class="ops-table-wrap">
+          <div class="ops-table-wrap" style="overflow-x:auto; max-width:calc(100vw - 2rem)">
             <table class="ops-table">
-              <thead><tr><th>Hardware &amp; runtime (illustrative)</th><th>Load at 58.8 inf/s</th><th>Status</th><th>Licence-safe detector family</th></tr></thead>
+              <thead><tr><th>Hardware &amp; runtime</th><th>Load</th><th>Status</th><th>Detector</th></tr></thead>
               <tbody>
                 <tr><td>Intel Core i7 CPU · ONNX FP32</td><td><strong>168.0%</strong></td><td><span class="ops-tag ops-tag--critical">Overload</span></td><td>RT-DETR / D-FINE / RF-DETR (N–L)</td></tr>
                 <tr><td>Intel Core i7 + iGPU · OpenVINO INT8</td><td><strong>58.8%</strong></td><td><span class="ops-tag ops-tag--success">Fits (tight at 100% peak)</span></td><td>Apache-2.0 ONNX → OpenVINO IR</td></tr>
