@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/industrial-counting-tracking-state-machines",
+    title: "Industrial counting, tracking and cycle-time state machines",
+    area: "manufacturing",
+    summary: "Turning noisy factory detections into shift-reconcilable counts and colour-batch logs using ByteTrack two-stage association, two-zone hysteresis with physical cooldown, stoppage filtering, and white-balanced CIELAB matching. Part 3 of the industrial visual AI set.",
+    tags: ["visual AI", "ByteTrack", "state machines", "cycle time", "CIELAB"],
+    learned: "2026-12-18",
+    interactive: true,
+  },
+  {
     id: "manufacturing/edge-inference-optimisation",
     title: "Edge inference optimisation, quantisation and licensing traps",
     area: "manufacturing",

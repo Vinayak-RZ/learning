@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Industrial counting, tracking and cycle-time state machines · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/industrial-counting-tracking-state-machines">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Counting, tracking and state machines</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="lesson-head">
+        <p class="ops-label">Manufacturing · Part 3 of 6</p>
+        <h1 class="ops-title-lg">Industrial counting, tracking and cycle-time state machines</h1>
+        <p class="lesson-lead">Why drawing a 1-pixel tripwire across a forging chute or paint conveyor ruins shift reports, and how ByteTrack, two-zone hysteresis, stoppage filters and white-balanced CIELAB colour matching produce counts a plant head can reconcile.</p>
+        <div class="ops-actions">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">ByteTrack</span>
+          <span class="ops-tag">state machines</span>
+          <span class="ops-tag">cycle time</span>
+          <span class="ops-tag">CIELAB</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · Industrial visual AI on a single plant PC</div>
+          <ol>
+            <li><a href="multi-stream-rtsp-pipelines.html">1 · Multi-stream RTSP video pipelines on a single plant PC</a></li>
+            <li><a href="edge-inference-optimisation.html">2 · Edge inference optimisation, quantisation and licensing traps</a></li>
+            <li aria-current="step"><strong>3 · Industrial counting, tracking and cycle-time state machines</strong> <span class="ops-meta">you are here</span></li>
+            <li><a href="industrial-ocr-manifest-utilisation.html">4 · Two-stage industrial OCR, manifest verification and privacy-safe utilisation</a></li>
+            <li><a href="visual-quality-anomaly-detection.html">5 · Automated visual quality inspection and anomaly detection</a></li>
+            <li><a href="drishti-ai-visual-ops-case-study.html">6 · Drishti AI case study: architecture, patents and unit-economics lessons</a></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">A detector only tells you where boxes appeared in one frame; error-proof plant counts, cycle times and colour batches come from associating low-confidence smoke-occluded boxes with ByteTrack, committing counts only across a two-zone hysteresis gate with a physical cooldown, separating stoppages from slow cycles, and white-balancing crops in CIELAB space.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Imagine a subway turnstile with two separate light beams a metre apart instead of one thin wire. A passenger swaying back and forth across a single wire triggers three clicks; requiring them to break beam A and then beam B — and locking the counter for one second after each pass — turns a jittery crowd into one clean count per person. Where the picture breaks: in a forge bay, steam can dim a hot billet mid-air so its box confidence drops for two frames, which is why the tracker must still associate low-confidence boxes instead of throwing them away.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">In a forging shop, drop hammers throw glowing billets through smoke, sparks and operator tongs. On a bicycle-frame paint line, painted frames, forks and wheels hang on overhead conveyors under shifting daylight and warm sodium factory lamps. Turning noisy detector boxes from <a href="edge-inference-optimisation.html">Lesson 2</a> into trustworthy shift numbers takes four deterministic layers.</p>
+          <ol class="lesson-steps">
+            <li><strong>Associate low-confidence boxes with ByteTrack.</strong> Standard trackers discard any detection below 0.50 confidence before matching, so a billet passing behind a puff of steam loses its track ID and gets recounted when it reappears. <span class="term" data-def="Multi-object tracking by associating every detection box (Zhang et al., ECCV 2022): first matches high-confidence boxes to active tracks, then matches low-confidence boxes to remaining unmatched tracks.">ByteTrack</span> runs two association passes: high-confidence boxes first, then low-confidence boxes against any still-unmatched tracks, holding the track intact through brief occlusion.</li>
+            <li><strong>Replace the 1-pixel tripwire with two-zone hysteresis and a physical cooldown.</strong> Define an arming region (Zone A, die exit) and a commit region (Zone B, cooling chute exit) separated by a deadband. A piece counts only when a track of age ≥ 3 frames visits Zone A and then reaches Zone B — and a <span class="term" data-def="A minimum time lock after a committed count based on machine physics (for instance, a 1.5-ton drop hammer cannot physically forge two billets in under 1.5 seconds).">physical cooldown timer</span> prevents impossible double-counts from sparks or billet bounce.</li>
+            <li><strong>Separate stoppages from normal cycle times.</strong> Record the wall-clock timestamp <code>t_i</code> of every committed count and compute inter-piece gaps <code>Δt_i = t_i − t_{i-1}</code>. Any gap above <code>3 × median_cycle</code> is a <span class="term" data-def="A pause or micro-stop (such as die lubrication or waiting for stock) that must be logged as downtime rather than averaged into the normal cycle time.">stoppage</span>, not a slow stroke. Track normal cycles with an <span class="term" data-def="Exponentially Weighted Moving Average: a rolling average that weights recent cycles more heavily than older ones so rising cycle time (a slowdown) shows up quickly.">EWMA</span> to flag creeping slowdowns early.</li>
+            <li><strong>Classify paint colour batches in white-balanced CIELAB space.</strong> Instead of retraining a classifier for every new paint shade, crop the inner 50% of the tracked part box (stripping conveyor rails), drop the brightest 10–15% <span class="term" data-def="Mirror-like bright white highlights bounced off glossy curved paint, which wash out the true pigment colour.">specular glare</span> pixels and darkest shadows, white-balance against a small matte grey calibration card mounted at the edge of the camera view, convert to <span class="term" data-def="A perceptually uniform colour space (L* lightness, a* green-red, b* blue-yellow) where straight-line distance (Delta-E) matches how humans judge colour difference.">CIELAB</span>, match nearest palette colour by Delta-E, and smooth over a 5–10 part batch window.</li>
+          </ol>
+
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+  D["Detector Boxes"] --> B["ByteTrack 2-Stage"]
+  B --> ZA["Zone A (Arm)"]
+  ZA --> ZB["Zone B + Cooldown"]
+  ZB --> CNT["Committed Count + Timestamp"]
+  CNT --> CYC["Cycle Time / Stoppage Filter"]
+  ZB --> COL["Glare Clip + Grey-Card WB -> CIELAB"]
+            </pre>
+          </figure>
+          <p class="lesson-caption">Every count passes through two-stage tracking, spatial hysteresis and a physical cooldown before feeding cycle-time analytics or colour-batch logs.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" id="ct-sim" aria-labelledby="ct-sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Synthetic forging &amp; paint sequence</span><h2 class="ops-title" id="ct-sim-title">Try it: toggle tracking, hysteresis, stoppage filter and white balance</h2></div>
+          </div>
+          <p class="lesson-lead">Run the exact 8-billet sequence (with 2 smoke dips, 2 chute bounces, 1 spark burst, 1 die-lubrication stoppage and warm sodium lighting) and toggle each guard on or off.</p>
+
+          <div class="ops-label">Presets</div>
+          <div class="ops-actions" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-btn ops-btn--secondary" data-ct-preset="naive">Naive tripwire (all off)</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-ct-preset="no_bt">No ByteTrack (smoke drops)</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-ct-preset="no_hys">No hysteresis (bounce/spark)</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-ct-preset="robust">Full robust state machine</button>
+          </div>
+
+          <div class="ops-kpis lesson-kpis" id="ct-kpis"></div>
+
+          <div class="ops-label" style="margin-top: var(--space-3)">Pipeline guards</div>
+          <div class="ops-actions" role="group" aria-label="Pipeline guards" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-chip" data-ct-opt="bytetrack" aria-pressed="true">ByteTrack 2-stage</button>
+            <button type="button" class="ops-chip" data-ct-opt="hysteresis" aria-pressed="true">Zone A→B hysteresis</button>
+            <button type="button" class="ops-chip" data-ct-opt="cooldown" aria-pressed="true">1.5 s physical cooldown</button>
+            <button type="button" class="ops-chip" data-ct-opt="stopFilter" aria-pressed="true">3× median stoppage filter</button>
+            <button type="button" class="ops-chip" data-ct-opt="wb" aria-pressed="true">Glare clip + grey-card WB</button>
+          </div>
+
+          <svg id="ct-svg" viewBox="0 0 560 92" width="100%" role="img" aria-label="Two-zone hysteresis gate schematic"></svg>
+          <p class="lesson-readout" id="ct-readout"></p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · Synthetic data</span><h2 class="ops-title">Eight forged billets and a Crimson Red paint batch</h2></div>
+          </div>
+          <p>In the downloadable script, 8 forged billets exit a drop hammer while two suffer smoke occlusion (confidence dips to <code>0.26–0.28</code>), two bounce back across the centre line, and a spark burst flashes near <code>x = 50</code>. The naive 1-pixel tripwire with a single <code>0.50</code> confidence cutoff counts <strong>9</strong> pieces (missing two smoke-occluded billets while adding three false crossings from bounce and sparks — errors that only partly cancel by luck!). ByteTrack's two-stage association plus Zone A→B hysteresis and a 1.5 s cooldown counts exactly <strong>8</strong>.</p>
+          <p>Next, 10 inter-piece intervals contain nine normal strokes (<code>4.1 s</code> to <code>5.1 s</code>) plus one <code>42.0 s</code> die-lubrication pause. Averaging all ten gives a misleading raw mean of <strong>8.29 s</strong>. Filtering above <code>3 × median</code> (<code>3 × 4.55 = 13.65 s</code>) cleanly separates 9 normal cycles (mean <strong>4.54 s</strong>) and 1 stoppage (<strong>42.0 s</strong>), while an EWMA (<code>α = 0.30</code>) climbs from <code>4.20 s</code> to <strong>4.78 s</strong>, catching the gradual slowdown.</p>
+          <p>Finally, on a glossy bicycle-frame paint conveyor under warm sodium evening lamps (where a neutral matte grey card at <code>(200, 200, 200)</code> shifts to <code>(236, 240, 124)</code>), a Crimson Red frame with 15% white specular glare sits at CIELAB Delta-E <strong>14.1</strong> from Crimson Red (dangerously close to Flame Orange at <strong>18.2</strong>) if you average raw RGB. Clipping the brightest 15% glare pixels and white-balancing against the grey card drops its Delta-E to Crimson Red to <strong>0.2</strong> (versus <strong>28.0</strong> to Flame Orange).</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Boundaries</span><h2 class="ops-title">Where the picture breaks</h2></div>
+          </div>
+          <div class="ops-banner ops-banner--warning">
+            <p><strong>1. ByteTrack still needs a detector that sees the object at least faintly.</strong> If dense forging smoke completely hides a billet for 8 consecutive frames (confidence 0.0), no low-confidence box exists to associate. Combine camera placement (cross-draft side view) with a short Kalman prediction coast window.</p>
+          </div>
+          <div class="ops-banner ops-banner--warning" style="margin-top: var(--space-3)">
+            <p><strong>2. Reference-card white balance fails if the card gets coated in paint overspray or dust.</strong> Mount the matte grey card outside the spray zone, inspect it during weekly maintenance, and monitor its brightness in the camera health check (Lesson 5).</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, standard library only, runs in under a second. It runs the 8-billet forging sequence, the cycle-time and stoppage filter, and the sRGB-to-CIELAB colour-batch classifier.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/counting-tracking-exercise.py" download="counting-tracking-exercise.py">Download counting-tracking-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 counting-tracking-exercise.py</code> · stdlib only · &lt;1 s</span>
+          </div>
+          <ol class="lesson-practice">
+            <li><span class="ops-label">Task 1 · Verify</span><strong>Run the script and confirm the naive vs robust billet counts, the separated cycle mean, and the CIELAB Delta-E drop.</strong>
+              <details><summary>What you should see</summary><p>Naive tripwire counts <code>9</code> (error <code>+1</code>); robust state machine counts <code>8</code> (error <code>+0</code>). Raw cycle mean is <code>8.29 s</code> vs normal mean <code>4.54 s</code> (1 stoppage at <code>42.0 s</code>, final EWMA <code>4.78 s</code>). Colour Delta-E to Crimson Red drops from <code>14.1</code> to <code>0.2</code>.</p></details></li>
+            <li><span class="ops-label">Task 2 · Break the cooldown</span><strong>In <code>simulate_forging_counter()</code>, change the physical cooldown from <code>1.5</code> s to <code>5.0</code> s and re-run. What breaks?</strong>
+              <details><summary>What you should see</summary><p>True billets arrive every ~4.2–4.4 s, so a 5.0 s cooldown is longer than the machine's real cycle time and silently drops valid billets! Always set cooldown safely below the fastest physically possible cycle (e.g. 35–50% of minimum cycle time).</p></details></li>
+            <li><span class="ops-label">Task 3 · Heavy glare</span><strong>In <code>simulate_colour_batch()</code>, raise specular glare from 3 pixels (15%) to 6 pixels (30%) and see what happens to naive mean RGB vs clipped + white-balanced LAB.</strong>
+              <details><summary>What you should see</summary><p>Naive mean RGB washes out toward yellow-white and loses Crimson Red completely; once you increase the glare clip to match the glare fraction, the painted metal median stays locked on Crimson Red.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Check your judgement</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-prose">
+            <div class="lesson-think">
+              <h3 class="ops-heading">A shift report shows a drop hammer's average cycle time jumped from 4.5 s to 8.3 s, even though operators say the hammer ran at normal speed except for one 42-second die-lubrication stop. What went wrong in the analytics?</h3>
+              <div class="lesson-options">
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The detector counted every piece accurately; the distortion happened in how inter-piece timestamps were summarised.">The detector missed half the billets</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Mixing a 42 s stoppage into the normal cycle-time mean doubles the apparent cycle time. Separating gaps above 3× median into a stoppage bucket keeps both cycle speed and downtime honest.">Stoppages were averaged into normal cycle time instead of filtered above 3× median</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="ByteTrack tracks bounding boxes; it does not separate downtime from cycle time.">ByteTrack's low-confidence threshold was too high</button>
+              </div>
+            </div>
+            <div class="lesson-think">
+              <h3 class="ops-heading">Why does mounting a ₹50 matte grey card at the corner of a paint-line camera often beat training a deep neural network to classify paint colours?</h3>
+              <div class="lesson-options">
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Measuring the illuminant directly lets you white-balance into CIELAB and add a new paint shade to a palette table in minutes without collecting and relabelling thousands of images.">It measures lighting drift directly so new paint shades only need a palette entry, not a retrained network</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="CNNs can classify colours, but they drift when daylight shifts to evening sodium lamps and must be retrained whenever the plant adds a new colour SKU.">Because neural networks cannot read RGB pixels</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The grey card corrects colour cast, not glare; you still clip the brightest specular highlight pixels.">Because a grey card eliminates specular glare on glossy tubes</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <div class="ops-actions">
+            <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on industrial-counting-tracking-state-machines: Kalman filter motion model inside ByteTrack and tuning track_buffer for fast forging throws">ByteTrack Kalman tuning for fast ejections</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on industrial-counting-tracking-state-machines: CIEDE2000 vs CIE76 Delta-E and sliding-window batch smoothing on paint lines">CIEDE2000 and batch-window smoothing</button>
+          </div>
+        </section>
+
+        <!-- deep-dives -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">References</span><h2 class="ops-title">Sources</h2></div>
+          </div>
+          <ul>
+            <li>Zhang et al. (ECCV 2022) — <a href="https://arxiv.org/abs/2110.06864" target="_blank" rel="noopener">ByteTrack: Multi-Object Tracking by Associating Every Detection Box</a> (two-stage high/low-confidence box association).</li>
+            <li>CIE 1976 L*a*b* colour space &amp; CIEDE2000 colour-difference standard (ISO/CIE 11664-4 / 11664-6).</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="ops-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th>Term</th><th>Plain meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>ByteTrack</strong></td><td>A multi-object tracker that matches high-confidence boxes first and then low-confidence boxes to keep tracks alive through smoke or occlusion.</td></tr>
+              <tr><td><strong>Two-zone hysteresis</strong></td><td>Requiring an object to visit an arming zone (Zone A) and then a separate commit zone (Zone B) so bounce and noise cannot double-count.</td></tr>
+              <tr><td><strong>Physical cooldown</strong></td><td>A minimum time lock after each count based on how fast the machine can physically cycle.</td></tr>
+              <tr><td><strong>EWMA</strong></td><td>Exponentially Weighted Moving Average, used to spot creeping cycle-time slowdowns quickly.</td></tr>
+              <tr><td><strong>CIELAB / Delta-E</strong></td><td>A perceptually uniform colour space where Euclidean distance (Delta-E) measures visual colour difference.</td></tr>
+              <tr><td><strong>Reference-card white balance</strong></td><td>Scaling RGB channels against a known neutral matte grey card inside the frame so shifting factory lights do not drift colours.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="edge-inference-optimisation.html">← Previous: 2 · Edge inference optimisation</a>
+          <a class="ops-btn ops-btn--secondary" href="industrial-ocr-manifest-utilisation.html">Next: 4 · Two-stage industrial OCR, manifest verification and privacy-safe utilisation →</a>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-12-18</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the industrial counting, tracking and cycle-time state machines lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/counting-tracking-sim.js"></script>
+</body>
+</html>
