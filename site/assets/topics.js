@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "manufacturing/visual-quality-anomaly-detection",
+    title: "Automated visual quality inspection and anomaly detection",
+    area: "manufacturing",
+    summary: "One-class anomaly detection with EfficientAD and PatchCore via Anomalib, structural vs logical defects, diffused lighting physics on glossy curved parts, multi-frame voting, hard-negative mining and camera-tamper checks. Part 5 of the industrial visual AI set.",
+    tags: ["visual AI", "EfficientAD", "PatchCore", "Anomalib", "quality inspection"],
+    learned: "2026-12-18",
+    interactive: true,
+  },
+  {
     id: "manufacturing/industrial-ocr-manifest-utilisation",
     title: "Two-stage industrial OCR, manifest verification and privacy-safe utilisation",
     area: "manufacturing",
