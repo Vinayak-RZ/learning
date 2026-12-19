@@ -136,5 +136,142 @@
     return out;
   }
 
-  window.MpcSim = { BASE, run };
+  // Open-loop heater schedule on the same zone (step-test style), used to rank models.
+  function heaterOpenLoop(k, uSS) {
+    if (k < 10) return uSS;
+    if (k < 70) return 80;
+    if (k < 120) return uSS;
+    if (k < 180) return 50;
+    return 90;
+  }
+
+  function recordOpenLoop() {
+    const p = BASE;
+    const uSS = (p.T0 - p.Tamb) / p.K;
+    const T = [p.T0], U = [];
+    const uHist = new Array(12).fill(uSS);
+    for (let k = 0; k < p.steps; k++) {
+      const u = heaterOpenLoop(k, uSS);
+      uHist.push(u);
+      U.push(u);
+      T.push(plantStep(T[k], uHist[uHist.length - 1 - p.theta], p));
+    }
+    T.pop();
+    return { T, U, uSS, steps: p.steps, theta: p.theta };
+  }
+
+  function uAt(rec, k) {
+    return k < 0 ? rec.uSS : rec.U[k];
+  }
+
+  function fopdtPredict(Tnow, uDelayed, K, tau) {
+    const a = Math.exp(-1 / tau);
+    return a * Tnow + (1 - a) * (BASE.Tamb + K * uDelayed);
+  }
+
+  // Candidate models. Each has one(k) from the measurement, and a free-run that
+  // starts at k0 then feeds its own predictions for H steps.
+  function modelDefs() {
+    const fopdt = (name, K, tau, theta) => ({
+      id: name,
+      one(rec, k) {
+        return fopdtPredict(rec.T[k], uAt(rec, k - theta), K, tau);
+      },
+      freeFrom(rec, k0, H) {
+        const pred = [rec.T[k0]];
+        let y = rec.T[k0];
+        for (let i = 0; i < H; i++) {
+          y = fopdtPredict(y, uAt(rec, k0 + i - theta), K, tau);
+          pred.push(y);
+        }
+        return pred;
+      },
+    });
+    return [
+      {
+        id: "slope",
+        label: "Keep last slope",
+        one(rec, k) {
+          const d = k === 0 ? 0 : rec.T[k] - rec.T[k - 1];
+          return rec.T[k] + d;
+        },
+        freeFrom(rec, k0, H) {
+          const d = k0 === 0 ? 0 : rec.T[k0] - rec.T[k0 - 1];
+          const pred = [rec.T[k0]];
+          let y = rec.T[k0];
+          for (let i = 0; i < H; i++) {
+            y = y + d;
+            pred.push(y);
+          }
+          return pred;
+        },
+      },
+      fopdt("dead5", 12, 20, 5),
+      fopdt("tau40", 12, 40, 3),
+      {
+        id: "hold",
+        label: "Hold last temperature",
+        one(rec, k) {
+          return rec.T[k];
+        },
+        freeFrom(rec, k0, H) {
+          const pred = [rec.T[k0]];
+          for (let i = 0; i < H; i++) pred.push(rec.T[k0]);
+          return pred;
+        },
+      },
+      fopdt("matched", 12, 20, 3),
+    ];
+  }
+
+  const MODEL_LABELS = {
+    slope: "Keep last slope",
+    dead5: "Dead time 5 min",
+    tau40: "Time constant 40 min",
+    hold: "Hold last temperature",
+    matched: "Matched zone model",
+  };
+
+  function meanAbs(arr) {
+    let s = 0;
+    for (let i = 0; i < arr.length; i++) s += arr[i];
+    return arr.length ? s / arr.length : 0;
+  }
+
+  function rankModels(H) {
+    const h = H == null ? 30 : H;
+    const rec = recordOpenLoop();
+    const models = modelDefs();
+    const rows = models.map((m) => {
+      const e1 = [];
+      for (let k = 0; k < rec.steps - 1; k++) e1.push(Math.abs(m.one(rec, k) - rec.T[k + 1]));
+      const eH = [];
+      for (let k0 = 0; k0 < rec.steps - 1; k0++) {
+        const Hloc = Math.min(h, rec.steps - 1 - k0);
+        const pred = m.freeFrom(rec, k0, Hloc);
+        for (let i = 1; i <= Hloc; i++) eH.push(Math.abs(pred[i] - rec.T[k0 + i]));
+      }
+      return {
+        id: m.id,
+        label: MODEL_LABELS[m.id] || m.id,
+        oneStep: meanAbs(e1),
+        freeRun: meanAbs(eH),
+        model: m,
+      };
+    });
+    const order = (key) => {
+      const sorted = rows.map((r, i) => i).sort((a, b) => rows[a][key] - rows[b][key] || a - b);
+      const rank = new Array(rows.length);
+      sorted.forEach((i, p) => (rank[i] = p + 1));
+      return rank;
+    };
+    const r1 = order("oneStep"), rH = order("freeRun");
+    rows.forEach((r, i) => {
+      r.rankOne = r1[i];
+      r.rankFree = rH[i];
+    });
+    return { rec, rows, H: h };
+  }
+
+  window.MpcSim = { BASE, run, recordOpenLoop, rankModels, modelDefs, MODEL_LABELS, heaterOpenLoop };
 })();

@@ -2,7 +2,8 @@
 
 Same model and controller as the lesson's widget: a first-order-plus-dead-time zone,
 a PI loop tuned with SIMC rules, and a linear MPC solved as a box-constrained QP with
-FISTA (accelerated projected gradient). All numbers are illustrative.
+FISTA (accelerated projected gradient). Part 2 ranks candidate models by one-step and
+30-minute free-run error on an open-loop step test of the same zone. All numbers are illustrative.
 
 Run:  python3 mpc-exercise.py
 """
@@ -108,6 +109,96 @@ def hand_example(lam=1.0, u_max=100.0):
     du_c = min(du, u_max - u0)
     return du, u0 + du, u0 + du_c, T + g2 * du
 
+# --- Part 2: one-step vs free-run ranking on an open-loop step test of the same zone ---
+
+def heater_open_loop(k, u_ss):
+    if k < 10:
+        return u_ss
+    if k < 70:
+        return 80.0
+    if k < 120:
+        return u_ss
+    if k < 180:
+        return 50.0
+    return 90.0
+
+
+def record_open_loop():
+    u_ss = (T0 - TAMB) / K
+    T, U, u_hist = [T0], [], [u_ss] * 12
+    for k in range(STEPS):
+        u = heater_open_loop(k, u_ss)
+        u_hist.append(u)
+        U.append(u)
+        T.append(plant_step(T[k], u_hist[-1 - THETA]))
+    return np.array(T[:-1]), np.array(U), u_ss
+
+
+def u_at(U, u_ss, k):
+    return u_ss if k < 0 else U[k]
+
+
+def fopdt_predict(Tnow, u_delayed, Km, taum):
+    a = np.exp(-1.0 / taum)
+    return a * Tnow + (1 - a) * (TAMB + Km * u_delayed)
+
+
+def rank_models(H=30):
+    T, U, u_ss = record_open_loop()
+    n = len(T)
+
+    def fopdt(Km, taum, thetam):
+        def one(k):
+            return fopdt_predict(T[k], u_at(U, u_ss, k - thetam), Km, taum)
+
+        def free_from(k0, Hloc):
+            pred = [T[k0]]
+            y = T[k0]
+            for i in range(Hloc):
+                y = fopdt_predict(y, u_at(U, u_ss, k0 + i - thetam), Km, taum)
+                pred.append(y)
+            return pred
+
+        return one, free_from
+
+    def slope_one(k):
+        d = 0.0 if k == 0 else T[k] - T[k - 1]
+        return T[k] + d
+
+    def slope_free(k0, Hloc):
+        d = 0.0 if k0 == 0 else T[k0] - T[k0 - 1]
+        pred, y = [T[k0]], T[k0]
+        for _ in range(Hloc):
+            y = y + d
+            pred.append(y)
+        return pred
+
+    def hold_one(k):
+        return T[k]
+
+    def hold_free(k0, Hloc):
+        return [T[k0]] + [T[k0]] * Hloc
+
+    models = [
+        ("Keep last slope", slope_one, slope_free),
+        ("Dead time 5 min", *fopdt(12.0, 20.0, 5)),
+        ("Time constant 40 min", *fopdt(12.0, 40.0, 3)),
+        ("Hold last temperature", hold_one, hold_free),
+        ("Matched zone model", *fopdt(12.0, 20.0, 3)),
+    ]
+    rows = []
+    for name, one, free_from in models:
+        e1 = [abs(one(k) - T[k + 1]) for k in range(n - 1)]
+        eH = []
+        for k0 in range(n - 1):
+            Hloc = min(H, n - 1 - k0)
+            pred = free_from(k0, Hloc)
+            eH.extend(abs(pred[i] - T[k0 + i]) for i in range(1, Hloc + 1))
+        rows.append((name, float(np.mean(e1)), float(np.mean(eH))))
+    r1 = {name: i + 1 for i, (name, *_) in enumerate(sorted(rows, key=lambda r: r[1]))}
+    rH = {name: i + 1 for i, (name, *_) in enumerate(sorted(rows, key=lambda r: r[2]))}
+    return [(name, m1, mH, r1[name], rH[name]) for name, m1, mH in rows]
+
 
 if __name__ == "__main__":
     presets = {
@@ -127,3 +218,10 @@ if __name__ == "__main__":
     du, u_opt, u_clip, T2 = hand_example()
     print(f"\nHand example: du* = {du:.2f} %, u* = {u_opt:.2f} %, predicted T2 = {T2:.1f} degC; with u_max 75 %: u = {hand_example(u_max=75)[2]:.2f} %")
     print(f"Holding u* forever would settle at {TAMB + K * u_opt:.0f} degC: the short horizon cannot see that.")
+
+    print("\nPart 2 · one-step vs 30-min free-run MAE on the open-loop step test, °C")
+    print(f"{'model':24s} {'one-step':>8s} {'free-run':>8s} {'rank 1':>7s} {'rank H':>7s}")
+    for name, m1, mH, r1, rH in rank_models(30):
+        print(f"{name:24s} {m1:8.2f} {mH:8.2f} {r1:7d} {rH:7d}")
+    print("The matched zone model uses the plant's own gain, time constant and dead time.")
+    print("Among the other four, one-step picks 'Keep last slope'; free-run picks 'Dead time 5 min'.")
