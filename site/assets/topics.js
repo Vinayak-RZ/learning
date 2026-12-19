@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "electrical/inferential-control",
+    title: "Controlling what you can only measure in the lab: inferential control",
+    area: "electrical",
+    summary: "Hold a quality the lab measures only every few hours: a soft sensor in the loop, the lab-bias update and its pitfalls (filtering, lab delay, timestamps), why estimate error and lag cap control, how a smaller safety margin becomes energy saved (squeeze and shift), learned controllers trained on plant history plus a simulator, and the same idea for case depth and hardness. A refinery amine case read from its abstract.",
+    tags: ["inferential control", "soft sensor", "back-off", "process control", "heat treatment"],
+    learned: "2026-11-30",
+    interactive: true,
+  },
+  {
     id: "manufacturing/hardness-soft-sensor-quench-temper",
     title: "Soft sensors for heat treatment: predicting hardness and case depth from physics descriptors (DI, P and √(Dt))",
     area: "manufacturing",

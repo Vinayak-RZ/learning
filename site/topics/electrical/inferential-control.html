@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Controlling what you can only measure in the lab: inferential control · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="electrical/inferential-control">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=electrical">Electrical</a><span class="sep">/</span>
+      <span aria-current="page">Inferential control</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Electrical engineering · Lesson</div>
+        <h1 class="ops-display">Controlling what you can only measure in the lab: inferential control</h1>
+        <div class="ops-meta">How a controller can hold a quality that is measured only every few hours: a soft-sensor estimate in the loop, a lab-bias update with its three pitfalls (filtering, lab delay, timestamps), why the estimate's error and lag set how close to the spec you can run, how that margin turns into energy or solvent saved, what training a learned controller on plant history plus a simulator buys and risks, and how all of it maps onto case depth and hardness in heat treatment. A refinery case, read from its abstract only · About 2 h with the practice set · Interactive · Worked examples · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-2">Electrical</span>
+          <span class="ops-tag">process control</span>
+          <span class="ops-tag">soft sensor</span>
+          <span class="ops-tag">inferential control</span>
+          <span class="ops-tag">back-off</span>
+          <span class="ops-tag">heat treatment</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Where this lesson sits">
+          <div class="ops-label">Where this sits</div>
+          <ol>
+            <li><a href="../manufacturing/hardness-soft-sensor-quench-temper.html">Before · Soft sensors for heat treatment: hardness and case depth</a></li>
+            <li aria-current="step"><strong>Now · Controlling what you can only measure in the lab</strong> <span class="ops-meta">you are here</span></li>
+          </ol>
+          <p class="ops-meta">The earlier lesson builds and validates an estimate of a quality the lab measures. This one puts that estimate inside a control loop. It also leans on <a href="pid-controller.html">PID control</a>.</p>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">When the quality you must hold is measured only in a lab, hours apart and hours late, you control an estimate of it instead: a model reads fast plant signals every few minutes, each lab result corrects the estimate's slow drift, and the controller acts on the corrected estimate. How close to the specification you can then run is set by how wrong and how slow that estimate is, so every bit of estimate error you remove becomes margin you can give back as less energy, solvent or furnace time.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A ship sails along a rocky coast at night. The navigator keeps a running estimate of position from speed, heading and time. Every few hours a star fix arrives, but it takes an hour to work out, so it tells you where you were an hour ago. A good navigator compares the fix with where the estimate said the ship was <em>at that moment</em> and nudges the estimate by part of the difference. The captain keeps a safety distance from the rocks that matches how unsure the position is. A better estimate means a smaller distance, a shorter route and less fuel. The analogy breaks in one place: a ship's estimate doesn't change the sea, but in a plant the controller acts on the estimate, so the estimate's error is pushed straight into the product.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">The worked case on this page is a synthetic gas-treating unit. A solvent is circulated to strip an impurity from a product gas. More circulation means less impurity but costs pumping and regeneration energy. The impurity must stay under 20 ppm. It is measured only by a lab sample every 8 hours, and each result arrives 4 hours after the sample was taken. Every number on this unit is synthetic.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Feedback on the lab alone is slow and blind in between.</strong> If you move the circulation only when a lab result comes back, you react to how the product was 4 hours ago, and only three times a day. A change in gas load at 09:00 isn't seen until the 14:00 sample comes back at 18:00. In the simulation below this <span class="term" data-def="Control that only adjusts after each lab result, using that result as the measurement.">lab-only control</span> lets the product wander with a standard deviation of 5.2 ppm.</li>
+            <li><span class="ops-label">Step 2</span><strong>Fill the gaps with an estimate from fast signals.</strong> Flows, temperatures and pressures are measured every second. A model that turns them into an estimate of the impurity every few minutes is a <span class="term" data-def="A model that estimates a hard-to-measure quality from easy, fast measurements. Also called a virtual sensor, inferential or virtual analyser.">soft sensor</span>. Hand that estimate to an ordinary controller as if it were a measurement, and you have <span class="term" data-def="Control of a quality that is not measured online, by acting on an estimate of it inferred from other measurements.">inferential control</span>. The estimate reacts to a load change within minutes, so the controller can too.</li>
+            <li><span class="ops-label">Step 3</span><strong>Correct the estimate's drift with each lab result.</strong> The model can't see everything: solvent ageing, fouling or a feed change it has no input for. Its estimate slowly drifts away from the truth. So each time a lab result arrives, compare it with what the soft sensor said <em>when the sample was taken</em>, and add part of that difference to a correction term. This is the <span class="term" data-def="A correction added to a soft sensor's output, updated from the difference between each lab result and the estimate at the sample time.">lab-bias update</span>. The part you add is the <span class="term" data-def="The fraction (0 to 1) of each new lab-versus-estimate difference that is moved into the bias. Also called a belief or trust factor. Small values filter out lab noise but react slowly.">bias filter factor</span>.</li>
+            <li><span class="ops-label">Step 4</span><strong>The controller turns estimate error into product error.</strong> A controller makes its measurement equal the set-point. If the estimate reads 1 ppm too high, the controller adds circulation until the estimate is back on target, and the real product is now 1 ppm too clean. Slow estimate errors pass straight through. A lag in the estimate is just as bad in another way: it adds <span class="term" data-def="Time between a change happening and the controller being able to see it. A controller cannot safely respond faster than its dead time allows.">dead time</span>, so the controller must be gentler, and load changes faster than it can follow pass through too.</li>
+            <li><span class="ops-label">Step 5</span><strong>The leftover variation sets the safety margin.</strong> If the product must never exceed 20 ppm, you can't aim at 20. You aim lower, by enough that the remaining swings rarely cross the limit. That distance is the <span class="term" data-def="The distance between a limit and the set-point you choose, kept so that measurement error and control error rarely push the product over the limit. Also called the safety margin.">back-off</span>. A better estimate means smaller swings, so the set-point can move closer to 20, and every ppm closer saves circulation. Control engineers call this <span class="term" data-def="First reduce variation around the set-point (squeeze), then move the set-point toward the limit by the amount saved (shift).">squeeze and shift</span>.</li>
+            <li><span class="ops-label">Step 6</span><strong>A learned controller needs data from places the plant has never been.</strong> A controller that learns by trial and error (<span class="term" data-def="A way of learning a control policy by trying actions, scoring the results and adjusting to get higher scores over time.">reinforcement learning</span>) can't experiment on a running plant. Plant history is safe to learn from but covers only how the plant was run. A simulator covers everything but is only as right as its model. Combining the two widens what the controller has seen, and brings a new risk: the simulator may be wrong exactly where history has no data to check it.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">Two loops, two speeds</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    F["Fast signals"] --> S["Soft sensor"]
+    S --> C["Controller"]
+    C --> P["Process"]
+    P --> F
+    P --> L["Lab sample"]
+    L -. "hours later" .-> B["Bias update"]
+    B --> S
+    class S accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The inner loop runs every few minutes on the estimate. The outer loop runs every few hours through the lab and only corrects the estimate's slow drift. The outer loop is itself a feedback loop with a long delay, which is why it must be slow.</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    E["Better estimate"] --> V["Less spread"]
+    V --> M["Smaller margin"]
+    M --> SP["Set-point nearer limit"]
+    SP --> U["Less energy used"]
+    class M accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Squeeze and shift. The saving comes only at the last step, and only if someone actually moves the set-point. Reducing variation and leaving the set-point where it was saves nothing.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="ic-sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Synthetic unit · Educational model only</span><h2 class="ops-title" id="ic-sim-title">Try it: estimate error and lag against margin and savings</h2></div>
+          </div>
+          <p class="lesson-lead">90 days of a synthetic unit in 6-minute steps. The impurity moves with gas-load changes (which the soft sensor can see), a slow drift plus a 3 ppm step on day 40 (which it can't), and fast effects nobody measures. A PI controller moves the circulation. For each setting the page measures how far the product swings around its set-point, chooses the margin that keeps it under 20 ppm 99% of the time, moves the set-point there, and reports the circulation that needs. The same code runs in the downloadable script.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-ic-preset="p1" aria-pressed="true">1 · Lab results only</button>
+            <button type="button" class="ops-chip" data-ic-preset="p2" aria-pressed="false">2 · Soft sensor, no bias update</button>
+            <button type="button" class="ops-chip" data-ic-preset="p3" aria-pressed="false">3 · Add a filtered bias update</button>
+            <button type="button" class="ops-chip" data-ic-preset="p4" aria-pressed="false">4 · Bias unfiltered</button>
+            <button type="button" class="ops-chip" data-ic-preset="p5" aria-pressed="false">5 · Compared at arrival time</button>
+            <button type="button" class="ops-chip" data-ic-preset="p6" aria-pressed="false">6 · Lab result 12 h late</button>
+            <button type="button" class="ops-chip" data-ic-preset="p7" aria-pressed="false">7 · Slow soft sensor</button>
+            <button type="button" class="ops-chip" data-ic-preset="p8" aria-pressed="false">8 · Noisy soft sensor</button>
+            <button type="button" class="ops-chip" data-ic-preset="p9" aria-pressed="false">9 · Better soft sensor</button>
+          </div>
+          <canvas class="lesson-chart" id="ic-chart" role="img" aria-label="Impurity over days 36 to 44: the true value, the soft-sensor estimate, lab results, the set-point and the 20 ppm limit"></canvas>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="ic-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="ic-kpis"></div>
+          <div class="ops-label">What the controller acts on</div>
+          <div class="ops-actions" role="group" aria-label="Control mode">
+            <button type="button" class="ops-chip" data-ic-mode="lab" aria-pressed="false">Lab results only</button>
+            <button type="button" class="ops-chip" data-ic-mode="nobias" aria-pressed="false">Soft sensor, no bias update</button>
+            <button type="button" class="ops-chip" data-ic-mode="bias" aria-pressed="false">Soft sensor with bias update</button>
+          </div>
+          <div class="ops-label">Lab result compared with the estimate at</div>
+          <div class="ops-actions" role="group" aria-label="Timestamp used for the bias update">
+            <button type="button" class="ops-chip" data-ic-align="sample" aria-pressed="false">Sample time</button>
+            <button type="button" class="ops-chip" data-ic-align="arrival" aria-pressed="false">Arrival time</button>
+          </div>
+          <div class="lesson-slider"><label for="ic-sig">Soft-sensor error (sd)</label><input id="ic-sig" type="range" min="0" max="3" step="0.1" value="1"><output for="ic-sig" id="ic-sig-out"></output></div>
+          <div class="lesson-slider"><label for="ic-tau">Soft-sensor lag</label><input id="ic-tau" type="range" min="0" max="3" step="0.25" value="0.5"><output for="ic-tau" id="ic-tau-out"></output></div>
+          <div class="lesson-slider"><label for="ic-alpha">Bias filter factor</label><input id="ic-alpha" type="range" min="0.1" max="1" step="0.1" value="0.3"><output for="ic-alpha" id="ic-alpha-out"></output></div>
+          <div class="lesson-slider"><label for="ic-delay">Lab delay</label><input id="ic-delay" type="range" min="0" max="12" step="1" value="4"><output for="ic-delay" id="ic-delay-out"></output></div>
+          <div class="lesson-slider"><label for="ic-every">Lab sample every</label><input id="ic-every" type="range" min="4" max="24" step="4" value="8"><output for="ic-every" id="ic-every-out"></output></div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show (numbers from the script; the page computes the same runs)</div>
+            <ul>
+              <li><strong>1 · Lab results only:</strong> the product swings with a standard deviation of 5.24 ppm. Staying under 20 ppm 99% of the time needs a margin of 11.64 ppm, so the set-point is 8.36 ppm and the circulation averages 57.50 m³/h. This is the baseline.</li>
+              <li><strong>2 · Soft sensor, no bias update:</strong> it follows the load, but the unseen drift and the day-40 step stay in the estimate. Margin 11.22 ppm, 3.8% less circulation. An estimate the lab never corrects is barely better than none.</li>
+              <li><strong>3 · Filtered bias update:</strong> 30% of each lab-versus-estimate difference goes into the bias. Spread 3.37 ppm, margin 8.09 ppm, set-point 11.91 ppm, circulation 51.37 m³/h: <strong>10.7% less than lab-only</strong>.</li>
+              <li><strong>4 · Unfiltered (factor 1):</strong> margin 8.29 ppm. Lab noise and the estimate's momentary error now land in the bias in full. A small loss here; it grows with a noisier lab.</li>
+              <li><strong>5 · Arrival time:</strong> margin 8.62 ppm. Whatever the process did during the 4-hour wait is booked as sensor error.</li>
+              <li><strong>6 · 12-hour lab delay:</strong> margin 8.40 ppm. Drift is corrected later. The soft sensor still handles fast load changes, which is why this costs less than you might expect.</li>
+              <li><strong>7 · 3-hour lag:</strong> the controller has to be about 3.5 times gentler (gain 0.36 against 1.25), and the margin climbs to 11.07 ppm. Only 1.8% is saved. <strong>In this unit, lag hurts more than error.</strong></li>
+              <li><strong>8 · Error 2 ppm:</strong> margin 9.02 ppm, 7.9% saved.</li>
+              <li><strong>9 · Error 0.3 ppm:</strong> margin 7.74 ppm, 11.7% saved. A perfect estimate (error 0) would still need 7.71 ppm, because drift between lab results, the process's own dead time and the unmeasured fast effects remain.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Classic inferential control</span><h2 class="ops-title">The lab-bias update and its three pitfalls</h2></div>
+          </div>
+          <p class="lesson-lead">The update itself is one line: bias ← bias + α × ((lab result − estimate at the sample time) − bias), where α is the filter factor between 0 and 1. It keeps a running average of how far off the soft sensor has been lately. Three details decide whether it helps or hurts.</p>
+          <p><strong>1 · Filtering.</strong> A single lab result carries its own error: sampling, transport, the analysis itself. Trust it fully (α = 1) and that error goes straight into the bias, and the controller then moves the plant to "correct" it. Trust it too little and real drift takes days to remove. One industrial soft-sensor tool exposes this as a "belief factor", calls 0.5 the standard default, and also offers a time filter on the bias "to avoid closed-loop control disturbances". It also rejects results outside set limits or that jump too far from the previous one (<a href="https://www.rockwellautomation.com/en-mde/docs/factorytalk-data-explorer/4-05-00/user-guide-ditamap/export-and-model-data/model-data/lab-bias-tab.html">Rockwell FactoryTalk Data Explorer, Lab Bias tab</a>). The right factor depends on how noisy the lab is compared with how fast the drift moves. In the simulation, with a sample every 8 hours, factors from 0.3 to 0.6 give a margin of about 8.1 ppm, 0.1 gives 8.50 and 1 gives 8.29. With a sample only every 24 hours, 0.1 gives 10.05 ppm: a heavy filter on sparse data is too slow.</p>
+          <p><strong>2 · Lab delay.</strong> The bias update is a feedback loop of its own: it measures, waits, then corrects. Like any loop with a delay, it can only correct changes slower than the delay, and pushing it harder makes it overshoot. That is why it should only handle drift and leave fast changes to the soft sensor. The same logic catches lab-only control: in the simulation, sampling every 4 hours instead of 8 with the same aggressive response makes lab-only control <em>worse</em> (margin 13.03 against 11.64 ppm), because each move is still based on a result 4 hours old.</p>
+          <p><strong>3 · Timestamp alignment.</strong> The lab result describes the product at the moment the sample was taken. Compare it with the estimate at the moment the result arrived and you mix in everything that happened in between. Siang and colleagues list this as a common pitfall in process analytics: residuals must be computed against the prediction at the sampling time, which means recording when each sample was actually taken. They describe the usual plant fix, a sample switch the operator flips when drawing a sample, and point out that a sample point far from the unit, a long line or a switch flipped late all add uncertainty to that time. They also note a lag filter is usually applied to the bias "to avoid making large changes to the inferential and bumping the controller" (<a href="https://arxiv.org/abs/2211.06440">Siang et al., arXiv 2211.06440</a>). In the simulation, comparing at arrival time raises the margin from 8.09 to 8.62 ppm. The effect is modest here because the loop holds the estimate near its set-point most of the time. It is larger whenever the unit is moving: rate changes, start-ups, grade changes.</p>
+          <div class="ops-inset">
+            <div class="ops-label">The rule of thumb</div>
+            <p>Let the soft sensor handle everything its inputs can see, quickly. Let the lab correct only what the soft sensor can't see, slowly. Record the sample time, not the result time, and reject results that are physically implausible before they touch the bias.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Limits</span><h2 class="ops-title">Why the estimate's error and lag cap what the controller can do</h2></div>
+          </div>
+          <p class="lesson-lead">A controller is only as good as what it is told. Two properties of the estimate set the ceiling, and no tuning gets past them.</p>
+          <p><strong>Error passes straight through.</strong> The controller can't tell a real change from an estimate error, so it acts on both. In preset 3 the estimate's error (estimate minus truth) has a standard deviation of 2.23 ppm, and its correlation with the product's deviation from set-point is −0.60. When the estimate reads high, the product runs low, and the reverse. Removing estimate error is the only way to remove that part of the product's variation.</p>
+          <p><strong>Lag limits speed.</strong> A delay in the loop forces the controller to be slower. Åström and Murray give the general reason: a time delay τ adds phase lag that grows with frequency, so the loop's crossover frequency must satisfy ω<sub>gc</sub>·τ ≤ φ for some allowed phase lag φ. In words: the longer the delay, the slower the loop must be (<a href="https://www.cds.caltech.edu/~murray/books/AM08/pdf/fbs-limits_24Jul2020.pdf">Feedback Systems, ch. 14, Fundamental limits</a>). The simulation retunes the PI controller for each lag with Skogestad's simple SIMC rule, treating the sensor lag as extra dead time. This is the conservative choice; his paper notes a lag is less harmful than a delay of the same size (<a href="https://skoge.folk.ntnu.no/publications/2003/tuningPID/finalpaper.pdf">Skogestad 2003, J. Process Control</a>).</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Soft-sensor lag</th><th scope="col" class="num">Controller gain, (m³/h)/ppm</th><th scope="col" class="num">Margin needed</th></tr></thead>
+              <tbody>
+                <tr><td>0 h</td><td class="num">2.50</td><td class="num">6.81 ppm</td></tr>
+                <tr><td>0.5 h (default)</td><td class="num">1.25</td><td class="num">8.09 ppm</td></tr>
+                <tr><td>1 h</td><td class="num">0.83</td><td class="num">9.10 ppm</td></tr>
+                <tr><td>2 h</td><td class="num">0.50</td><td class="num">10.36 ppm</td></tr>
+                <tr><td>3 h</td><td class="num">0.36</td><td class="num">11.07 ppm</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Compare the error sweep: going from an error of 0 to 3 ppm moves the margin from 7.71 to 10.15 ppm. Going from no lag to 3 hours moves it from 6.81 to 11.07. Which one matters more depends on how fast the disturbances are. Here the load changes over hours, so a lag of hours is the bigger enemy. When you choose between a soft sensor that is accurate but uses slow inputs and one that is rougher but immediate, test both in the loop, not only on a prediction score.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">From margin to savings</h2></div>
+          </div>
+          <p class="lesson-lead">Skogestad's rule for a hard limit is: back-off = measurement bias + the largest dynamic control error. His lecture example is a distillate purity that must be above 95% and goes straight to a customer: 1% bias plus 2% control error gives a 3% back-off, so the set-point is 98%. If the product went to a large mixing tank instead, swings would average out and only the 1% bias would count (<a href="https://skoge.folk.ntnu.no/vgprosessregulering/lectures-slides-2025/APC2%20-%20Plantwide%20control.pdf">Skogestad, NTNU lecture slides on plantwide control</a>). Here is the same reasoning on the synthetic unit, with arithmetic you can check on paper.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Step</th><th scope="col">Working</th><th scope="col" class="num">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1. Cost of a ppm</td><td>The unit's gain is 0.6 ppm less impurity per extra m³/h, so 1 ÷ 0.6</td><td class="num">1.67 m³/h per ppm</td></tr>
+                <tr><td>2. The rule by hand</td><td>Bias 1 ppm + control error 2 ppm = 3 ppm back-off; set-point 20 − 3</td><td class="num">17 ppm</td></tr>
+                <tr><td>3. Halve the control error</td><td>Back-off 1 + 1 = 2 ppm, set-point 18 ppm, saving 1 × 1.67</td><td class="num">1.67 m³/h</td></tr>
+                <tr><td>4. Lab-only margin (sim)</td><td>99th percentile of (product − set-point) over days 5 to 90</td><td class="num">11.64 ppm</td></tr>
+                <tr><td>5. Bias-updated soft sensor (sim)</td><td>Same measure, preset 3</td><td class="num">8.09 ppm</td></tr>
+                <tr><td>6. Shift</td><td>11.64 − 8.09 = 3.55 ppm closer to the limit; × 1.67</td><td class="num">5.92 m³/h</td></tr>
+                <tr><td>7. As a fraction</td><td>57.50 − 51.37 = 6.13 m³/h of 57.50; the extra 0.2 m³/h over step 6 comes from the two runs' slightly different average offsets (−0.05 and +0.07 ppm)</td><td class="num">10.7%</td></tr>
+                <tr><td>8. Check the claim</td><td>Re-run preset 3 at a set-point of 11.91 ppm and count the time above 20</td><td class="num">1.00%</td></tr>
+                <tr><td>9. Don't skip the squeeze</td><td>Lab-only control at that same 11.91 ppm set-point</td><td class="num">5.7% above 20</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Step 9 is the trap. Moving the set-point without first reducing the variation simply produces more off-spec product. And the saving is only real if the set-point is actually moved and kept there, which means someone has to trust the estimate enough to agree to it.</p>
+        </section>
+
+        <section class="ops-section lesson-prose" id="refinery-case">
+          <div class="ops-section__header">
+            <div><span class="ops-label">A real case · Abstract only</span><h2 class="ops-title">A refinery amine unit run on a virtual H₂S sensor</h2></div>
+          </div>
+          <p class="lesson-lead">Al Hashmi and Ram presented this at ADIPEC in November 2026 (SPE-235321-MS). The full paper is paywalled and we read only the <a href="https://doi.org/10.2118/235321-ms">abstract</a>. Every figure below is <strong>author-reported, taken from the abstract, and not independently verified</strong>.</p>
+          <p><strong>The setting.</strong> Amine units remove hydrogen sulphide (H₂S) from gas by circulating a solvent, here methyl-diethanolamine (MDEA), through an absorber, then boiling the H₂S back out of it with steam in a regenerator. The abstract says such units are often run "with a deliberate safety margin" because the one measurement needed to optimise them, the treated-gas H₂S, is often not reliably available online. This unit, an off-gas MDEA acid gas removal unit, had no dependable online H₂S analyser. That is the back-off of this lesson in a real plant.</p>
+          <p><strong>What they built.</strong> A virtual H₂S sensor, "checked against laboratory samples", that turns the intermittent lab result into a continuous quality signal the controller can act on. And reinforcement-learning controllers trained with a hybrid method: about two years of plant history combined with a dynamic process simulator, "so the controller also learns how to behave in conditions the historical data never contained".</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Reported in the abstract</th><th scope="col">Value</th></tr></thead>
+              <tbody>
+                <tr><td>Controllers</td><td>Three: one on the absorber, one on each of two regenerator trains</td></tr>
+                <tr><td>Autonomous since</td><td>January 2026; held their manipulated variables without operator input "under normal conditions"; closed loop "for months rather than days"</td></tr>
+                <tr><td>Lean amine circulation (absorber)</td><td>Down roughly 23% (about 10 m³/h), with treated-gas H₂S inside specification</td></tr>
+                <tr><td>Reboiler steam (regenerators)</td><td>Down 4.7% (about 1,656 kg/h)</td></tr>
+                <tr><td>Value</td><td>"On the order of roughly 180 to 200 kUSD a year", at an average feed of 19 to 21 kNm³/h</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Arithmetic on those figures (ours).</strong> If 10 m³/h is 23%, the circulation before was about 10 ÷ 0.23 ≈ 43 m³/h. If 1,656 kg/h is 4.7%, the two regenerators used about 1,656 ÷ 0.047 ≈ 35.2 t/h of steam before. These follow only from the rounded figures in the abstract.</p>
+          <p><strong>What the abstract doesn't tell us</strong>, and what you would want before relying on the result: how accurate the virtual sensor is and how often the lab samples; whether lab results correct it online (a bias update) or were used only to check it; the H₂S specification and how close to it the unit now runs; how the before-and-after comparison accounts for changes in feed; what happens outside "normal conditions" and how the controllers hand back to operators; and how the simulator was checked against the plant. The circulation cut (23%) is much larger than the steam cut (4.7%), and the abstract doesn't explain the difference.</p>
+          <p>The pattern matches this lesson: no online analyser, so a margin; a soft sensor plus lab samples to remove most of it; savings from moving the operating point. Whether the mechanism inside matches the classic lab-bias scheme on this page, the abstract doesn't say.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Learned control</span><h2 class="ops-title">Training on plant history plus a simulator, and its risks</h2></div>
+          </div>
+          <p class="lesson-lead">A classic inferential loop uses a fixed controller tuned by hand. A learned controller instead finds its own policy by trying actions and scoring the results. It has to try them somewhere.</p>
+          <p><strong>Plant history alone.</strong> Learning only from logged data, with no new experiments, is called <span class="term" data-def="Reinforcement learning from a fixed log of past operation, without trying new actions on the plant.">offline reinforcement learning</span>. It is safe, but the log shows only what operators and the old controllers did, usually in a narrow band around normal. Durkin and colleagues name the main difficulty, <span class="term" data-def="A mismatch between the conditions a model was trained on and the conditions it is used in.">distribution shift</span>: it is hard to judge actions and states that never appear in the historic data (<a href="https://arxiv.org/abs/2507.22640">Durkin et al., arXiv 2507.22640</a>). A plant run with a big safety margin has, by design, almost no data near the limit, which is exactly where the savings are.</p>
+          <p><strong>A simulator alone.</strong> A dynamic simulator can be pushed anywhere, including near the limit and into upsets. The same paper lists its drawbacks: performance suffers from the <span class="term" data-def="The drop in performance when a controller trained in simulation meets the real plant, because the simulator is never exactly right.">sim-to-real gap</span>, high-fidelity simulators are expensive to build and maintain, and they are slow to train against. Kubosawa and colleagues trace the gap to modelling errors, wrong estimates of the current state and disturbances the simulator didn't include (<a href="https://doi.org/10.1080/18824889.2022.2029033">Kubosawa et al. 2022, SICE JCMSI</a>).</p>
+          <p><strong>Both together.</strong> History anchors the controller to how the real plant behaves where it has been; the simulator extends it to where it hasn't. The new risk is a double extrapolation. Near the limit, the simulator is being trusted where there is little plant data to check it, and the soft sensor itself may be extrapolating too. Kubosawa and colleagues note that statistical soft sensors built from recorded data "can be very poor in unrecorded situations" (<a href="https://arxiv.org/abs/2208.04373">arXiv 2208.04373</a>). A controller that saves money by moving toward the limit is also moving toward the edge of what both its models know.</p>
+          <p>Sensible guards follow from that (our suggestions, not from the refinery paper): keep the manipulated variables inside ranges the plant has actually run in until data near the new operating point builds up; keep the lab samples and watch the bias for a trend; step-test the plant near the new point and compare it with the simulator; and keep a conventional fallback with a clear handback to operators. The <a href="../ai/model-validation-ladder.html">model validation ladder</a> treats this last rung, closed-loop evidence, as something you can only collect by acting, in a bounded trial.</p>
+        </section>
+
+        <section class="ops-section lesson-prose" id="heat-treatment">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Heat treatment</span><h2 class="ops-title">The same idea for case depth and hardness</h2></div>
+          </div>
+          <p class="lesson-lead">A carburising furnace has the same shape of problem. The furnace's own controllers hold temperature and carbon potential well. The quality that matters, the <span class="term" data-def="The depth below the surface at which hardness falls to a stated threshold, such as 550 HV. Measured by cutting a sample and testing hardness across it.">effective case depth</span>, is measured by cutting a coupon or a part and testing hardness across it, hours or days later, once per load. So the margin shows up as extra time: recipes run long enough that even a weak load makes the minimum depth.</p>
+          <p><strong>The estimate.</strong> The <a href="../manufacturing/hardness-soft-sensor-quench-temper.html">soft-sensor lesson</a> builds it: the diffusion length integrated along the logged furnace trace, √(∫D(T(t))dt), scaled to a depth. Depth grows as the square root of time, so time grows as depth squared. That makes a margin expensive: aiming 10% deeper costs about 21% more time.</p>
+          <p><strong>The control.</strong> Instead of a fixed time, end each cycle when the estimated depth reaches an aim. This is a batch decision, not a continuous loop. The lab-bias update becomes a per-furnace correction from coupon results applied to later loads. The timestamp pitfall becomes a load-ID pitfall: a coupon result must be matched with the estimate for the load it came from, not the load running when the result is entered.</p>
+          <p><strong>What the script finds.</strong> Part 6 runs 2,000 synthetic loads at 930 °C with a 0.80 mm minimum. Loads differ in temperature with a standard deviation of 5 K (logged), the control thermocouple drifts slowly with a standard deviation of 6 K (not logged), and carbon potential and alloy add 3% scatter nobody logs. Coupon results arrive 2 loads late with 0.02 mm repeatability.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Policy, for 99% of loads ≥ 0.80 mm</th><th scope="col" class="num">Mean time</th><th scope="col" class="num">Depth sd</th><th scope="col" class="num">Time saved</th></tr></thead>
+              <tbody>
+                <tr><td>Fixed time</td><td class="num">2.455 h</td><td class="num">0.038 mm</td><td class="num">–</td></tr>
+                <tr><td>End on the estimate from the logged trace, no coupon correction</td><td class="num">2.444 h</td><td class="num">0.034 mm</td><td class="num">0.5%</td></tr>
+                <tr><td>End on the estimate, coupon bias update (factor 0.3, 2 loads late)</td><td class="num">2.358 h</td><td class="num">0.029 mm</td><td class="num">3.9%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Two lessons sit in that table. Without the coupon correction, the drifting thermocouple eats almost the whole gain, because the estimate trusts a temperature reading that is wrong. And even with it, the saving is capped by the 3% of scatter that nothing logs. Halve that scatter in the script and the bias-updated policy saves 6.0%. The cut you get is only as big as the error you actually remove.</p>
+          <p><strong>Hardness after quench and temper is different in one important way.</strong> Its specification is usually a window, a minimum and a maximum. With two limits there is no single direction to shift towards for a saving. A better estimate instead lets you centre each lot, for example by adjusting the temper temperature to the predicted as-quenched hardness, as the soft-sensor lesson describes. The gain is fewer out-of-window lots and retests, not less energy.</p>
+          <p>In both cases the furnace's temperature control stays as it is. The inferential layer sits above it and changes a set-point or an end time. Who may change a recipe, and when, is a quality-system decision. A plant would run the estimate in shadow mode, logging what it would have done, before it ends a single real cycle.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Refineries and chemical plants.</strong> Product purity inferred from column temperatures and pressures, and treated-gas quality inferred from flows and temperatures, as in the amine case above. Model predictive controllers often take soft-sensor values as controlled variables, with a lab-bias update in the same package. See <a href="model-predictive-control.html">model predictive control</a>.</p>
+          <p><strong>Polymers, cement, food.</strong> Wherever the quality is a lab test (melt flow, free lime, moisture) and the process has fast signals that predict it.</p>
+          <p><strong>Heat-treat shops.</strong> Ending carburising cycles on an estimated depth, adjusting tempers by lot, or simply ranking loads by risk to decide which ones to cut. The last needs no change to control at all and is usually the first step.</p>
+          <p><strong>Any plant with a margin nobody can justify.</strong> A quality that is checked rarely, a recipe with extra time "to be safe", a set-point everyone knows is conservative. Each is a back-off, and the size of it is a measure of how uncertain the quality is between checks.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>The synthetic unit is linear: one ppm of margin always costs the same circulation. Real units are not. Removing impurity gets harder near the limit, so the last ppm may cost more than the first, and the saving per ppm should come from step tests on the real unit.</li>
+            <li>The 99% target, the margin rule (a percentile of past swings) and every disturbance size are choices made for illustration. A real margin should come from the cost of going off-spec and the applicable specification, and the swings should be measured on the plant.</li>
+            <li>The soft sensor here knows the process dynamics exactly; only its error, lag and blind spots are varied. A real soft sensor also has the wrong gain in places, and that error grows as the operating point moves toward conditions it was not trained on.</li>
+            <li>The refinery figures come from an abstract. We could not read the method, the baseline or the uncertainty, and nothing on this page checks them.</li>
+            <li>The carburising part treats depth as scaled √(Dt) at one temperature with a fixed surface carbon. The <a href="../manufacturing/carburising-kinetics.html">carburising kinetics</a> lesson shows where that breaks.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Check your understanding</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+<div class="lesson-prose">          <div class="lesson-think">
+            <h3 class="ops-heading">A new soft sensor scores much better than the old one on last year's data, but it uses an input that is only updated every two hours. Should it go into the loop?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A prediction score measures error, not lag. In the simulation a 3-hour lag cost more margin (11.07 ppm) than tripling the error to 3 ppm (10.15 ppm).">Yes: better accuracy always means tighter control</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. The slow input adds up to two hours of effective delay, which forces a gentler controller. Whether the accuracy gain outweighs that depends on how fast the disturbances are, so compare the two sensors in a closed-loop simulation or a shadow trial, by the margin each allows.">Test both in the loop and compare the margin each allows</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Lag is a real cost, but not always the bigger one. If disturbances are slow compared with two hours, the accurate sensor can still win. You find out by testing in the loop.">No: any lag rules a sensor out</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">After a soft sensor goes live the product's spread halves, but six months later the energy bill hasn't moved. What most likely happened?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Savings come from the shift, not the squeeze. If the set-point stayed where it was, the plant now runs further from the limit on average, with better quality and the same cost. Someone has to agree to move it, and step 8 of the worked example is how you show it is safe.">Nobody moved the set-point toward the limit</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A drifting soft sensor would show up as a growing bias or as more spread, not as a halved spread. The spread halved, so control improved.">The soft sensor drifted</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Halving variation doesn't save anything on its own when the cost depends on where you operate, not how much you wobble. Here cost is set by the average circulation, which follows the set-point.">The reduction in spread was too small to matter</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Case-depth coupons are entered into the system at the end of each shift. The bias update compares each result with the estimate of the load in the furnace at that moment. What goes wrong?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The delay alone is fine if the result is matched to the right load. The update then simply corrects later loads.">Nothing, as long as the results arrive within a day</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. This is the arrival-time pitfall in batch form. The coupon describes the load it was cut from, so it must be compared with that load's estimate, by load ID. Otherwise differences between the two loads are booked as sensor error and pushed into the next cycles.">It compares a coupon with the wrong load's estimate</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A heavier filter would shrink the damage but keep the wrong comparison. Fix the matching first.">The filter factor is too high</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+</div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, numpy only, about 2 s. It builds the synthetic unit with the same seeded noise as the page, runs all nine presets, checks the moved set-point, sweeps lag, error and filter factor, runs the carburising Monte Carlo and does the arithmetic on the refinery abstract. Educational model, synthetic data.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/inferential-control-exercise.py" download="inferential-control-exercise.py">Download inferential-control-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 inferential-control-exercise.py</code> · numpy · about 2 s</span>
+          </div>
+          <p>Lines it printed when this lesson was written:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Synthetic unit</td><td>load changes the soft sensor sees: sd 4.40 ppm; drift it can't see: sd 3.84 ppm (with the day-40 step); fast effects: sd 0.51 ppm; 1 ppm of margin = 1.67 m³/h</td></tr>
+                <tr><td>2</td><td>Back-off by hand</td><td>1 + 2 = 3 ppm → set-point 17; halve the control error → 18, saving 1.67 m³/h</td></tr>
+                <tr><td>3</td><td>Nine presets</td><td>margins 11.64, 11.22, 8.09, 8.29, 8.62, 8.40, 11.07, 9.02, 7.74 ppm; savings 0, 3.8, 10.7, 10.0, 8.3, 9.8, 1.8, 7.9, 11.7%</td></tr>
+                <tr><td>4</td><td>Moved set-point</td><td>preset 3 at 11.91 ppm: 1.00% of the time above 20; lab-only at the same set-point: 5.7%</td></tr>
+                <tr><td>5</td><td>Limits</td><td>estimate error sd 2.23 ppm, correlation with product deviation −0.60; lag 0 → 3 h: margin 6.81 → 11.07; error 0 → 3 ppm: 7.71 → 10.15; filter 0.1 / 0.3 / 0.6 / 1: 8.50 / 8.09 / 8.08 / 8.29</td></tr>
+                <tr><td>6</td><td>Carburising</td><td>0.80 mm needs 2.01 h at 930 °C; fixed time 2.455 h; estimate only 2.444 h (0.5%); with coupon update 2.358 h (3.9%)</td></tr>
+                <tr><td>7</td><td>Abstract arithmetic</td><td>circulation before about 43 m³/h; steam before about 35.2 t/h</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Predict, then click</span><strong>Choose preset 3, then drag the lab delay to 0 h and then to 8 h. How much does the margin change?</strong>
+              <details><summary>What you should see</summary><p>From 8.09 ppm to 7.71 ppm with no delay, and to 8.17 ppm with 8 hours. Less than you might expect, because the soft sensor handles the fast changes and the lab only has to correct slow drift. The delay matters much more for lab-only control: with no delay its margin falls from 11.64 to 10.48 ppm.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then click</span><strong>Choose preset 1 (lab only) and set the lab to sample every 4 hours. Does twice as much lab data help?</strong>
+              <details><summary>What you should see</summary><p>No. The margin rises to 13.03 ppm and the circulation to 59.51 m³/h, 3.5% more than the baseline. Each result still describes the product 4 hours ago, and moving half-way to "correct" it twice as often makes the loop overshoot. A loop with a long delay must be slow, however often it measures.</p></details></li>
+            <li><span class="ops-label">Task 3 · Break it</span><strong>Choose preset 3, set the lab to every 24 hours, then try bias filter factors of 0.1, 0.3 and 1.</strong>
+              <details><summary>What you should see</summary><p>Margins of 10.05, 8.61 and 8.57 ppm. With one sample a day, a factor of 0.1 takes many days to remove the day-40 step. The right factor depends on the sampling rate as well as the lab's noise. A setting copied from a plant that samples every shift can be badly wrong in one that samples daily.</p></details></li>
+            <li><span class="ops-label">Task 4 · Build</span><strong>In Part 6, halve the unlogged scatter (change <code>0.03</code> to <code>0.015</code> in the <code>scatter</code> line) and re-run. Then, separately, set the coupon delay to 10 loads.</strong>
+              <details><summary>Check yourself</summary><p>With half the scatter, the fixed-time recipe needs 2.363 h, the estimate alone 2.366 h (no gain), and the bias-updated policy 2.221 h: 6.0% saved, with a depth sd of 0.018 mm. With coupons 10 loads late (and the original scatter), the saving falls from 3.9% to 2.1%. The thermocouple drift is corrected later, so more of it stays in the margin.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Tuning the bias update as a control loop</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the inferential control lesson: the lab-bias update as an integral controller with a measurement delay, how to choose the filter factor from lab noise, drift speed and sampling interval, and when a Kalman filter does better">Copy prompt</button></li>
+            <li><span>Inferential variables inside MPC</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the inferential control lesson: how a model predictive controller uses a soft sensor as a controlled variable, how its bias feedback differs from the lab-bias update, and how constraint back-off is set in an MPC">Copy prompt</button></li>
+            <li><span>Run-to-run control for carburising</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the inferential control lesson: batch-to-batch correction of carburising cycle times from coupon results, matching results to loads, handling several furnaces and grades, and how to run it in shadow mode first">Copy prompt</button></li>
+            <li><span>Safe deployment of a learned controller</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the inferential control lesson: how to bound a reinforcement-learning controller trained on plant history and a simulator, check the simulator near the new operating point, and design the fallback and operator handback">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths behind the simulation</summary>
+          <div class="lesson-prose">
+            <p><strong>The unit.</strong> Time step Δt = 0.1 h. Circulation u passes through a dead time θ = 0.5 h and a first-order lag τ<sub>p</sub> = 1.5 h to give x<sub>u</sub>. The impurity is</p>
+            <p class="lesson-formula">y = Y<sub>0</sub> + d<sub>m</sub>(t) + w(t) + f(t) − K·x<sub>u</sub>, &nbsp; Y<sub>0</sub> = 42 ppm, K = 0.6 ppm per m³/h</p>
+            <p>where d<sub>m</sub> is the load effect the soft sensor can see (4 ppm of slow random change plus a 2 ppm daily cycle), w the drift it can't see (2.5 ppm of very slow random change plus +3 ppm from day 40), and f fast effects nobody sees (0.5 ppm).</p>
+            <p><strong>The soft sensor.</strong> It computes the same model without w and f, passes it through its own lag τ<sub>s</sub>, and adds an error e(t) of standard deviation σ<sub>s</sub> that is correlated over about 2 h: ŷ<sub>raw</sub> = lag<sub>τs</sub>(Y<sub>0</sub> + d<sub>m</sub> − K·x<sub>u</sub>) + e.</p>
+            <p><strong>The bias update.</strong> For a lab result L taken at time t<sub>s</sub>: b ← b + α·((L − ŷ<sub>raw</sub>(t<sub>s</sub>)) − b), and the controller sees ŷ = ŷ<sub>raw</sub> + b. Written out, b is an exponentially weighted average of past residuals with weights α, α(1−α), α(1−α)², … It is the same thing as an integral controller acting once per lab result on a delayed measurement, which is why too large an α with too long a delay overshoots.</p>
+            <p><strong>The controller.</strong> PI in velocity form, Δu = K<sub>c</sub>·(Δe + (Δt/τ<sub>I</sub>)·e) with e = ŷ − SP. SIMC tuning with τ<sub>c</sub> = θ<sub>eff</sub> and θ<sub>eff</sub> = θ + τ<sub>s</sub>: K<sub>c</sub> = τ<sub>p</sub> / (K·2θ<sub>eff</sub>), τ<sub>I</sub> = min(τ<sub>p</sub>, 8θ<sub>eff</sub>). Lab-only control moves u once per result by 0.5·(L − SP)/K.</p>
+            <p><strong>The margin and the saving.</strong> The margin B is the 99th percentile of y − SP over days 5 to 90. The unit is linear, so the deviations don't depend on where the set-point is, and SP* = 20 − B keeps the product in spec 99% of the time (Part 4 confirms 1.00%). Moving the set-point by ΔSP changes the mean circulation by ΔSP / K.</p>
+            <p><strong>Why lag limits speed.</strong> A delay τ multiplies the loop's frequency response by e<sup>−iωτ</sup>, a phase lag of ωτ radians that grows without limit as frequency rises. To keep enough phase margin the crossover frequency must satisfy ω<sub>gc</sub>τ ≤ φ, so the loop can't respond much faster than about 1/τ. Disturbances faster than that pass through.</p>
+            <p><strong>Carburising.</strong> D = D<sub>0</sub>·exp(−Q/RT) with D<sub>0</sub> = 2.3 × 10⁻⁵ m²/s and Q = 148 kJ/mol, so D = 8.632 × 10⁻¹² m²/s at 930 °C. Depth x = 3.2·√(D·t) (a synthetic one-point scale), so t = t<sub>0</sub>·(x/x<sub>0</sub>)². By hand: a depth spread of 0.05 mm with a 2.33-sd margin means aiming at 0.9165 mm, which takes 2.01 × (0.9165/0.80)² = 2.64 h. Halving the spread means 0.8583 mm and 2.315 h, 12.3% less time.</p>
+          </div>
+        </details>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://doi.org/10.2118/235321-ms">Al Hashmi and Ram (2026), Virtual H₂S sensing and hybrid reinforcement learning enable sustained autonomous control of refinery acid gas removal, ADIPEC, SPE-235321-MS</a>. Paywalled: abstract only. Every figure used here is author-reported and not independently verified.</li>
+            <li><a href="https://arxiv.org/abs/2211.06440">Siang, Elnawawi, Rippon, O'Connor and Gopaluni (2022), Data quality over quantity: pitfalls and guidelines for process analytics (arXiv 2211.06440)</a>. Aligning lab results with the prediction at the sampling time, the operator sample switch and acceptance pulse, and the lag filter on the bias.</li>
+            <li><a href="https://www.rockwellautomation.com/en-mde/docs/factorytalk-data-explorer/4-05-00/user-guide-ditamap/export-and-model-data/model-data/lab-bias-tab.html">Rockwell Automation, FactoryTalk Data Explorer 4.05 user guide: Lab Bias tab</a>. An industrial lab-bias implementation: belief factor (0.5 as the standard default), bias filter time constant, lab timestamp types and delays, and limits that reject implausible results.</li>
+            <li><a href="https://skoge.folk.ntnu.no/vgprosessregulering/lectures-slides-2025/APC2%20-%20Plantwide%20control.pdf">Skogestad, NTNU lecture slides: Plantwide control, control architectures (2025)</a>. Back-off = measurement bias + dynamic control error for hard constraints, the squeeze-and-shift rule and the 95% / 98% purity example.</li>
+            <li><a href="https://www.cds.caltech.edu/~murray/books/AM08/pdf/fbs-limits_24Jul2020.pdf">Åström and Murray, Feedback Systems, 2nd ed., chapter 14: Fundamental limits (free electronic edition)</a>. Why time delays limit achievable bandwidth (ω<sub>gc</sub>τ ≤ φ).</li>
+            <li><a href="https://skoge.folk.ntnu.no/publications/2003/tuningPID/finalpaper.pdf">Skogestad (2003), Simple analytic rules for model reduction and PID controller tuning, J. Process Control 13</a>. The SIMC rules used in the simulation, and the note that a lag hurts control less than a delay of the same size.</li>
+            <li><a href="https://arxiv.org/abs/2507.22640">Durkin et al. (2025), Safe deployment of offline reinforcement learning via input convex action correction (arXiv 2507.22640)</a>. Simulator drawbacks (sim-to-real gap, cost, speed) and distribution shift in learning from historic data.</li>
+            <li><a href="https://doi.org/10.1080/18824889.2022.2029033">Kubosawa, Onishi and Tsuruoka (2022), Sim-to-real transfer in reinforcement learning-based, non-steady-state control for chemical plants, SICE JCMSI</a>. Where the sim-to-real gap comes from: modelling errors, wrong state estimates and unpredicted disturbances.</li>
+            <li><a href="https://arxiv.org/abs/2208.04373">Kubosawa, Onishi and Tsuruoka, Soft sensors and process control using AI and dynamic simulation (arXiv 2208.04373)</a>. Why statistical soft sensors built from recorded data extrapolate poorly to unrecorded situations.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Lab-only control</strong></td><td>Adjusting the process only after each lab result, using that result as the measurement.</td></tr>
+              <tr><td><strong>Soft sensor</strong></td><td>A model that estimates a hard-to-measure quality from fast, easy measurements. Also called a virtual sensor or inferential.</td></tr>
+              <tr><td><strong>Inferential control</strong></td><td>Controlling a quality that isn't measured online by acting on an estimate of it.</td></tr>
+              <tr><td><strong>Lab-bias update</strong></td><td>A correction added to a soft sensor, updated from each lab result minus the estimate at the sample time.</td></tr>
+              <tr><td><strong>Bias filter factor</strong></td><td>The fraction of each new difference moved into the bias. Also called a belief or trust factor.</td></tr>
+              <tr><td><strong>Dead time</strong></td><td>The time before a change can be seen by the controller. It limits how fast the loop can safely respond.</td></tr>
+              <tr><td><strong>Back-off</strong></td><td>The distance between a limit and the chosen set-point, kept so errors rarely cross the limit.</td></tr>
+              <tr><td><strong>Squeeze and shift</strong></td><td>Reduce variation, then move the set-point toward the limit by the amount saved.</td></tr>
+              <tr><td><strong>Reinforcement learning</strong></td><td>Learning a control policy by trying actions, scoring the results and improving.</td></tr>
+              <tr><td><strong>Offline reinforcement learning</strong></td><td>Reinforcement learning from a fixed log of past operation, with no new experiments.</td></tr>
+              <tr><td><strong>Distribution shift</strong></td><td>A mismatch between the conditions a model was trained on and those it is used in.</td></tr>
+              <tr><td><strong>Sim-to-real gap</strong></td><td>The drop in performance when a controller trained in simulation meets the real plant.</td></tr>
+              <tr><td><strong>Effective case depth</strong></td><td>The depth at which hardness falls to a stated threshold, measured on a cut sample.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <nav class="lesson-pager" aria-label="Related lessons">
+          <a class="ops-btn ops-btn--secondary" href="../manufacturing/hardness-soft-sensor-quench-temper.html">← Before: Soft sensors for heat treatment</a>
+          <a class="ops-btn ops-btn--secondary" href="model-predictive-control.html">Related: Model predictive control →</a>
+        </nav>
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-11-30</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the inferential control lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/inferential-control-sim.js"></script>
+</body>
+</html>
