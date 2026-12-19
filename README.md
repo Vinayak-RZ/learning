@@ -80,7 +80,7 @@ how the move penalty and the heater cap change the answer.*
 <img alt="MPC lesson practice set with a downloadable Python script, its output table, and two task answers revealed" src="docs/images/practice-python.png" width="760">
 
 *The practice set. Download the script, run it, and compare with the output printed on the page.
-Two of the task answers are opened here. The first output table is left out of this screenshot.*
+Two of the task answers are opened here.*
 
 ### Think-it-through cards and glossary
 
