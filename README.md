@@ -56,15 +56,16 @@ all 30.*
 "How it works" is revealed one step at a time, so you follow the mechanism before the names pile
 up. Diagrams show the same idea as a picture, and every technical word has a hover tooltip.
 
-<img alt="MPC lesson: How it works, shown up to step 4 of 7" src="docs/images/steps-mechanism.png" width="760">
-
-*The MPC mechanism at step 4 of 7: measure how the zone responds, look ahead, score each plan,
-respect the hard limits. "Next step" reveals the rest.*
-
-<img alt="MPC lesson diagrams: one minute of the loop, and where MPC sits between the plant optimiser and PID loops" src="docs/images/diagram-mpc-loop.png" width="760">
-
-*Diagrams from the same lesson: what happens in one minute of the MPC loop, and where MPC sits
-between a slower plant optimiser and the fast PID loops.*
+<table>
+  <tr>
+    <td width="50%" valign="top"><img alt="MPC lesson: How it works, shown up to step 4 of 7" src="docs/images/steps-mechanism.png" width="100%"></td>
+    <td width="50%" valign="top"><img alt="MPC lesson diagrams: one minute of the loop, and where MPC sits between the plant optimiser and PID loops" src="docs/images/diagram-mpc-loop.png" width="100%"></td>
+  </tr>
+  <tr>
+    <td valign="top">The MPC mechanism at step 4 of 7: measure how the zone responds, look ahead, score each plan, respect the hard limits. "Next step" reveals the rest.</td>
+    <td valign="top">Diagrams from the same lesson: what happens in one minute of the MPC loop, and where MPC sits between a slower plant optimiser and the fast PID loops.</td>
+  </tr>
+</table>
 
 ### Worked examples and practice you can run
 
@@ -72,15 +73,16 @@ A worked example does one small case by hand, with the numbers written out. The 
 gives you tasks to try first. Each task has a reveal, so you can check your own answer, and a
 downloadable Python script prints the same numbers as the page.
 
-<img alt="MPC lesson worked example: solve one tiny MPC on paper" src="docs/images/worked-example-mpc.png" width="760">
-
-*A tiny MPC solved on paper: the model, the predictions, the cost, the best move, and a table of
-how the move penalty and the heater cap change the answer.*
-
-<img alt="MPC lesson practice set with a downloadable Python script, its output table, and two task answers revealed" src="docs/images/practice-python.png" width="760">
-
-*The practice set. Download the script, run it, and compare with the output printed on the page.
-Two of the task answers are opened here.*
+<table>
+  <tr>
+    <td width="50%" valign="top"><img alt="MPC lesson worked example: solve one tiny MPC on paper" src="docs/images/worked-example-mpc.png" width="100%"></td>
+    <td width="50%" valign="top"><img alt="MPC lesson practice set with a downloadable Python script, its output table, and two task answers revealed" src="docs/images/practice-python.png" width="100%"></td>
+  </tr>
+  <tr>
+    <td valign="top">A tiny MPC solved on paper: the model, the predictions, the cost, the best move, and a table of how the move penalty and the heater cap change the answer.</td>
+    <td valign="top">The practice set. Download the script, run it, and compare with the output printed on the page. Two of the task answers are opened here.</td>
+  </tr>
+</table>
 
 ### Think-it-through cards and glossary
 
@@ -88,14 +90,55 @@ Two of the task answers are opened here.*
 why, including why the other choices are tempting. The glossary lists every word the lesson
 introduced, in one plain sentence each.
 
-<img alt="MPC lesson: Think it through, with the first question answered and the explanation shown" src="docs/images/think-it-through.png" width="760">
+<table>
+  <tr>
+    <td width="50%" valign="top"><img alt="MPC lesson: Think it through, with the first question answered and the explanation shown" src="docs/images/think-it-through.png" width="100%"></td>
+    <td width="50%" valign="top"><img alt="MPC lesson glossary: words introduced here, with plain meanings" src="docs/images/glossary.png" width="100%"></td>
+  </tr>
+  <tr>
+    <td valign="top">One card answered: should a fast gas-flow loop swap PID for MPC? The explanation says why PID stays.</td>
+    <td valign="top">The glossary at the end of the MPC lesson.</td>
+  </tr>
+</table>
 
-*One card answered: should a fast gas-flow loop swap PID for MPC? The explanation says why PID
-stays.*
+## A gallery of lesson simulations
 
-<img alt="MPC lesson glossary: words introduced here, with plain meanings" src="docs/images/glossary.png" width="760">
+The same few interactive patterns show up across the library, each shaped to its topic: lobes,
+curves, scatter plots, safe regions, budgets and state machines. Every one of these starts from
+named presets and updates as you change the settings.
 
-*The glossary at the end of the MPC lesson.*
+<table>
+  <tr>
+    <td width="33%" valign="top"><img alt="CNC chatter stability lobes, with the stability marker" src="docs/images/gallery-chatter-lobes.png" width="100%"></td>
+    <td width="33%" valign="top"><img alt="Furnace digital twin: heat-up curve, innovation trace and timing KPIs" src="docs/images/gallery-furnace-twin.png" width="100%"></td>
+    <td width="33%" valign="top"><img alt="CNC circle test on a ballbar plot, with 10 µm X backlash" src="docs/images/gallery-cnc-circle.png" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub>Chatter stability lobes</sub></td>
+    <td align="center" valign="top"><sub>Furnace digital twin</sub></td>
+    <td align="center" valign="top"><sub>CNC circle test</sub></td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><img alt="Causal inference scatter: fitted slope versus the true effect" src="docs/images/gallery-causal-scatter.png" width="100%"></td>
+    <td width="33%" valign="top"><img alt="Counterfactual calculator: sliders and the safe envelope" src="docs/images/gallery-counterfactual.png" width="100%"></td>
+    <td width="33%" valign="top"><img alt="Counting pipeline: presets, counts and the two-zone state machine" src="docs/images/gallery-counting-zones.png" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub>Causal inference scatter</sub></td>
+    <td align="center" valign="top"><sub>Counterfactual calculator</sub></td>
+    <td align="center" valign="top"><sub>Counting across two zones</sub></td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><img alt="Conformal prediction under drift: coverage and bar width over time" src="docs/images/gallery-conformal-drift.png" width="100%"></td>
+    <td width="33%" valign="top"><img alt="E-graph growth: e-classes over rounds under different rules" src="docs/images/gallery-egraph-growth.png" width="100%"></td>
+    <td width="33%" valign="top"><img alt="Multi-stream RTSP pipelines: decode load, CPU share and buffer RAM" src="docs/images/gallery-rtsp-decode.png" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub>Conformal bands under drift</sub></td>
+    <td align="center" valign="top"><sub>E-graph growth by rules</sub></td>
+    <td align="center" valign="top"><sub>Multi-camera decode budget</sub></td>
+  </tr>
+</table>
 
 ### Light, dark and phone
 
