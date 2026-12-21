@@ -169,13 +169,13 @@
       const accent = token("--accent-500", "#2563eb");
       const border = token("--border", "#e2e8f0");
       const textMuted = token("--text-muted", "#64748b");
-      const textMain = token("--text", "#0f172a");
+      const textMain = token("--text-primary", token("--text", "#0f172a"));
       const warning = token("--warning", "#d97706");
       const surfaceSubtle = token("--surface-subtle", "#f1f5f9");
 
       ctx.clearRect(0, 0, w, h);
 
-      const pad = { top: 26, right: 20, bottom: 42, left: 42 };
+      const pad = { top: 34, right: 20, bottom: 42, left: 42 };
       const plotW = w - pad.left - pad.right;
       const plotH = h - pad.top - pad.bottom;
 
@@ -208,8 +208,8 @@
       ctx.stroke();
       ctx.restore();
       ctx.fillStyle = warning;
-      ctx.textAlign = "right";
-      ctx.fillText("85 target", pad.left + plotW - 2, targetY - 10);
+      ctx.textAlign = "left";
+      ctx.fillText("85 target", pad.left + 6, targetY - 10);
 
       // Bars for all 5 architectures
       const results = ARCHS.map((a) => ({
@@ -239,7 +239,7 @@
         ctx.fillStyle = isSelected ? textMain : textMuted;
         ctx.font = isSelected ? "600 12px system-ui, -apple-system, sans-serif" : "12px system-ui, -apple-system, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(item.res.score.toFixed(1), cx, Math.max(pad.top + 8, y - 10));
+        ctx.fillText(item.res.score.toFixed(1), cx, y - 12);
 
         // X-axis label
         ctx.fillStyle = isSelected ? textMain : textMuted;
