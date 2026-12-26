@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Validating an equipment twin: beyond "it runs" · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/validating-equipment-twins">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Validating an equipment twin</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Validating a digital twin of core equipment: beyond "it runs"</h1>
+        <div class="ops-meta">A four-level ladder (builds, runs, matches measured reference runs inside bands, passes separate hard-physics tests), why a controller hides a wrong steady state, tolerance bands set from measurement uncertainty, lining and load thermal mass from heat-up and cool-down, quench heat-transfer coefficients tested against a probe cooling curve, what you can and cannot learn about an unknown lining, and correcting the model with physics rather than tuning it until it matches · About 30 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">digital twin</span>
+          <span class="ops-tag">validation</span>
+          <span class="ops-tag">heat treatment</span>
+          <span class="ops-tag">quenching</span>
+          <span class="ops-tag">uncertainty</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · Equipment models for a digital twin</div>
+          <ol>
+            <li><a href="grey-box-thermal-modelling.html">1 · Grey-box thermal models and identifiability</a></li>
+            <li><a href="carburising-kinetics.html">2 · Carburising kinetics: diffusion with a surface flux</a></li>
+            <li><a href="../ai/kennedy-ohagan-calibration.html">3 · Kennedy–O'Hagan calibration and model discrepancy</a></li>
+            <li><a href="../electrical/casadi-acados-hands-on.html">4 · CasADi and acados hands-on: EKF, MHE, code generation</a></li>
+            <li><a href="furnace-digital-twin.html">5 · A furnace digital twin, engineered end to end</a></li>
+            <li aria-current="step"><strong>6 · Validating an equipment twin: beyond "it runs"</strong> <span class="ops-meta">you are here</span></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">A twin that builds and runs has only proved that its software works. To trust its physics you compare every measured signal from real reference runs against bands set by how well you can measure them, replayed so a controller can't hide the error, and then test the hardest physics separately (lining mass and losses, load mass, quench heat transfer) on experiments designed to expose it. When it fails, add the missing mechanism instead of tuning a factor until it matches.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Think of a bathroom scale. It switching on and showing a steady number is "builds and runs". Weighing a known 10 kg plate is a reference check, and it only counts if you know how accurately the plate was weighed. The sharpest test is to weigh yourself with and without the plate: the reading must go up by 10 kg, whatever the scale's offset is. That difference test checks one quantity on its own. The analogy breaks in one place. A scale has one reading, while a furnace has several signals and a controller that quietly turns a model error in one signal into a normal-looking value in another.</p>
+          </div>
+        </section>
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">The worked case is a batch furnace that heats steel loads to 860 °C, plus the oil quench that follows. Its twin is a small heat-balance model of the kind built in <a href="furnace-digital-twin.html">the furnace digital twin lesson</a>. That lesson covered how to build and identify the twin. This one is about the evidence you need before you believe it. Every furnace, load, probe and oil on this page is synthetic.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Grade a twin by the highest level it reaches.</strong> A November 2026 study tested HVAC <span class="term" data-def="A computer model of a specific piece of equipment, kept in step with it by data, used to predict or decide something about it.">digital twins</span> that language models wrote from plain-language descriptions, and graded each one on four levels. The specification had to be valid, the model had to build, the simulation had to converge, and the result had to match a hidden reference model within <span class="term" data-def="An interval around a reference value. A prediction inside it counts as a match; outside it, as an error. Its width should come from a stated source of uncertainty.">tolerance bands</span>. For a plant twin, the same ladder reads: it builds, it runs, it matches measured reference runs inside bands, and a separate check covers the hard physics. Levels 1 and 2 test the software. Only levels 3 and 4 test whether it is the right furnace.</li>
+            <li><span class="ops-label">Step 2</span><strong>"It runs" tells you almost nothing.</strong> In that study, seven of the eight language models produced a specification that built in 98.6–100% of trials and converged in at least 80%. Yet only 50.0–98.6% matched the reference. A model that runs can still be the wrong system. The study's first level catches the cheap mistakes, such as a 16 °C supply-air setpoint written as 16 K. That parses cleanly and fails only a physical-range check.</li>
+            <li><span class="ops-label">Step 3</span><strong>A model can settle in the wrong place.</strong> About half of the study's failures, 93 of 188, built and converged without complaint but reached the wrong <span class="term" data-def="The condition a system settles into when its inputs stay constant: temperatures stop changing because heat in equals heat out.">steady state</span>. Most were desiccant-rotor systems, the hardest physics in that set. In a furnace, the same failure is a twin with the wrong insulation. Under its controller it still holds 860 °C, so the temperature looks right. The error comes out in the power it needs. A <span class="term" data-def="A deliberate, sudden change in one input (here: switching the power off) whose response reveals a system's gains and time constants.">step test</span> (switch the power off and watch it cool) or an <span class="term" data-def="Bookkeeping of heat: energy in = energy stored + energy lost. At steady state, the holding power must equal the losses.">energy balance</span> (holding power must equal the losses) catches it.</li>
+            <li><span class="ops-label">Step 4</span><strong>Set a band for each signal from what you can measure.</strong> A band is only defensible if it says where its width comes from. For a <span class="term" data-def="A temperature sensor made of two dissimilar metal wires joined at the tip. It produces a small voltage that depends on temperature.">thermocouple</span> reading, combine three sources of <span class="term" data-def="A standard deviation that says how far the true value could plausibly be from the stated one. Combined from independent sources as the square root of the sum of squares.">standard uncertainty</span>: the sensor's tolerance, reading noise, and timing (a 10 s clock offset on a 5 K/min ramp is 0.83 K). Then multiply by a <span class="term" data-def="The multiplier k that turns a standard uncertainty into an interval. k = 2 gives roughly 95% coverage for a near-normal distribution.">coverage factor</span> k = 2. Power gets its own band from the meter's accuracy. Too narrow a band rejects good twins. Too wide a band excuses real errors.</li>
+            <li><span class="ops-label">Step 5</span><strong>Compare on reference runs, and replay them two ways.</strong> A <span class="term" data-def="A measured run done on purpose to validate the twin: known load, extra thermocouples, logged power, and phases that excite the physics you care about.">reference run</span> here is a commissioning run with a <span class="term" data-def="A temporary thermocouple in or on a trial load, measuring what production sensors cannot.">load thermocouple</span>, a long hold and a power-off cool-down, plus a second, held-out run with a different load. Replay each one <span class="term" data-def="The twin runs its own copy of the controller with the same set-point, so you compare temperatures and the power it chose.">closed loop</span> and <span class="term" data-def="The twin is driven by the measured power, with no controller, so any model error shows up as a temperature error.">open loop</span>. Closed loop, the controller makes both furnaces follow the same set-point, so errors move into power. Open loop, driven by the measured power, they show up as temperature.</li>
+            <li><span class="ops-label">Step 6</span><strong>Test the hard physics on its own.</strong> Bands on easy signals don't pin down the parts that are slow, hidden or nonlinear. The HVAC study gave its desiccant rotor an extra moisture-balance check, because temperatures settle long before the rotor's moisture does. A furnace has three such parts. The lining's backup layer takes hours to heat through. The load's thermal mass includes baskets and fixtures. Quench heat transfer swings by a factor of five as the oil boils. Each gets a targeted test: power at the end of a long hold, cool-down time, a load-mass difference test, and a probe cooling curve.</li>
+            <li><span class="ops-label">Step 7</span><strong>Fix it with physics, not with a factor.</strong> To narrow the gap between a forging FE model and the real press, the DatProForge project added the missing mechanisms: a spring under the bottom die for frame deflection, and a tilted upper die for ram tilt. Then they checked how much each one mattered. The opposite move is to tune whatever parameter is handy until the curve matches. A tuned twin can pass every band on the run it was tuned on and fail the next run. The HVAC study saw a version of this: 13 of 372 passing specifications got there by changing an operating value the description had fixed.</li>
+          </ol>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">The validation ladder</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    L1["1 Builds"] --> L2["2 Runs"]
+    L2 --> L3["3 Matches reference runs"]
+    L3 --> L4["4 Hard physics"]
+    L4 --> U["Advisory use"]
+    L3 -. "fails" .-> F["Add missing physics"]
+    L4 -. "fails" .-> F
+    F -. "new reference run" .-> L3
+    class L4 accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Levels 1 and 2 check the software. Level 3 checks every measured signal, phase by phase, against bands from measurement uncertainty. Level 4 is a separate set of targeted tests for the physics that easy signals can't pin down. A fix goes back through level 3 on a run the twin hasn't seen.</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    E["Model error"] --> C{"Replay mode"}
+    C -- "closed loop" --> P["Power differs"]
+    C -- "open loop" --> T["Temperature differs"]
+    P --> B["Bands catch it"]
+    T --> B
+    class C accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Where a model error shows up depends on how you replay the run. Under its own controller, the twin follows the set-point, so a wrong loss shows up as wrong power. Driven by the measured power, the same error shows up as wrong temperature. Judge only the set-point-tracking temperature and you check neither.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="tv-sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Synthetic data · Educational model only</span><h2 class="ops-title" id="tv-sim-title">Try it: put five furnace twins and two quench twins up the ladder</h2></div>
+          </div>
+          <p class="lesson-lead">A hidden "plant" plays the real furnace. It has a two-layer lining (a hot face and a slow backup layer), a 250 kg alloy basket, and a PI controller following a 5 K/min ramp to 860 °C. It generates two synthetic reference runs with noise. Run A is commissioning: 1000 kg of steel, a 16-hour hold, then power off for 8 hours. Run B is held out: 500 kg, a 6-hour hold and 4 hours of cool-down. A third reference is a quench-probe cooling curve. Each twin is the same model with different parameters, most of them from the downloadable script's fits. Grey is measured, blue dashed is the twin, the shading is the band and red ticks mark misses.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-tv-preset="p1" aria-pressed="true">1 · It tracks the set-point</button>
+            <button type="button" class="ops-chip" data-tv-preset="p2" aria-pressed="false">2 · Same twin, every signal</button>
+            <button type="button" class="ops-chip" data-tv-preset="p3" aria-pressed="false">3 · Wrong steady state</button>
+            <button type="button" class="ops-chip" data-tv-preset="p4" aria-pressed="false">4 · Same, open loop</button>
+            <button type="button" class="ops-chip" data-tv-preset="p5" aria-pressed="false">5 · Lining fitted on heat-up only</button>
+            <button type="button" class="ops-chip" data-tv-preset="p6" aria-pressed="false">6 · Tuned until it matched</button>
+            <button type="button" class="ops-chip" data-tv-preset="p7" aria-pressed="false">7 · Tuned twin, held-out run</button>
+            <button type="button" class="ops-chip" data-tv-preset="p8" aria-pressed="false">8 · Basket added as physics</button>
+            <button type="button" class="ops-chip" data-tv-preset="p9" aria-pressed="false">9 · Quench: one constant h</button>
+            <button type="button" class="ops-chip" data-tv-preset="p10" aria-pressed="false">10 · Quench: h(T) from a probe</button>
+          </div>
+          <canvas class="lesson-chart" id="tv-chart" role="img" aria-label="Measured reference signal with its tolerance band, the twin's prediction, and misses marked along the bottom"></canvas>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="tv-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="tv-kpis"></div>
+          <div class="ops-label">Reference</div>
+          <div class="ops-actions" role="group" aria-label="Reference run">
+            <button type="button" class="ops-chip" data-tv-run="A" aria-pressed="false">Run A · commissioning</button>
+            <button type="button" class="ops-chip" data-tv-run="B" aria-pressed="false">Run B · held out</button>
+            <button type="button" class="ops-chip" data-tv-run="probe" aria-pressed="false">Quench probe</button>
+          </div>
+          <div data-tv-furnace-only>
+            <div class="ops-label">Replay</div>
+            <div class="ops-actions" role="group" aria-label="Replay mode">
+              <button type="button" class="ops-chip" data-tv-mode="closed" aria-pressed="false">Own controller, same set-point</button>
+              <button type="button" class="ops-chip" data-tv-mode="open" aria-pressed="false">Driven by measured power</button>
+            </div>
+            <div class="ops-label">Judge on</div>
+            <div class="ops-actions" role="group" aria-label="Signals judged">
+              <button type="button" class="ops-chip" data-tv-judge="sp" aria-pressed="false">Set-point tracking only</button>
+              <button type="button" class="ops-chip" data-tv-judge="all" aria-pressed="false">Every signal, every phase</button>
+            </div>
+            <div class="ops-label">Plot</div>
+            <div class="ops-actions" role="group" aria-label="Plotted signal">
+              <button type="button" class="ops-chip" data-tv-sig="tc" aria-pressed="false">Control thermocouple</button>
+              <button type="button" class="ops-chip" data-tv-sig="load" aria-pressed="false">Load thermocouple</button>
+              <button type="button" class="ops-chip" data-tv-sig="P" aria-pressed="false">Power</button>
+            </div>
+            <div class="ops-label">Furnace twin</div>
+            <div class="ops-actions" role="group" aria-label="Furnace twin">
+              <button type="button" class="ops-chip" data-tv-twin="drawing" aria-pressed="false">Lining from a drawing</button>
+              <button type="button" class="ops-chip" data-tv-twin="insul" aria-pressed="false">Insulation assumed better</button>
+              <button type="button" class="ops-chip" data-tv-twin="heat" aria-pressed="false">Heat-up-only fit</button>
+              <button type="button" class="ops-chip" data-tv-twin="fudge" aria-pressed="false">Basket out, cp tuned</button>
+              <button type="button" class="ops-chip" data-tv-twin="good" aria-pressed="false">Fitted, basket weighed</button>
+            </div>
+          </div>
+          <div class="ops-label">Quench twin</div>
+          <div class="ops-actions" role="group" aria-label="Quench twin">
+            <button type="button" class="ops-chip" data-tv-q="const" aria-pressed="false">One constant h</button>
+            <button type="button" class="ops-chip" data-tv-q="curve" aria-pressed="false">h(T) curve from the probe</button>
+          </div>
+          <div class="lesson-slider"><label for="tv-k">Coverage factor k (band = ±k·u)</label><input id="tv-k" type="range" min="1" max="3" step="0.5" value="2"><output for="tv-k" id="tv-k-out"></output></div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show (numbers from the script; the page computes the same runs)</div>
+            <ul>
+              <li><strong>1 · It tracks the set-point:</strong> a twin whose backup lining layer has 1.2 MJ/K instead of 2.8 (a guess from a drawing) passes when judged only on the control thermocouple during heat-up and hold. It stays inside the band 97.6% and 100% of the time on run B. The controller makes both furnaces follow the same ramp.</li>
+              <li><strong>2 · Same twin, every signal:</strong> it fails. The hold power is 0% inside its band (up to 5.2 kW off), and the cool-down misses by up to 38.7 K. The error was there all along. Judging only set-point tracking hid it.</li>
+              <li><strong>3 · Wrong steady state:</strong> outer lining loss 30 W/K instead of 60. On run A, temperatures track perfectly during heat-up and hold, but the hold power is in band only 26.7% of the time (3.5 kW low by 16 h). At true steady state the gap is 7.2 kW (22.8 against 30.0 kW). On the 6-hour run B the backup layer never heats through. There the hold power passes, and only the cool-down (47% inside) gives it away.</li>
+              <li><strong>4 · Same twin, open loop:</strong> driven by the measured power, the hold temperature runs up to 26.6 K too hot (36.8% inside). Same twin, same data, different replay: the error moved from power to temperature.</li>
+              <li><strong>5 · Lining fitted on heat-up only:</strong> fitted on the first 4 hours, this twin reproduces them to 0.513 K RMS. That is as good as the right lining, and the noise is 0.5 K. It then needs 10.4 kW too much power by the end of the hold and cools up to 124 K too fast.</li>
+              <li><strong>6 and 7 · Tuned until it matched:</strong> the 250 kg basket is left out, and the steel's heat capacity is fitted ×1.250 to make run A match. Every signal in every phase of run A then passes. On run B the tuned capacity scales with the 500 kg load but the basket doesn't. The twin has 625 kg-equivalent where the furnace has 750, so the load thermocouple misses by up to 44.7 K.</li>
+              <li><strong>8 · Basket added as physics:</strong> weigh the basket and give it its own mass. Runs A and B pass, and so does every hard-physics check.</li>
+              <li><strong>9 and 10 · Quench:</strong> one constant h (510 W/m²K, fitted to the whole probe curve) puts 3.7% of the curve inside the band. It peaks at 27.0 K/s at 799 °C, against 47.1 K/s at 528 °C measured. A seven-point h(T) curve puts 98.3% inside, peaking at 47.9 K/s at 513 °C.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Level 3</span><h2 class="ops-title">Tolerance bands, signal by signal</h2></div>
+          </div>
+          <p class="lesson-lead">A band answers one question: how far could a perfect twin sit from this reading, given how the reading was made? Each source of doubt becomes a <span class="term" data-def="A standard deviation that says how far the true value could plausibly be from the stated one. Combined from independent sources as the square root of the sum of squares.">standard uncertainty</span> u. Independent sources add in quadrature: u = √(u₁² + u₂² + …). The band is ±k·u with k = 2. A tolerance quoted as a hard limit ±a, like a thermocouple class, is treated as a <span class="term" data-def="A distribution in which every value between −a and +a is equally likely. Its standard deviation is a/√3.">rectangular distribution</span>, so its standard uncertainty is a/√3. This follows the GUM, the international guide to expressing measurement uncertainty.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Signal</th><th scope="col">Sources of uncertainty</th><th scope="col" class="num">Band (k = 2)</th></tr></thead>
+              <tbody>
+                <tr><td>Thermocouple, hold at 860 °C</td><td>Type K special limits: 1.1 K or 0.4%, whichever is greater, so 3.44 K → 1.99 K standard; noise 0.5 K; no timing term at constant temperature</td><td class="num">±4.1 K</td></tr>
+                <tr><td>Thermocouple, 5 K/min ramp at 325 °C</td><td>1.3 K limit → 0.75 K; noise 0.5 K; 10 s timing × 0.083 K/s = 0.83 K</td><td class="num">±2.5 K</td></tr>
+                <tr><td>Quench probe at 500 °C, cooling 47 K/s</td><td>2.0 K limit → 1.15 K; noise 0.5 K; 0.05 s immersion timing × 47 K/s = 2.35 K</td><td class="num">±5.3 K</td></tr>
+                <tr><td>Power, 10-min mean at 33 kW</td><td>Meter assumed good to 1% of reading + 0.2 kW → 0.53 kW limit → 0.31 kW</td><td class="num">±0.61 kW</td></tr>
+                <tr><td>Load thermocouple, if the load mass is uncertain</td><td>Add an input term: ±2% on load and basket mass moves the run-B heat-up by up to 5.0 K in the twin. Add that spread in quadrature.</td><td class="num">wider</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Three things here aren't obvious. First, the timing term dominates wherever the signal moves fast. On the quench probe it is twice the sensor tolerance, so align your clocks before you blame the oil. Second, the input term is the plant version of the HVAC study's band. There the authors perturbed every stated sizing parameter by ±20%, one at a time, and used the spread of the outputs as the band. That band was a property of the physics, not a number picked by hand. They also showed how much the band matters: halving every envelope took the pass rate from 66.4% to 58.0%, and widening it by half raised it to 68.6%. Third, the twin is judged phase by phase. A twin that is good on average but always wrong in the cool-down should fail, so here each signal in each phase needs at least 95% of its samples inside the band.</p>
+          <p>This is the same discipline the <a href="hardness-soft-sensor-quench-temper.html#validating-a-soft-sensor-honestly">"Validating a soft sensor honestly" section</a> of the hardness soft-sensor lesson applies to a data-driven model. That section covers time-ordered splits, inputs that leak the answer, and intervals that fail in the tail. A physics twin can't hide behind a random split, but it can hide behind a controller, a short run or a wide band.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Level 4 · Hard physics</span><h2 class="ops-title">Lining, load mass and quench heat transfer, tested on their own</h2></div>
+          </div>
+          <p class="lesson-lead">Level 3 asks whether the twin reproduces what was measured. Level 4 asks whether it got the right answer for the right reason, on the physics that most often goes wrong. Each check uses a quantity that is controlled mostly by one mechanism, so there is little room for one error to cancel another.</p>
+          <p><strong>Lining losses: power at the end of a long hold.</strong> At steady state, the holding power equals the losses, P = G<sub>total</sub>·(T − T<sub>room</sub>). Here the lining's three conductances sit in series, plus the door: 1/(1/400 + 1/60 + 1/60) + 8 = 35.9 W/K, so 30.0 kW at 860 °C. But the backup layer has a time constant C<sub>w2</sub>/(G<sub>12</sub> + G<sub>2a</sub>) = 2.8 MJ/K ÷ 120 W/K = 6.5 h. After 16 hours the plant still draws 33.3 kW, because the lining is still soaking up heat. So the check compares the twin's power at 16 h with the measured 33.31 kW, within ±0.62 kW. It is not compared with an idealised steady state. A production run with a 6-hour hold can't do this job.</p>
+          <p><strong>Lining mass: the power-off step.</strong> Switching the power off is a step test. How fast the chamber falls from 860 to 700 °C depends on how much heat the lining hands back. Measured: 169.0 min. The tolerance is the ±3.4 K temperature band at 700 °C divided by the measured cooling rate of 0.67 K/min, which gives ±5.1 min. The drawing-lining twin takes 187.4 min, and the heat-up-only fit takes 112.1 min.</p>
+          <p><strong>Load thermal mass: the difference test.</strong> Run the same recipe with the full and the half load, and subtract the energy used in the first 6 hours. The basket, the lining and the meter's offset are common to both runs and largely cancel. What's left mostly measures the load. Measured: 644.0 − 586.8 = 57.2 kWh. That is less than the 63.6 kWh it takes to heat 500 kg of steel from 25 to 860 °C, because the two runs also lose and store different amounts of heat in the chamber and lining. The twin has to reproduce the measured 57.2 kWh, not the 63.6. Only the meter's 1% gain error scales the difference, so the tolerance is tight: ±0.92 kWh. The tuned twin from preset 6 predicts 71.3 kWh and fails. It has hidden the basket inside the steel.</p>
+          <p><strong>Quench heat transfer: a probe cooling curve.</strong> Oil cools a hot part in three stages. First a <span class="term" data-def="The first stage of an oil quench: a vapour film insulates the part and heat transfer is low.">vapour blanket</span> insulates it, then <span class="term" data-def="The second stage: the vapour film collapses and boiling at the surface removes heat fastest.">nucleate boiling</span> removes heat fastest, then plain convection takes over. So the <span class="term" data-def="h, in W/(m²·K): heat flow per square metre of surface per kelvin of difference between surface and fluid.">heat-transfer coefficient</span> h depends strongly on surface temperature. ISO 9950 measures it with a standard probe: a 12.5 mm × 60 mm nickel-alloy (Inconel 600) cylinder with a type K thermocouple at its centre, heated to 850 °C and dropped into unstirred oil. Its reference oil must show a maximum cooling rate of 47–53 °C/s at 490–530 °C. The synthetic oil here peaks at 47.1 K/s at 528 °C, reaching 400 °C after 19.2 s. To test the twin's h, simulate the same probe with it and compare the curve and three numbers: peak rate (±3 K/s), temperature at the peak (±15 °C) and time to 400 °C (±1 s).</p>
+          <p>Two warnings come out of the script. A quick lumped estimate at the peak, h ≈ ρ·c·(R/2)·rate ÷ (T − T<sub>oil</sub>), gives 1333 W/m²K. But the <span class="term" data-def="Bi = h·L/k: surface heat transfer compared with conduction inside the part. Below about 0.1 one temperature describes the part; above it, the centre lags the surface.">Biot number</span> h·R/k is 0.42, so the centre lags the surface and the estimate is biased. Fit h with a conduction model, as the script does. The second warning is that knot placement matters. A first try with h(T) points every 100 °C from 200 to 800 °C fitted the curve to 1.24 K RMS but left only 89.5% of it inside the band, because it missed the onset of boiling. Moving the points to 100, 250, 350 … 750 °C passed with 98.3%. And the probe only tells you about unstirred oil in a beaker. ISO 9950 itself says its results can't be correlated with agitated production tanks. To validate the twin of a stirred tank, the cooling curve has to come from that tank.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Unknown lining</span><h2 class="ops-title">When the lining data is unknown, treat it as a validation risk</h2></div>
+          </div>
+          <p class="lesson-lead">You often don't know a furnace's lining: drawings are missing, it has been patched, or the insulation has aged. Don't fill the gap with a plausible number and call it known. Fit what the data can tell you, and say plainly what it can't.</p>
+          <p>The script fits the twin on the first 4 hours of run A only, with the backup layer's capacity held at four different values. All four fit the heat-up equally well, then disagree by a factor of five on steady holding power.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Backup capacity held at</th><th scope="col" class="num">Fitted outer loss</th><th scope="col" class="num">Heat-up fit RMS</th><th scope="col" class="num">Steady power at 860 °C</th></tr></thead>
+              <tbody>
+                <tr><td>1.2 MJ/K</td><td class="num">310 W/K</td><td class="num">0.513 K</td><td class="num">44.5 kW</td></tr>
+                <tr><td>2.8 MJ/K (the true value)</td><td class="num">387 W/K</td><td class="num">0.513 K</td><td class="num">43.7 kW</td></tr>
+                <tr><td>6 MJ/K</td><td class="num">192 W/K</td><td class="num">0.513 K</td><td class="num">39.2 kW</td></tr>
+                <tr><td>20 MJ/K</td><td class="num">1.8 W/K</td><td class="num">0.513 K</td><td class="num">8.1 kW</td></tr>
+                <tr><td>Plant (synthetic truth)</td><td class="num">60 W/K</td><td class="num">–</td><td class="num">30.0 kW</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Even with the backup capacity fixed at its true value, the heat-up puts the outer loss at 387 W/K against a real 60. In 4 hours the heat has barely reached the backup layer, so the data can't see how well it insulates. This is a <span class="term" data-def="A parameter is practically unidentifiable when the available data fit equally well across a wide range of its values.">practical identifiability</span> problem. The fix is in the experiment, not the fitting method. Fit on the full run A, with its 16-hour hold and power-off, and all seven parameters come back within 0.3% of the truth. Fit on the cool-down alone, starting from the drawing's guess, and the backup capacity and outer loss come back as 2.79 MJ/K and 60.1 W/K, with a correlation of −0.97 between them.</p>
+          <p>So until a long-hold, power-off run has been done, record the lining as a validation risk. Report the twin's predictions for the long-hold power or a weekend cool-down as a range across the equally good fits, not as one number. That matches the warning in the <a href="furnace-digital-twin.html">furnace twin lesson</a>: fitted lining values are effective, not physical, and they are only as good as the run they were fitted on.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · Synthetic plant</span><h2 class="ops-title">A furnace and quench twin, checked against measured reference runs</h2></div>
+          </div>
+          <p class="lesson-lead">One pass up the ladder for the fitted twin (preset 8). Every number below was computed by the script on synthetic data, and the arithmetic can be checked on paper.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Check</th><th scope="col">Working</th><th scope="col" class="num">Result</th></tr></thead>
+              <tbody>
+                <tr><td>L1 · Builds</td><td>Every capacity (J/K), conductance (W/K) and radiation factor (W/K⁴) present and positive; temperatures in °C converted to kelvin inside the T⁴ term</td><td class="num">pass</td></tr>
+                <tr><td>L2 · Runs</td><td>Both runs finish, stay finite, and the control thermocouple settles at 860 °C in the hold</td><td class="num">pass</td></tr>
+                <tr><td>L3 · Band at 860 °C</td><td>√((3.44/√3)² + 0.5²) = 2.05 K; × 2</td><td class="num">±4.1 K</td></tr>
+                <tr><td>L3 · Run A, closed loop</td><td>Control TC, load TC and power in heat-up, hold and cool-down: worst misses 1.8 K, 2.0 K, 0.3 kW</td><td class="num">8 of 8 pass</td></tr>
+                <tr><td>L3 · Run B (held out)</td><td>Same signals and phases, a load the twin was not fitted on</td><td class="num">8 of 8 pass</td></tr>
+                <tr><td>L4 · Steady loss</td><td>1/(1/400.6 + 1/60.03 + 1/60.04) + 8 = 35.9 W/K; × 835 K</td><td class="num">30.0 kW</td></tr>
+                <tr><td>L4 · Power at 16 h</td><td>Twin 33.29 kW, measured 33.31 kW, tolerance ±0.62 kW</td><td class="num">ok</td></tr>
+                <tr><td>L4 · Cool-down 860 → 700 °C</td><td>Twin 170.0 min, measured 169.0 min, tolerance 3.4 K ÷ 0.67 K/min = ±5.1 min</td><td class="num">ok</td></tr>
+                <tr><td>L4 · Load-mass difference</td><td>Measured 644.0 − 586.8 = 57.2 kWh; twin 57.2 kWh; tolerance ±0.92 kWh</td><td class="num">ok</td></tr>
+                <tr><td>L4 · Quench probe</td><td>Peak 47.9 against 47.1 K/s, at 513 against 528 °C, 400 °C at 19.2 against 19.2 s</td><td class="num">ok</td></tr>
+                <tr><td>Same ladder, tuned twin</td><td>Run A: 8 of 8 pass. Run B: 2 of 8. Difference test: 71.3 against 57.2 kWh</td><td class="num">fails L3 and L4</td></tr>
+                <tr><td>Lining risk, if only a heat-up had been run</td><td>Four equally good heat-up fits give a steady power of 8.1 to 44.5 kW</td><td class="num">report as a range</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Notice what the passing twin needed: a commissioning run long enough to heat the lining through, a power-off cool-down, a load thermocouple, a second run with a different load, a weighed basket and a probe test. None of it is exotic, but each one closes a gap that a short production run leaves open.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The evidence</span><h2 class="ops-title">What the two papers show, checked against their full texts</h2></div>
+          </div>
+          <p class="lesson-lead">Both papers are open access and both are recent. Here is what each one does and doesn't support.</p>
+          <p><strong>The four-level HVAC protocol (Joo, Han, Oh, Bang and Kim, arXiv, 19 Nov 2026).</strong> Eight language models wrote twin specifications for 14 HVAC system layouts, five of them describing a real low-humidity test chamber. Each model–layout pair was run five times, giving 560 cells. Each specification was graded on four levels: static validity, model build, simulation convergence and behavioural equivalence. Seven of the eight models built in 98.6–100% of cells and converged in 80.0–100%, but reached equivalence in only 50.0–98.6%. The smallest model managed 7.1%. Overall 372 of 560 cells (66.4%) passed. Of the 188 that failed, 93 (49.5%) were near misses that built and converged but failed only the equivalence check, mostly in desiccant-rotor systems. Two limits matter for a plant engineer. First, "equivalence" meant matching a hidden <em>reference model</em>, not measurements. The authors validated the component physics against measurements on the test chamber in an earlier study. Second, 73 of the 93 near-miss cells contained an attempt that was cut off at the model's output limit. Their conclusion that the hardest physics "must enter the generation framework as validation levels" is a recommendation. In their protocol, the rotor gets an extra moisture-balance check inside the convergence level (the two air streams must agree within 5%), not a level of its own.</p>
+          <p><strong>DatProForge (Härtel, Alimov, Jiang and Gardill, Production Engineering, 18 Nov 2026).</strong> The authors are at BTU Cottbus-Senftenberg, and the project ran in the German Research Foundation's priority programme SPP 2422. It is a hot bulk forging process on a servo screw press, and the defect of interest is underfill. To close the gap between simulation and reality, the authors measured press frame deformation and ram tilt with position sensors. They added each effect to the FE model as a mechanism: a spring-loaded bottom die whose stiffness they varied, and an upper die rotated by a set angle. Across 120 Latin-hypercube FE runs, frame stiffness had no significant influence on defects in the range studied, with a slight rise below 6 MN/mm. Tilt mattered only at about −0.075°. The measured press behaviour did not raise the defect probability for that process. The lesson for a twin is the method: measure the suspected effect, add it as physics, test whether it matters, and keep it if it does. The paper reports that influence on defect probability. It does not give a before-and-after accuracy score for the refined model.</p>
+          <p>Calibration with an explicit discrepancy term is the statistical cousin of this approach. See <a href="../ai/kennedy-ohagan-calibration.html">Kennedy–O'Hagan calibration</a> for why a tuned parameter can match well and still be the wrong value.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Checklist</span><h2 class="ops-title">Before you trust an equipment twin</h2></div>
+          </div>
+          <ol>
+            <li><strong>Name the decision and the signals it rests on.</strong> Hold power, cool-down time, the load's temperature, the quench's cooling rate over the range where the steel transforms.</li>
+            <li><strong>Levels 1–2 are a gate, not evidence.</strong> Check units and physical ranges (kelvin inside T⁴, °C elsewhere), that it builds and runs, and that it settles.</li>
+            <li><strong>Design the reference runs.</strong> Run a commissioning run with a hold long enough to soak the lining (several times its slowest time constant), a power-off cool-down, load thermocouples and logged power. Add at least one held-out run with a different load.</li>
+            <li><strong>Write down the band for every signal before you look at the result.</strong> Sensor tolerance (÷√3 if it's a limit), noise and timing, plus an input term for anything you know only roughly. Use k = 2, and judge phase by phase.</li>
+            <li><strong>Replay both ways.</strong> Run it closed loop on its own controller and open loop on the measured power. Judge temperatures and power, not set-point tracking.</li>
+            <li><strong>Run the hard-physics checks separately.</strong> Power at the end of a long hold (losses), the power-off cool-down (lining mass), a full-against-half-load energy difference (load mass), and a probe or instrumented-part cooling curve from the actual tank (quench h).</li>
+            <li><strong>Treat unknown lining or envelope data as a risk.</strong> Fit what the runs can identify, report the spread across equally good fits, and don't record a guessed value as a plant fact.</li>
+            <li><strong>Fix failures with mechanisms, and retest on a run the fix hasn't seen.</strong> If the only way to pass is a factor with no physical meaning, the twin is not validated, however good the curve looks.</li>
+            <li><strong>Re-validate on change.</strong> A new lining, basket, part family, oil batch or agitation setting starts the ladder again from level 3.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Commissioning a twin on an existing furnace.</strong> The lining is the usual unknown. Ask for one long-hold, power-off run before the twin advises anyone, and log power at the same rate as temperature.</p>
+          <p><strong>Pyrometry and quench-oil checks.</strong> The tests a heat-treat shop already runs, such as system accuracy tests, uniformity surveys and regular quench-oil cooling-curve checks, are ready-made reference data. A twin uses them; it doesn't replace them.</p>
+          <p><strong>Twins generated by software or by language models.</strong> When a tool can produce a runnable model in seconds, levels 1 and 2 become free and levels 3 and 4 become the whole job. The HVAC study is the first systematic measure of how large that gap is.</p>
+          <p><strong>Forging and forming FE models.</strong> The same idea in another field: measure the press, add its compliance as a mechanism, and check whether it matters before you trust the defect predictions.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li>The "plant" here has the same structure as the twins, so a perfect fit is possible. A real furnace never matches its twin's structure. Expect residuals above the noise, and treat bands that a good twin only just passes as a sign of model discrepancy, not bad luck.</li>
+            <li>The 95%-inside rule and k = 2 are choices, not standards. A rule for a quality decision should come from the decision's tolerance for error and from the applicable specification.</li>
+            <li>The probe model ignores the ends of the cylinder, uses constant material properties and has no phase transformation. A real steel part releases heat as it transforms, which changes its cooling curve. A probe measures the oil, not the part.</li>
+            <li>The power meter accuracy, the thermocouple class and the timing offsets are assumptions picked for illustration. Use your instruments' certificates.</li>
+            <li>Passing every level makes a twin fit for advice inside the conditions it was tested on. It doesn't grant authority to act on the furnace. That stays with the quality system and the people responsible.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Check your understanding</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+<div class="lesson-prose">          <div class="lesson-think">
+            <h3 class="ops-heading">A vendor shows a furnace twin tracking the set-point within 2 K for a whole week of production. What do you ask for first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Tighter tracking says the controller works. In preset 1 a twin with the wrong lining mass passes set-point tracking, and its error only appears in power and in the cool-down.">A longer week of tracking data</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Under closed-loop replay a model error moves into the power the twin needs, and the cool-down is where the lining shows itself. Open-loop replay on measured power turns the same error back into temperature (preset 4).">The power comparison, a cool-down, and an open-loop replay on measured power</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A test thermocouple helps, but only if you also look at power and at phases where the controller isn't in charge. Otherwise the controller still makes both match.">A calibrated test thermocouple next to the control one</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A twin fitted on run A passes every band on run A after someone raised the steel's heat capacity by 25%. Is it validated?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="It passed only on the run it was tuned on. A tuned factor can absorb a missing mass for one load and be wrong for every other load.">Yes, every signal is in band</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Steel's heat capacity is well known, so a 25% change is a sign that something else is missing, here a 250 kg basket. A held-out half-load run misses by up to 44.7 K, and the load-mass difference test gives 71.3 against 57.2 kWh.">No: test it on a different load, and run the difference test</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Wider bands would make more twins pass, including wrong ones. The issue is what the factor stands for, not the band width.">Only if the bands are widened to cover the change</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">The furnace's lining drawings are lost. A colleague proposes using a handbook value for the backup insulation and moving on. What's the better step?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A plausible number recorded as fact is the risk this lesson warns about. In the table above, four very different backup capacities fit the heat-up equally well.">Use the handbook value; the fit will correct it</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. A long hold and a power-off cool-down identify the backup layer (2.79 MJ/K and 60.1 W/K from the cool-down alone in the script). Until then, report long-hold and cool-down predictions as a range and flag the lining as a validation risk.">Schedule a long-hold, power-off run; until then, report the lining as a risk with a range</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Heat-up data barely reach the backup layer. Even with the right capacity fixed, the heat-up-only fit puts its loss at 387 W/K against a real 60.">Fit everything on a production heat-up</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+</div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, numpy only, about 10 s. It builds the synthetic plant and probe, generates the reference runs with the same seeded noise as the page, computes the bands, fits the twin on the full run and on the heat-up alone, tunes the basket-less twin, runs every preset through levels 3 and 4, and identifies the quench h(T) curve. Educational model, synthetic data.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/twin-validation-exercise.py" download="twin-validation-exercise.py">Download twin-validation-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 twin-validation-exercise.py</code> · numpy · about 10 s</span>
+          </div>
+          <p>Lines it printed when this lesson was written:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Reference runs</td><td>run A: load reaches 850 °C at 262 min, 33.3 kW at 16 h; run B: 214 min, 44.8 kW at 6 h; plant steady loss 35.9 W/K = 30.0 kW; backup time constant 6.5 h</td></tr>
+                <tr><td>2</td><td>Bands, k = 2</td><td>±4.1 K at 860 °C; ±2.5 K on the ramp at 325 °C; ±5.3 K on the probe at 500 °C; ±0.61 kW at 33 kW</td></tr>
+                <tr><td>3</td><td>Input envelope</td><td>±2% load and basket mass → up to 5.0 K on the run-B load thermocouple</td></tr>
+                <tr><td>4</td><td>Fit on full run A</td><td>all seven parameters within 0.3% of the truth; residual RMS 0.504 K</td></tr>
+                <tr><td>5</td><td>Fit on heat-up only</td><td>RMS 0.513 K for every backup capacity tried; steady power 8.1 to 44.5 kW (truth 30.0)</td></tr>
+                <tr><td>6</td><td>Basket left out</td><td>fitted heat-capacity factor 1.250; 625 kg-equivalent on run B against 750</td></tr>
+                <tr><td>7</td><td>Level 3, every preset</td><td>as in the presets above</td></tr>
+                <tr><td>8</td><td>Level 4</td><td>measured 33.31 kW, 169.0 min, 57.2 kWh; only the fitted, basket-weighed twin passes all three</td></tr>
+                <tr><td>9</td><td>Quench probe</td><td>measured 47.1 K/s at 528 °C, 400 °C at 19.2 s; constant h 510 W/m²K fails (3.7% in band); seven-knot h(T) passes (98.3%)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Predict, then click</span><strong>Choose preset 3 (wrong steady state on run A), then switch the reference to run B. Which checks still fail?</strong>
+              <details><summary>What you should see</summary><p>On run B the hold power passes, because in 6 hours the backup layer hasn't heated through and the wrong outer loss has barely mattered. Only the cool-down fails: the control thermocouple is inside the band 47% of the time, with a worst miss of 9.2 K. A production-length run is a weak test of insulation, and level 4's 16-hour power check still fails.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then click</span><strong>Choose preset 2 and drag k up to 3. Does the drawing-lining twin pass now?</strong>
+              <details><summary>What you should see</summary><p>No. Hold power stays at 0% inside and the cool-down at 2%, with the same 5.2 kW and 38.7 K worst misses. Widening the band helps a twin that is a little off everywhere. It doesn't rescue one that is far off in one phase. Note that the fitted twin passes even at k = 1, because its errors are mostly noise.</p></details></li>
+            <li><span class="ops-label">Task 3 · Break it</span><strong>In <code>u_temp</code>, change the thermocouple to standard limits (2.2 K or 0.75%) and re-run Part 7. Which wrong twins now pass?</strong>
+              <details><summary>What you should see</summary><p>The band at 860 °C widens from ±4.1 to ±7.5 K, but no wrong twin passes. Each still fails on hold power or cool-down, because the power band hasn't changed. The insulation twin on run B comes closest (cool-down 73% inside, 9.2 K worst). The power meter is the sharpest instrument for a steady-state error, which is another reason to log it.</p></details></li>
+            <li><span class="ops-label">Task 4 · Build</span><strong>Fit only the backup capacity and outer loss on the cool-down of run A (mask t ≥ 16 h), starting from the drawing's 1.2 MJ/K and 30 W/K.</strong>
+              <details><summary>Check yourself</summary><p>The fit returns 2.79 MJ/K and 60.1 W/K (truth 2.8 and 60) with a residual of 0.517 K, and the two estimates are correlated at −0.97. A cool-down after a long hold carries the information a heat-up lacks. The strong correlation says to report them together, not as two independent facts.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Validating the quench twin on real parts</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the validating equipment twins lesson: instrumenting a real part in an agitated quench tank, inverse heat-conduction for h(T), and how latent heat of transformation changes the cooling curve">Copy prompt</button></li>
+            <li><span>Designing the commissioning run</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the validating equipment twins lesson: choosing hold length, cool-down, load sizes and thermocouple positions so every lining and load parameter is identifiable, with a Fisher-information check">Copy prompt</button></li>
+            <li><span>Bands from an input-perturbation envelope</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the validating equipment twins lesson: building tolerance bands by perturbing every uncertain input of the twin, one at a time and jointly, and combining them with measurement uncertainty">Copy prompt</button></li>
+            <li><span>Keeping a twin validated in service</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the validating equipment twins lesson: which plant changes trigger re-validation, how to monitor drift between reference runs, and how to record the evidence for a quality audit">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>Furnace balances.</strong> Temperatures in °C, powers in W, capacities in J/K, conductances in W/K:</p>
+            <p class="lesson-formula">C<sub>g</sub> dT<sub>g</sub>/dt = P − G<sub>gw</sub>(T<sub>g</sub> − T<sub>w1</sub>) − G<sub>d</sub>(T<sub>g</sub> − T<sub>a</sub>) − q<sub>l</sub></p>
+            <p class="lesson-formula">C<sub>w1</sub> dT<sub>w1</sub>/dt = G<sub>gw</sub>(T<sub>g</sub> − T<sub>w1</sub>) − G<sub>12</sub>(T<sub>w1</sub> − T<sub>w2</sub>) &nbsp;·&nbsp; C<sub>w2</sub> dT<sub>w2</sub>/dt = G<sub>12</sub>(T<sub>w1</sub> − T<sub>w2</sub>) − G<sub>2a</sub>(T<sub>w2</sub> − T<sub>a</sub>)</p>
+            <p class="lesson-formula">(m<sub>load</sub>·f + m<sub>basket</sub>)·c<sub>p</sub>(T<sub>l</sub>) dT<sub>l</sub>/dt = q<sub>l</sub> = k<sub>rad</sub>((T<sub>g</sub>+273.15)⁴ − (T<sub>l</sub>+273.15)⁴) + h<sub>c</sub>(T<sub>g</sub> − T<sub>l</sub>) &nbsp;·&nbsp; τ dT<sub>tc</sub>/dt = T<sub>g</sub> − T<sub>tc</sub></p>
+            <p>T<sub>g</sub> is the chamber, T<sub>w1</sub> and T<sub>w2</sub> the lining's hot face and backup layer, T<sub>l</sub> the load, T<sub>tc</sub> the control thermocouple, and T<sub>a</sub> = 25 °C the room. G<sub>d</sub> is the door leak, k<sub>rad</sub> = σ·A·F the radiation factor, and f the heat-capacity factor that preset 6 tunes (1 for real steel). c<sub>p</sub>(T) = 460 + 0.2·T J/(kg·K), an illustrative straight line.</p>
+            <p><strong>Steady state.</strong> Setting the derivatives to zero with the load at chamber temperature gives P = [1/(1/G<sub>gw</sub> + 1/G<sub>12</sub> + 1/G<sub>2a</sub>) + G<sub>d</sub>]·(T − T<sub>a</sub>). The slowest lining mode has a time constant of roughly C<sub>w2</sub>/(G<sub>12</sub> + G<sub>2a</sub>).</p>
+            <p><strong>Bands.</strong> u = √((a/√3)² + σ<sub>noise</sub>² + (|dT/dt|·u<sub>t</sub>)² + u<sub>input</sub>²), where a is the sensor's tolerance limit, u<sub>t</sub> the timing uncertainty and u<sub>input</sub> the spread from perturbing uncertain inputs. The band is ±k·u. A sample passes if |twin − measured| ≤ k·u, and a signal passes a phase if at least 95% of its samples do.</p>
+            <p><strong>Difference test.</strong> With the same meter, E<sub>meas</sub> = (1 + g)·E<sub>true</sub> + b·t for a gain error g and an offset b. Then E<sub>A</sub> − E<sub>B</sub> = (1 + g)(E<sub>A,true</sub> − E<sub>B,true</sub>): the offset cancels, and the gain error scales only the difference. That is why its tolerance (±0.92 kWh) is much tighter than 1% of either run's energy.</p>
+            <p><strong>Probe.</strong> Radial conduction in 12 shells of a cylinder of radius R = 6.25 mm, ρ = 8470 kg/m³, c = 500 J/(kg·K), k = 20 W/(m·K), with q″ = h(T<sub>s</sub>)·(T<sub>s</sub> − T<sub>oil</sub>) at the surface. The lumped estimate h ≈ ρ·c·(V/A)·|dT/dt|/(T − T<sub>oil</sub>) with V/A = R/2 is valid only when Bi = h·(V/A)/k is well below 0.1. Here it is about 0.21 on that definition (0.42 using R), so the script fits h(T) through the conduction model instead.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://arxiv.org/abs/2611.25471">Joo, Han, Oh, Bang and Kim (2026), A four-level executable validation protocol for evaluating LLM-generated topology specifications of physics-based HVAC digital twins (arXiv 2611.25471)</a>. The four levels, the ±20% perturbation-calibrated bands, the 98.6–100% / 80.0% / 50.0–98.6% figures, the 93 of 188 near misses, and the 13 passes that changed a described operating value. Read in full.</li>
+            <li><a href="https://doi.org/10.1007/s11740-026-01483-x">Härtel, Alimov, Jiang and Gardill (2026), From process signals to design decisions: towards a data-driven assistance system for hot bulk forging process design, Production Engineering (open access)</a>. The DatProForge project's sim-to-real refinement: measured press deformation and ram tilt added to the FE model as a spring-loaded die and a rotated die. Read in full.</li>
+            <li><a href="https://doi.org/10.1038/s41545-026-00647-7">Liu et al. (2026), Machine learning phosphate soft sensing from full-scale wastewater SCADA, npj Clean Water</a>. Validation traps for data-driven soft sensors, covered in the hardness soft-sensor lesson's <a href="hardness-soft-sensor-quench-temper.html#validating-a-soft-sensor-honestly">"Validating a soft sensor honestly"</a> section.</li>
+            <li><a href="https://www.iso.org/standard/17848.html">ISO 9950:1995, Industrial quenching oils: determination of cooling characteristics, nickel-alloy probe test method</a>, with the <a href="https://cdn.standards.iteh.ai/samples/17848/dab7603b9cb746dd96a78c657d907aba/ISO-9950-1995.pdf">publisher's preview (PDF)</a>. Probe 12.5 mm × 60 mm in Inconel 600 with a centre type K thermocouple; reference oil peak rate 47–53 °C/s at 490–530 °C; no correlation claimed with agitated production tanks.</li>
+            <li><a href="https://www.bipm.org/documents/20126/2071204/JCGM_100_2008_E.pdf">JCGM 100:2008, Evaluation of measurement data: Guide to the expression of uncertainty in measurement (GUM, PDF)</a>. Combining standard uncertainties, the a/√3 rule for a rectangular distribution, and coverage factors.</li>
+            <li><a href="https://pelicanwire.com/resources/thermocouple-wire-resources/thermocouple-tolerances/">Pelican Wire: thermocouple tolerances per ASTM E230</a>. Type K standard limits ±2.2 °C or ±0.75%, special limits ±1.1 °C or ±0.4%, whichever is greater.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Digital twin</strong></td><td>A model of a specific piece of equipment, kept in step with it by data, used to predict or decide something about it.</td></tr>
+              <tr><td><strong>Tolerance band</strong></td><td>An interval around a reference value. Inside it counts as a match. Its width should come from a stated source of uncertainty.</td></tr>
+              <tr><td><strong>Steady state</strong></td><td>The condition a system settles into under constant inputs, where heat in equals heat out.</td></tr>
+              <tr><td><strong>Step test</strong></td><td>A deliberate sudden change in one input whose response reveals gains and time constants.</td></tr>
+              <tr><td><strong>Energy balance</strong></td><td>Energy in = energy stored + energy lost; at steady state, holding power = losses.</td></tr>
+              <tr><td><strong>Thermocouple</strong></td><td>A temperature sensor made of two dissimilar wires; its voltage depends on the temperature at the tip.</td></tr>
+              <tr><td><strong>Standard uncertainty</strong></td><td>A standard deviation for how far the true value could be from the stated one; independent sources add in quadrature.</td></tr>
+              <tr><td><strong>Rectangular distribution</strong></td><td>Every value between −a and +a equally likely; standard deviation a/√3.</td></tr>
+              <tr><td><strong>Coverage factor</strong></td><td>The multiplier k from standard uncertainty to an interval; k = 2 gives roughly 95%.</td></tr>
+              <tr><td><strong>Reference run</strong></td><td>A measured run done on purpose to validate a twin, with known inputs and extra sensors.</td></tr>
+              <tr><td><strong>Load thermocouple</strong></td><td>A temporary thermocouple in or on a trial load.</td></tr>
+              <tr><td><strong>Closed-loop replay</strong></td><td>The twin runs its own controller on the same set-point; errors appear in power.</td></tr>
+              <tr><td><strong>Open-loop replay</strong></td><td>The twin is driven by the measured power; errors appear in temperature.</td></tr>
+              <tr><td><strong>Practical identifiability</strong></td><td>Whether the available data pin a parameter down; if many values fit equally well, it is not identifiable from that data.</td></tr>
+              <tr><td><strong>Heat-transfer coefficient</strong></td><td>h, in W/(m²·K): surface heat flow per square metre per kelvin of difference.</td></tr>
+              <tr><td><strong>Vapour blanket</strong></td><td>The first stage of an oil quench, when a vapour film insulates the part.</td></tr>
+              <tr><td><strong>Nucleate boiling</strong></td><td>The second stage, when boiling at the surface removes heat fastest.</td></tr>
+              <tr><td><strong>Biot number</strong></td><td>h·L/k: surface heat transfer against internal conduction; small values mean one temperature describes the part.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="furnace-digital-twin.html">← Previous: A furnace digital twin, engineered end to end</a>
+          <span></span>
+        </nav>
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-11-23</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the validating equipment twins lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/twin-validation-sim.js"></script>
+</body>
+</html>

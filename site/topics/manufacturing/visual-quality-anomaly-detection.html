@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Automated visual quality inspection and anomaly detection · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/visual-quality-anomaly-detection">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Visual quality inspection &amp; anomaly detection</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="lesson-head">
+        <p class="ops-label">Manufacturing · Part 5 of 6</p>
+        <h1 class="ops-title-lg">Automated visual quality inspection and anomaly detection</h1>
+        <p class="lesson-lead">Why you train on good parts instead of waiting for 500 examples of every paint defect, how EfficientAD and PatchCore catch both scratches and missing brackets, and why diffused lighting and tamper monitors decide whether QA trusts the system.</p>
+        <div class="ops-actions">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">EfficientAD</span>
+          <span class="ops-tag">PatchCore</span>
+          <span class="ops-tag">Anomalib</span>
+          <span class="ops-tag">lighting physics</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · Industrial visual AI on a single plant PC</div>
+          <ol>
+            <li><a href="multi-stream-rtsp-pipelines.html">1 · Multi-stream RTSP video pipelines on a single plant PC</a></li>
+            <li><a href="edge-inference-optimisation.html">2 · Edge inference optimisation, quantisation and licensing traps</a></li>
+            <li><a href="industrial-counting-tracking-state-machines.html">3 · Industrial counting, tracking and cycle-time state machines</a></li>
+            <li><a href="industrial-ocr-manifest-utilisation.html">4 · Two-stage industrial OCR, manifest verification and privacy-safe utilisation</a></li>
+            <li aria-current="step"><strong>5 · Automated visual quality inspection and anomaly detection</strong> <span class="ops-meta">you are here</span></li>
+            <li><a href="drishti-ai-visual-ops-case-study.html">6 · Drishti AI case study: architecture, patents and unit-economics lessons</a></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Because factories have thousands of good parts and few examples of rare defects, automated visual inspection starts with one-class anomaly models like EfficientAD or PatchCore inside controlled diffused lighting, combines multi-frame voting with one-click operator hard-negative mining to control false alarms, and monitors lens blur and mount drift continuously.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>A seasoned paint inspector does not memorise a catalogue of every scratch, pinhole and missing bracket that could ever happen; they know what a flawless painted frame looks like and immediately spot anything that breaks that pattern. That is one-class anomaly detection. Yet even the sharpest inspector cannot see a pinhole on a glossy curved tube under a bare ceiling bulb that turns half the tube into a blinding white stripe — you have to put the tube inside a soft, diffused light tent first. Where the picture breaks: an anomaly detector flags <em>anything</em> unfamiliar, including harmless chalk marks or new fixture clamps, unless QA operators feed those false alarms back as hard negatives.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Surface, coating and assembly defects fall into two completely different physical regimes, and treating both with the same overhead camera is the fastest way to fail a plant trial.</p>
+          <ol class="lesson-steps">
+            <li><strong>Split defects into two physical tiers on Day 1.</strong> <em>Tier 1 (Assembly &amp; gross defects)</em> — missing bracket, wrong fork colour, gross misalignment — works on standard industrial IP cameras. <em>Tier 2 (Surface &amp; finish)</em> — paint pinholes, runs, orange peel, bare metal on glossy curved tubes — fails under overhead CCTV because of uncontrolled <span class="term" data-def="Mirror-like bright reflections from glossy curved metal or paint that saturate camera pixels to pure white, hiding real surface flaws and mimicking defects.">specular glare</span> and low resolution. Tier 2 requires a fixed inspection arch with <span class="term" data-def="Broad, even illumination (such as dome or bar LEDs through a diffuser, often polarised) that wraps curved glossy surfaces evenly without sharp glare stripes.">diffused LED lighting</span> and close-range high-resolution cameras.</li>
+            <li><strong>Train on verified good parts with one-class anomaly detection.</strong> Open-source toolkits like <span class="term" data-def="Intel's Apache-2.0 open-source anomaly detection library implementing EfficientAD, PatchCore, PaDiM and export to OpenVINO/ONNX.">Anomalib</span> (Apache-2.0) let you train purely on good parts. <strong>PatchCore</strong> (Roth et al., CVPR 2022) stores a coreset memory bank of normal local patch features — strong with just 50–200 good samples, though k-nearest-neighbour lookup is heavier at inference.</li>
+            <li><strong>Catch both structural and logical flaws with EfficientAD.</strong> <span class="term" data-def="MVTec's millisecond-latency anomaly detector (Batzner, Heckler & König, WACV 2024): combines a lightweight Patch Description Network student-teacher pair for local structural flaws with an autoencoder for global logical anomalies.">EfficientAD</span> extracts patch features in under 1 ms on a modern GPU. Its student–teacher branch spots <span class="term" data-def="Local surface or texture flaws such as scratches, paint runs, pinholes or dents.">structural anomalies</span> (a scratch or pinhole the student was never trained to imitate), while its global autoencoder branch spots <span class="term" data-def="Global layout or completeness errors where every local patch looks clean, such as a missing weld bracket or a swapped component.">logical anomalies</span> (a missing bracket where every local patch of metal looks clean).</li>
+            <li><strong>Suppress false alarms with multi-frame agreement and hard-negative mining.</strong> Require a defect to fire on ≥ 2 frames of the same tracked part before raising a QA alert. Give the QA operator a one-click confirm/dismiss button; upload only low-confidence crops and dismissed false alarms (<span class="term" data-def="Normal or tricky examples that fooled the model into a false alarm, collected and fed back into training or threshold calibration so the model learns to ignore them.">hard-negative mining</span> — megabytes per day, not raw video) for weekly recalibration.</li>
+            <li><strong>Watch the camera itself for silent drift.</strong> Run a 1-minute health check comparing each camera against its Day-1 reference: mean brightness (failing LED bar), Laplacian sharpness (oil mist or dust on the lens), and <span class="term" data-def="Estimating the 2D geometric shift between today's frame and a Day-1 reference frame (e.g. via ORB keypoints) to catch a bumped or sagging camera mount.">homography shift</span> (a forklift bumped the mount).</li>
+          </ol>
+
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+  P["Part in Diffused Arch"] --> ST["Student-Teacher (Structural)"]
+  P --> AE["Autoencoder (Logical)"]
+  ST --> M["Combined Anomaly Map"]
+  AE --> M
+  M --> V["Multi-Frame Vote (>=2 frames)"]
+  V --> QA["QA Confirm / Dismiss"]
+  QA -->|Dismissed crop| HN["Weekly Hard-Negative Retrain"]
+            </pre>
+          </figure>
+          <p class="lesson-caption">EfficientAD pairs local structural scoring with global logical scoring; multi-frame voting and one-click QA feedback keep false alarms from fatiguing operators.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" id="qa-sim" aria-labelledby="qa-sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Illustrative QA precision model</span><h2 class="ops-title" id="qa-sim-title">Try it: lighting, multi-frame voting and defect base-rate precision</h2></div>
+          </div>
+          <p class="lesson-lead">Test how overhead glare, single-frame vs multi-frame voting, and rare defect base rates change QA precision on 1,000 inspected parts.</p>
+
+          <div class="ops-label">Presets</div>
+          <div class="ops-actions" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-btn ops-btn--secondary" data-qa-preset="cctv_glare">Overhead CCTV + 1-frame</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-qa-preset="arch_effad">Diffused arch + 2-of-3</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-qa-preset="strict_22">Diffused arch + 2-of-2</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-qa-preset="rare_def">Rare defect (0.5%) + 1-frame</button>
+          </div>
+
+          <div class="ops-kpis lesson-kpis" id="qa-kpis"></div>
+
+          <div class="ops-label" style="margin-top: var(--space-3)">Lighting, voting rule &amp; branch</div>
+          <div class="ops-actions" role="group" aria-label="Inspection settings" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-chip" data-qa-light="overhead" aria-pressed="false">Overhead CCTV glare</button>
+            <button type="button" class="ops-chip" data-qa-light="diffused" aria-pressed="true">Diffused LED arch</button>
+            <button type="button" class="ops-chip" data-qa-rule="1of1" aria-pressed="false">1-frame</button>
+            <button type="button" class="ops-chip" data-qa-rule="2of3" aria-pressed="true">2-of-3 frames</button>
+            <button type="button" class="ops-chip" data-qa-rule="2of2" aria-pressed="false">2-of-2 consecutive</button>
+            <button type="button" class="ops-chip" data-qa-model="local" aria-pressed="false">Local branch only</button>
+            <button type="button" class="ops-chip" data-qa-model="dual" aria-pressed="true">Dual (structural + logical)</button>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-3)">
+            <label><span class="ops-label">Single-frame FPR: <strong id="qa-fpr-val">4.0% single-frame FPR</strong></span><input id="qa-fpr" type="range" min="1" max="12" step="0.5" value="4" style="width:100%"></label>
+            <label><span class="ops-label">True defect rate: <strong id="qa-def-val">2.0% true defect rate</strong></span><input id="qa-def" type="range" min="0.5" max="8" step="0.5" value="2" style="width:100%"></label>
+          </div>
+
+          <svg id="qa-svg" viewBox="0 0 560 76" width="100%" role="img" aria-label="True defect catches versus false alarms per 1000 parts"></svg>
+          <p class="lesson-readout" id="qa-readout"></p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · Illustrative inspection line</span><h2 class="ops-title">Why 4% false alarms breaks QA precision — and how 2-of-3 voting fixes it</h2></div>
+          </div>
+          <p>On a bicycle-frame paint and assembly line inspecting 1,000 good parts and 20 defective parts per shift (a 2% defect rate), even a respectable <strong>4.0% single-frame false-positive rate</strong> with 96.0% recall generates <strong>40.0 false alarms</strong> alongside <strong>19.2 true catches</strong> — only <strong>32.4% QA precision</strong>. More than two out of three alerts waste the inspector's time.</p>
+          <p>Inside a diffused LED arch where frame-to-frame noise is mostly independent across viewing angles, switching to a <strong>2-of-3 frame rule</strong> drops false alarms from 40.0 to <strong>4.7</strong> while catching <strong>19.9/20</strong> defects (<strong>81.0% precision</strong>). A stricter <strong>2-of-2 consecutive rule</strong> drops false alarms to <strong>1.6</strong> with <strong>18.4/20</strong> caught (<strong>92.0% precision</strong>). Meanwhile, the dual-branch score catches both a local paint pinhole (local <code>0.92</code>, global <code>0.22</code> → combined <code>0.57</code>) and a missing brake bracket (local <code>0.24</code>, global <code>0.88</code> → combined <code>0.56</code>), which a local-only branch misses completely.</p>
+          <p>Finally, the 1-minute camera health monitor catches silent failures before they corrupt shift reports: a failing LED dimmer drops brightness from <code>128.0</code> to <code>62.0</code> (<code>BRIGHTNESS_DRIFT</code>), oil mist drops Laplacian variance from <code>850.0</code> to <code>210.0</code> (<code>LENS_BLUR/DUST</code>), and a forklift bump shifts homography by <code>14.5 px</code> (<code>MOUNT_SHIFT</code>).</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Boundaries</span><h2 class="ops-title">Where the picture breaks</h2></div>
+          </div>
+          <div class="ops-banner ops-banner--warning">
+            <p><strong>1. Multi-frame voting does not fix correlated lighting errors.</strong> The <code>p²</code> drop in false alarms assumes errors are independent across frames. If bare overhead lighting casts the exact same bright glare stripe on every frame of a glossy curved tube, all three frames fail together. Fix optics and lighting first.</p>
+          </div>
+          <div class="ops-banner ops-banner--warning" style="margin-top: var(--space-3)">
+            <p><strong>2. One-class models treat every harmless change as an anomaly.</strong> Switching to a new primer shade, changing the hanger hook, or adding a new sticker makes a one-class model fire on every good part until you collect 100–200 fresh good frames for that SKU or colour batch.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, standard library only, runs in under a second. It runs the dual-branch structural/logical scorer, compares 1-frame vs 2-of-3 vs 2-of-2 voting on 1,000 good + 20 bad parts, and tests the 1-minute camera tamper monitor.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/visual-anomaly-exercise.py" download="visual-anomaly-exercise.py">Download visual-anomaly-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 visual-anomaly-exercise.py</code> · stdlib only · &lt;1 s</span>
+          </div>
+          <ol class="lesson-practice">
+            <li><span class="ops-label">Task 1 · Verify</span><strong>Run the script and confirm the dual-branch verdicts, precision jump across voting rules, and camera-health alerts.</strong>
+              <details><summary>What you should see</summary><p>Local-only misses the missing brake bracket (<code>0.24</code>), whereas combined catches both pinhole (<code>0.57</code>) and missing bracket (<code>0.56</code>). Precision climbs from <code>32.4%</code> (1-frame, 40.0 FPs) to <code>81.0%</code> (2-of-3, 4.7 FPs) and <code>92.0%</code> (2-of-2, 1.6 FPs). Health monitor flags <code>BRIGHTNESS_DRIFT</code>, <code>LENS_BLUR/DUST</code>, and <code>MOUNT_SHIFT</code>.</p></details></li>
+            <li><span class="ops-label">Task 2 · Rare defect base rate</span><strong>In <code>multiframe_suppression_demo()</code>, change <code>bad_n</code> from <code>20</code> to <code>5</code> (0.5% defect rate) and re-run. How bad is 1-frame precision?</strong>
+              <details><summary>What you should see</summary><p>1-frame precision collapses to <code>10.7%</code> (40 false alarms for 4.8 catches!), while 2-of-2 holds at <code>74.1%</code>. The rarer the real defect, the more critical low FPR and multi-frame agreement become.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Check your judgement</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-prose">
+            <div class="lesson-think">
+              <h3 class="ops-heading">A plant asks for automated detection of tiny paint pinholes on glossy curved bicycle frames using their existing ceiling CCTV. What should you tell them in Week 1?</h3>
+              <div class="lesson-options">
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="EfficientAD is fast and accurate, but it cannot see sub-millimetre pinholes buried under specular glare and low resolution from a ceiling camera.">Run EfficientAD on the ceiling camera and tune the threshold</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Separate Tier 1 assembly/colour checks (which can work on standard industrial cameras) from Tier 2 glossy surface finish (which requires a close-range diffused LED inspection arch).">Split into Tier 1 (assembly/colour on industrial cams) and Tier 2 (surface finish in a diffused LED arch)</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="PatchCore also relies on clear, glare-free local patches; changing the model does not fix saturated glare pixels.">Switch from EfficientAD to PatchCore on the same ceiling camera</button>
+              </div>
+            </div>
+            <div class="lesson-think">
+              <h3 class="ops-heading">Why does EfficientAD pair a student–teacher network with a global autoencoder?</h3>
+              <div class="lesson-options">
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. The local student-teacher spots texture flaws (scratches, pinholes) while the global autoencoder spots missing or swapped components where every local patch looks clean.">Student–teacher catches local structural flaws; the autoencoder catches global logical flaws like missing brackets</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Both branches run at millisecond latency on GPU; the autoencoder's purpose is global logical structure, not video compression.">Because the autoencoder compresses H.264 video for the ring buffer</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <div class="ops-actions">
+            <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on visual-quality-anomaly-detection: how EfficientAD's Patch Description Network and hard-feature loss work under the hood">EfficientAD PDN &amp; hard-feature loss</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on visual-quality-anomaly-detection: cross-polarised LED lighting for glossy painted metal surfaces">Cross-polarised lighting for glossy metal</button>
+          </div>
+        </section>
+
+        <!-- deep-dives -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">References</span><h2 class="ops-title">Sources</h2></div>
+          </div>
+          <ul>
+            <li>Batzner, Heckler &amp; König (MVTec Software, WACV 2024) — <a href="https://arxiv.org/abs/2303.14535" target="_blank" rel="noopener">EfficientAD: Accurate Visual Anomaly Detection at Millisecond-Level Latencies</a> (PDN feature extraction &lt;1 ms on modern GPU; student–teacher + autoencoder for structural and logical anomalies).</li>
+            <li>Roth et al. (CVPR 2022) — <a href="https://arxiv.org/abs/2106.08265" target="_blank" rel="noopener">Towards Total Recall in Industrial Anomaly Detection (PatchCore)</a>.</li>
+            <li>Open Edge Platform — <a href="https://github.com/open-edge-platform/anomalib" target="_blank" rel="noopener">Anomalib</a> (Apache-2.0 anomaly detection library).</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="ops-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th>Term</th><th>Plain meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>One-class anomaly detection</strong></td><td>Training solely on verified good parts so the model flags anything that departs from normal without needing hundreds of labelled defects.</td></tr>
+              <tr><td><strong>Structural vs logical anomaly</strong></td><td>Structural flaws are local surface defects (scratches, pinholes); logical flaws are missing or misplaced components where local texture looks clean.</td></tr>
+              <tr><td><strong>EfficientAD / PatchCore</strong></td><td>Two leading industrial anomaly algorithms (available in Apache-2.0 Anomalib): EfficientAD for millisecond dual-branch inference, PatchCore for tiny sample counts.</td></tr>
+              <tr><td><strong>Diffused lighting</strong></td><td>Soft, broad illumination (dome/bar LEDs) that removes sharp mirror glare on glossy curved parts.</td></tr>
+              <tr><td><strong>Hard-negative mining</strong></td><td>Collecting operator-dismissed false alarms and low-confidence crops to refine thresholds and retrain weekly.</td></tr>
+              <tr><td><strong>Homography shift</strong></td><td>Measured geometric displacement from a Day-1 reference frame used to detect a bumped or sagging camera mount.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="industrial-ocr-manifest-utilisation.html">← Previous: 4 · Two-stage OCR &amp; privacy-safe utilisation</a>
+          <a class="ops-btn ops-btn--secondary" href="drishti-ai-visual-ops-case-study.html">Next: 6 · Drishti AI case study: architecture, patents and unit-economics lessons →</a>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-12-18</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the automated visual quality inspection and anomaly detection lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/visual-anomaly-sim.js"></script>
+</body>
+</html>

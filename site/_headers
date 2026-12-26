@@ -3,6 +3,10 @@
 /assets/*
   Cache-Control: public, max-age=600, stale-while-revalidate=86400
 
+/assets/topics.js
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
 /assets/vendor/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable

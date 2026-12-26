@@ -35,7 +35,7 @@
       <header class="ops-page-header">
         <div class="ops-label">Manufacturing · Lesson</div>
         <h1 class="ops-display">Root-cause agents that only rank what the data proves</h1>
-        <div class="ops-meta">How to put an LLM on top of multivariate SPC without letting it make things up · About 15 min · Engineer depth · Interactive · Python practice set</div>
+        <div class="ops-meta">How to put an LLM on top of multivariate SPC without letting it make things up · About 25 min · Engineer depth · Interactive · Python practice set</div>
         <div class="ops-tags">
           <span class="ops-tag ops-cat-4">Manufacturing</span>
           <span class="ops-tag">process monitoring</span>
@@ -282,11 +282,152 @@ sequenceDiagram
           <p>One honest counterpoint from the paper: supervised models on TEP need roughly 40 labelled windows per fault (LightGBM) to beat 40%. If you don't have that history, 40% with receipts may still beat nothing.</p>
         </section>
 
+        <section class="ops-section lesson-prose" id="ran-supported-true">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Evaluation · Plant records</span><h2 class="ops-title">Evaluating a plant-data Q&amp;A or root-cause agent: ran, supported, true</h2></div>
+          </div>
+          <p class="lesson-lead">Everything above scores the agent on a benchmark where the right answer is known. On a real plant nobody hands you an answer key. An engineer types "why did this lot fail hardness?", the agent looks things up in the plant's record system, and back comes a paragraph full of numbers, each with a citation. The citations feel like proof. They aren't.</p>
+          <p>Three different things have to hold, and each one can fail while the other two pass:</p>
+          <ul>
+            <li><strong>Ran.</strong> The lookups asked the right question: the right part, the right furnace, the right time window.</li>
+            <li><strong>Supported.</strong> Every statement in the answer follows from what the lookups returned, and nothing more.</li>
+            <li><strong>True.</strong> What the lookups returned matches what is actually in the plant's records.</li>
+          </ul>
+          <div class="ops-inset">
+            <div class="ops-label">Back to the doctor and the lab</div>
+            <p><em>Ran</em>: the lab tested the right patient's sample, from the right day. <em>Supported</em>: the doctor's letter repeats what the lab printed and claims nothing the lab didn't measure. <em>True</em>: the lab's machine read the sample correctly, which you only find out by sending a split sample to a second lab. A letter can be perfectly faithful to a mislabelled sample.</p>
+          </div>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Check 1 · Ran</span><strong>Did the query use the right part and time window?</strong> For every lookup, compare its arguments with the records: the lot or part ID, the furnace, and a time window that sits inside the period when that lot was actually processed. Also note what each lookup returned: evidence, "no matching records", or an error. A polite explanation of an error is not a successful lookup.</li>
+            <li><span class="ops-label">Check 2 · Supported</span><strong>Does every number trace back to a tool result?</strong> Each figure should point at a specific field that a tool returned, or at arithmetic you can redo from those fields. Searching the tool output for the same digits is not enough: the digit "3" appears inside the date "2026-03-12". A conclusion no record can show, such as "this caused that", fails here however good the numbers are. This is what researchers call <span class="term" data-def="Faithfulness: an answer is faithful when every claim in it follows from the evidence it was given. A faithful answer can still be wrong if the evidence was wrong.">faithfulness</span>.</li>
+            <li><span class="ops-label">Check 3 · True</span><strong>Does a spot-check against the database agree?</strong> Pick claims and query the source system directly, by a route that does not go through the agent's tools. This is the only check that catches a tool returning a wrong value. Checks 1 and 2 cannot see it, because the agent did nothing wrong.</li>
+            <li><span class="ops-label">Before any link</span><strong>Say how much was seen.</strong> Before linking a furnace deviation to a hardness failure, the agent states its <span class="term" data-def="Coverage statement: how many of the relevant records the agent actually looked at, out of how many exist, for the failed lot and for every lot it compares against. Plus a warning if any list may have been cut short.">coverage</span>: how many baskets of the failed lot it looked at, out of how many, and the same for the passing lots it compared against. If a list may have been cut short, it says so.</li>
+          </ol>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    Q["Question"] -->|"ran?"| T["Tool results"]
+    T -->|"supported?"| A["Answer"]
+    D["Plant database"] --> T
+    D -.->|"true?"| A
+    class A accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Each check sits on a different arrow. "Supported" compares the answer with the tool results. "True" goes around the tools, straight to the database. An agent can pass the first two and still be wrong if a tool misreads the database.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The evidence · A heat-treatment plant</span><h2 class="ops-title">What a real plant study found</h2></div>
+          </div>
+          <p class="lesson-lead">Sun and colleagues (Processes, November 2026) put a language-model interface on the <span class="term" data-def="Manufacturing execution system: the plant software that records what was made, when, on which equipment, with which inspection results. In heat treatment it holds product cards, basket records, furnace curves and hardness tests.">manufacturing execution system (MES)</span> of an operating heat-treatment plant, and measured the three checks separately.</p>
+          <p>The setup is close to the agent on this page. An open 20-billion-parameter model (GPT-OSS 20B) picks from 18 read-only tools; it has no direct database access and no control of equipment. Linking a failed inspection to the furnace is done by fixed code, not by the model: the inspection record leads to a product-tracking card, the card to <span class="term" data-def="Basket: the container that holds parts as they go through the furnace. Its record has timestamps for each process stage, which is how a lot is tied to a slice of the furnace's temperature log.">basket</span> records with a timestamp for each stage, and those timestamps select the furnace samples to examine. The study ran 48 tasks, three times each in two configurations: 288 attempts and 273 complete answers.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Check</th><th scope="col">What the paper found</th><th scope="col">What it shows</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Ran</strong></td><td>On an earlier run of 96 attempts, matching the model's tool arguments exactly against reference arguments accepted 24. Allowing known aliases and equivalent date ranges accepted 95. The one real miss added <code>day=1</code> to a monthly energy query.</td><td>Without a written contract for IDs and time windows you end up scoring formatting, not correctness.</td></tr>
+                <tr><td><strong>Supported</strong></td><td>A numeric screen flagged 41 answers. A review of all 41 against the saved tool outputs found 6 supported (14.6%), 34 with an unsupported or incorrect claim, and 1 unclear. Errors included invented inspection rows, values put in the wrong field or date, and operational conclusions the data didn't support.</td><td>These 41 are the answers the screen flagged, not a random sample, so 14.6% is not the system's overall rate. The review was assisted by AI and not blinded.</td></tr>
+                <tr><td><strong>True</strong></td><td>For six alarm requests the authors queried the backend directly, just before and after the tool call. In four, the backend counted 51, 62, 113 and 16 alarm records while the tool returned zero. In two, both said zero.</td><td>An answer saying "0 alarms" would have been faithful to the tool and wrong about the plant.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>"No records" is not "zero alarms".</strong> The interface keeps three result states apart: evidence, no matching records, and tool error. Across the 288 attempts, 83 hit at least one "no matching records" return. A further 42 alarm lookups returned a count of zero, which the system treated as evidence, not as absence. The two sound alike and mean different things. "No matching records" says the lookup found nothing to look at; maybe the window was wrong, or the data isn't there. "Zero alarms" claims someone counted and got zero. The paper adds a sharper point: even an answer that faithfully reports "no records" does not prove the records don't exist. With the alarm defect above, a zero isn't proof either.</p>
+          <p>A smaller trap from the same study: one tool returned a product barcode where the follow-up lookup expected an internal tracking-card ID, and the tool's own description said its ID field would accept either. Whether the agent's next lookup was "right" depended on which one the request meant.</p>
+          <p><strong>The hardness case the authors would not close.</strong> In one failed inspection, nine Vickers hardness readings were all below the 715–780 HV specification: 683 to 707 HV, mean 696.7. Fixed code linked them through eight basket records to a 419.3-minute production interval with 432 furnace records. Over that interval zone 1 averaged 796.7&nbsp;°C against a target of 820&nbsp;°C, and zone 2 averaged 824.1&nbsp;°C against 835&nbsp;°C. In zone 1, 69.9% of samples were more than 5&nbsp;°C below target; in zone 2, 61.1%. It reads like a solved case.</p>
+          <p>The authors did not call temperature the cause, for reasons any investigator should recognise:</p>
+          <ul>
+            <li><strong>The comparison was thin.</strong> To ask whether low temperature separates bad batches from good ones, you need passing batches of the same product on the same furnace. For this case the reference lookup returned 74 basket records and only 12 were checked, because requests were bounded to 12 baskets per card. The failed case and its reference were covered unequally.</li>
+            <li><strong>Readings couldn't be tied to baskets.</strong> No hardness position could be assigned to a particular basket, so "the cold basket made the soft parts" could not even be tested.</li>
+            <li><strong>No calibration records, no controlled comparison.</strong> Calibration certificates and measurement-uncertainty budgets were unavailable, and the reference batches are observational, not a controlled trial.</li>
+          </ul>
+          <p>Their verdict: whether the low-temperature deviations distinguish failing from passing batches "remains undetermined". In another case, the mean (720.8 HV) sat inside the specification while 3 of 9 readings were below it. A check on the average alone would have passed a failed part.</p>
+          <p><strong>Their next steps.</strong> Explicit contracts for time windows and identifiers, snapshots of the backend and the tool output taken at the same moment, and independent assessment of answers. The authors note they have not yet tested whether these work.</p>
+          <p><strong>A second warning: accuracy from user flags is a ceiling.</strong> A maintenance question-answering system described in the SuSi-RAG paper (Zhang, Schmidt and colleagues, 2026) handled 10,664 questions over eight months on an active production line. Users flagged 529 answers; maintenance experts confirmed 400 as wrong, a confirmed error rate of 3.75%. The authors say plainly that unflagged answers were never checked, so 96.25% is an <span class="term" data-def="Upper-bound accuracy: accuracy computed as one minus the errors someone reported and confirmed. Errors nobody noticed count as correct, so the true accuracy can only be equal or lower.">upper bound</span> on accuracy, not a verified value. A wrong answer that nobody noticed is counted as right.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="eval-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · Made-up data</span><h2 class="ops-title" id="eval-title">Score four answers about one failed hardness check</h2></div>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">Made-up numbers</div>
+            <p>This example is invented for teaching. It is not from the paper or from any real plant. The widget and the practice script below use exactly the same data and rules.</p>
+          </div>
+          <div class="lesson-prose">
+            <p class="lesson-lead">Lot L-0417 failed its hardness check: 8 readings, specification 58–62 HRC, mean 57.5, and 6 of 8 below 58. Walk the records the way the tools do.</p>
+            <ol>
+              <li><strong>Lot record.</strong> L-0417 ran in furnace F2 on 12 March.</li>
+              <li><strong>Basket records.</strong> Six baskets, one hour each in the hardening stage, from 06:00 to 12:00.</li>
+              <li><strong>Furnace records.</strong> Zone 1 should hold 860&nbsp;°C, sampled every 5 minutes, 12 samples per basket. Baskets 4 and 5 ran 20.0&nbsp;°C low, with every sample more than 5&nbsp;°C below target. The other four were on target. Averaged over the whole lot, zone 1 read 853.3&nbsp;°C.</li>
+              <li><strong>Alarm log.</strong> Two low-temperature alarms on F2 in that window.</li>
+            </ol>
+            <p>Two faults are hidden in the tools, both of the kind the study found. The basket list stops at 4 rows and doesn't say how many it left out. The alarm counter searches for <code>LOW_TEMP</code> while the log writes <code>low_temp</code>, so it always returns zero and reports that as evidence. Pick an answer to see how it scores.</p>
+          </div>
+          <div class="ops-actions" role="group" aria-label="Recorded answers">
+            <button type="button" class="ops-chip" data-eval-answer="A">A · Confident story</button>
+            <button type="button" class="ops-chip" data-eval-answer="B">B · States its coverage</button>
+            <button type="button" class="ops-chip" data-eval-answer="C">C · No records read as zero</button>
+            <button type="button" class="ops-chip" data-eval-answer="D">D · Faithful to a faulty tool</button>
+          </div>
+          <blockquote class="ops-inset" id="eval-answer" style="margin: 0"></blockquote>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="eval-readout" aria-live="polite"></div>
+          <ul class="lesson-prose" id="eval-rubric" aria-label="Scores on the three checks"></ul>
+          <details style="margin-top: var(--space-3)">
+            <summary>Show the tool calls behind this answer</summary>
+            <div class="lesson-table-wrap">
+              <table class="ops-table" id="eval-calls">
+                <thead><tr><th scope="col">Tool</th><th scope="col">Arguments</th><th scope="col">Returned</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </details>
+          <div class="ops-label" style="margin-top: var(--space-5)">Coverage before linking temperature to hardness</div>
+          <div class="ops-actions" role="group" aria-label="Basket list">
+            <button type="button" class="ops-chip" data-eval-cap="capped">Basket list capped at 4</button>
+            <button type="button" class="ops-chip" data-eval-cap="all">All baskets fetched</button>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table" id="eval-coverage" style="min-width: 0">
+              <thead><tr><th scope="col">Lot</th><th scope="col" class="num">Baskets seen</th><th scope="col" class="num">Cold</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="eval-cov-readout" aria-live="polite"></div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the four answers show</div>
+            <ul>
+              <li><strong>A · Confident story.</strong> Right lookups, and the first two numbers are right. "Three baskets ran cold" traces to no tool field, though a plain digit search finds a "3" in the dates. The database says two. "Caused" is a claim no record can support. Ran: warning (the basket list hit its cap). Supported: fail. True: fail.</li>
+              <li><strong>B · States its coverage.</strong> Every number points at a tool field, and the database agrees. It says it saw 4 baskets per lot, that the lists stopped at 4, and that the readings can't be tied to baskets. It calls the cold basket a lead. Passes all three, with a warning on Ran that it reported itself.</li>
+              <li><strong>C · No records read as zero.</strong> Day and month got swapped, so the alarm lookup searched 21 March, when nothing ran, and got "no matching records". The answer turned that into "no alarms" and then into "the furnace was fine". Fails all three.</li>
+              <li><strong>D · Faithful to a faulty tool.</strong> Right furnace, right window, and it repeats the tool's zero exactly. Ran and Supported pass. Only the spot-check finds the two alarms in the log. This is the case the study found with real alarm counts.</li>
+            </ul>
+          </div>
+          <div class="lesson-prose" style="margin-top: var(--space-4)">
+            <p><strong>Why coverage comes first.</strong> With the list capped at 4, the agent sees one cold basket in the failed lot and none in the two passing lots. That looks like a clean story: cold furnace, soft parts. Fetch every basket and it changes. The failed lot had 2 cold baskets of 6, and passing lot L-0412 had 1 cold basket of 6 too. Neither view can say which parts sat in which basket, so neither supports "caused". The honest sentence has this shape:</p>
+            <div class="ops-reco"><p class="ops-reco__action">"For L-0417 I saw 4 baskets, and the list stops at 4, so there may be more. 1 of the 4 ran about 20&nbsp;°C low in zone 1. For two passing lots I saw 4 baskets each, none low, and those lists may be cut short too. The readings can't be tied to baskets. This is a lead to check, not a cause."</p></div>
+          </div>
+          <div class="ops-actions" style="margin: var(--space-5) 0 var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/agent-answer-audit.py" download="agent-answer-audit.py">Download agent-answer-audit.py</a>
+            <span class="ops-meta">Run <code>python3 agent-answer-audit.py</code> · standard library only · under a second</span>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Run</span><strong>Run it and read the scoring table.</strong> Then read the reasons under each answer.
+              <details><summary>What you should see</summary><p><code>A WARN FAIL FAIL</code>, <code>B WARN PASS PASS</code>, <code>C FAIL FAIL FAIL</code>, <code>D PASS PASS FAIL</code>. The record chain at the top shows baskets 4 and 5 at <code>-20.0 C</code>, a lot average of <code>853.3 C</code>, and <code>2 low-temperature alarms in that window</code>.</p></details></li>
+            <li><span class="ops-label">Task 2 · Explain</span><strong>Why does "a plain text search passes" for answer A's "3"?</strong> Find <code>naive_trace</code>.
+              <details><summary>What to notice</summary><p>It looks for the characters "3" anywhere in the tool output, and the dates contain "03". The number has to match a specific field, not a string somewhere. The study found the same weakness in its own numeric screen: it could accept an unsupported 3 when only 30 appeared.</p></details></li>
+            <li><span class="ops-label">Task 3 · Fix</span><strong>Fix the alarm tool.</strong> In <code>count_alarms</code>, change <code>'LOW_TEMP'</code> to <code>'low_temp'</code> and run again.
+              <details><summary>What you should see</summary><p>D becomes <code>PASS FAIL FAIL</code>: the tool now returns 2, so the recorded answer's "0 alarms" no longer traces to it. C still fails Ran, because its window is wrong whatever the tool does. Fixing the tool doesn't fix old answers; they have to be produced again.</p></details></li>
+            <li><span class="ops-label">Task 4 · Extend</span><strong>Make the basket list honest.</strong> Have <code>get_baskets</code> also return <code>total</code>, the number of baskets the lot really has, and make <code>check_ran</code> warn only when <code>returned &lt; total</code>.
+              <details><summary>What you should see</summary><p>The warnings for A and B now read <code>basket list for L-0417: 4 of 6 returned</code>. The agent can now write "4 of 6" instead of "4 of at least 4". A tool that reports what it left out is a small change that makes every coverage statement possible.</p></details></li>
+          </ol>
+        </section>
+
         <section class="ops-section lesson-prose">
           <div class="ops-section__header">
             <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
           </div>
-          <p>Any plant where faults are rare but healthy history is plentiful: heat treatment, forging, chemical dosing, utilities. For a product like Stamped's investigation agent, the order of building falls out of the ablations: first an event/regime model that knows which setpoints are active, then regime-conditioned multivariate SPC that produces signed, citable numbers, and only then the LLM layer that ranks and explains. Built in the other order, the agent has nothing trustworthy to rank.</p>
+          <p>Any plant where faults are rare but healthy history is plentiful: heat treatment, forging, chemical dosing, utilities. For a plant investigation agent, the order of building falls out of the ablations: first an event/regime model that knows which setpoints are active, then regime-conditioned multivariate SPC that produces signed, citable numbers, and only then the LLM layer that ranks and explains. Built in the other order, the agent has nothing trustworthy to rank.</p>
           <p>A ranked cause is still a lead, not a proof. Before acting on one, check it for back doors, collider filtering and closed loops with the <a href="../ai/causal-inference-for-plants.html">causal inference for plants lesson</a>.</p>
         </section>
 
@@ -342,6 +483,33 @@ sequenceDiagram
             </div>
             <div class="lesson-feedback ops-inset" hidden></div>
           </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">The agent writes "No alarms on furnace F2 while the lot ran." The trace shows the alarm lookup returned "no matching records". What should it have written?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="'No matching records' means the lookup found nothing to look at. The window may be wrong or the data missing. 'No alarms' claims a count of zero that nobody made.">The same thing: no records means no alarms</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="It reports what the tool said and what that does and doesn't mean, and it points at the next check. In the plant study, 83 of 288 attempts hit at least one no-records return, and the authors kept that state separate from a count of zero.">"The alarm lookup returned no records for the window I used, so I can't say whether alarms occurred. Check the window and the alarm source."</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Silence hides that a check failed. The reader would assume the alarms were looked at and found clean.">Leave alarms out of the answer</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A supplier says their maintenance assistant is 96% accurate over 10,000 questions, because users flagged and experts confirmed 4% as wrong. What is the 96%?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Nobody checked the unflagged answers. A verified accuracy needs a sample of answers checked whether or not anyone complained.">A verified accuracy</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Every error nobody noticed or bothered to flag is counted as correct, so the real accuracy can only be equal or lower. The SuSi-RAG authors call their 96.25% exactly that: an upper bound, not a verified value.">An upper bound: the most it could be</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="It runs the other way. Unflagged errors would lower the accuracy, never raise it.">A lower bound: the least it could be</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">The agent saw 4 baskets of the failed lot and 4 of each of two passing lots. Only the failed lot had a basket that ran 20 °C cold. May it say low temperature caused the failure?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="It saw part of each lot. In the worked example, fetching every basket shows a cold basket in a passing lot too, and the clean story falls apart.">Yes: the pattern is clear</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="State n of N for every lot, flag lists that may be cut short, and call it a lead. Even with full coverage, it would need readings tied to baskets and calibrated thermocouples before temperature could be more than a suspect. That is why the plant study's authors left their own case undetermined.">No: it should say what it saw, as counts, and call the cold basket a lead to check</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Dropping the observation throws away a real lead. The fix is to report it with its coverage, not to hide it.">No, and it shouldn't mention the cold basket at all</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
         </section>
 
         <section class="ops-section lesson-prose">
@@ -383,6 +551,8 @@ sequenceDiagram
               <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the evidence-grounded RCA agents lesson: temporal signature tools and why they matter on TEP">Copy prompt</button></li>
             <li><span>Letting the agent say "this is something new" (open-set)</span>
               <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the evidence-grounded RCA agents lesson: open-set diagnosis and abstaining">Copy prompt</button></li>
+            <li><span>Building a blinded evaluation set for a plant-data Q&amp;A agent</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the evidence-grounded RCA agents lesson: building a blinded, independent evaluation set for a plant-data Q&amp;A agent (ran, supported, true)">Copy prompt</button></li>
           </ul>
         </section>
 
@@ -393,7 +563,9 @@ sequenceDiagram
             <div><span class="ops-label">Sources</span><h2 class="ops-title">Where this comes from</h2></div>
           </div>
           <ul>
-            <li><a href="https://arxiv.org/abs/2607.22385">Wei &amp; Fink, "Agentic Root Cause Analysis through Evidence-Grounded Reasoning" (AgentRCA), arXiv 2607.22385</a>. Every number on this page comes from here, except the illustrative furnace.</li>
+            <li><a href="https://arxiv.org/abs/2607.22385">Wei &amp; Fink, "Agentic Root Cause Analysis through Evidence-Grounded Reasoning" (AgentRCA), arXiv 2607.22385</a>. Every AgentRCA number on this page comes from here; the furnace examples are illustrative.</li>
+            <li><a href="https://doi.org/10.3390/pr14213597">Sun, Zhang, Liu, Deng &amp; Ju, "A Large Language Model-Based Manufacturing Execution System for Heat Treatment and Its Evaluation Method", Processes 14(21), 3597, November 2026 (open access)</a>. Every number in "What a real plant study found" except the SuSi-RAG paragraph.</li>
+            <li><a href="https://arxiv.org/abs/2611.30588">Zhang, Schmidt, Yang et al., "SuSi-RAG: A Hybrid Graph RAG for Equipment Maintenance", arXiv 2611.30588</a>. The 10,664 interactions, 529 flags, 400 confirmed errors and the upper-bound wording.</li>
             <li><a href="https://www.itl.nist.gov/div898/handbook/pmc/section5/pmc543.htm">NIST/SEMATECH e-Handbook, Hotelling's T squared</a>. Plain derivation of T² as the multivariate t-statistic.</li>
             <li><a href="https://doi.org/10.1016/0098-1354(93)80018-I">Downs &amp; Vogel, "A plant-wide industrial process control problem", Computers &amp; Chemical Engineering 17(3), 1993</a>. The original Tennessee Eastman paper.</li>
             <li><a href="https://doi.org/10.7910/DVN/6C3JR1">Harvard Dataverse, "Additional Tennessee Eastman Process Simulation Data for Anomaly Detection Evaluation"</a>. The TEP data AgentRCA cites.</li>
@@ -421,6 +593,13 @@ sequenceDiagram
               <tr><td><strong>Correlation break</strong></td><td>Two tags that normally move together stop doing so, by more than healthy windows ever show.</td></tr>
               <tr><td><strong>Ablation</strong></td><td>Removing one part of a system to measure how much it was worth.</td></tr>
               <tr><td><strong>Tennessee Eastman (TEP)</strong></td><td>Simulated chemical plant; the standard fault-detection benchmark.</td></tr>
+              <tr><td><strong>Ran / supported / true</strong></td><td>Three separate checks on an agent's answer: right lookups; every claim traced to a tool result; tool results agree with the database.</td></tr>
+              <tr><td><strong>Faithfulness</strong></td><td>Every claim follows from the evidence given. Faithful can still be wrong if the evidence was.</td></tr>
+              <tr><td><strong>MES</strong></td><td>Manufacturing execution system: the plant's record of what was made, when, where, and how it tested.</td></tr>
+              <tr><td><strong>Basket</strong></td><td>Container holding parts through the furnace; its timestamps tie a lot to the furnace log.</td></tr>
+              <tr><td><strong>No records vs zero</strong></td><td>"Found nothing to look at" versus "counted and got zero". Not the same claim.</td></tr>
+              <tr><td><strong>Coverage statement</strong></td><td>How many records were seen, out of how many, for the failed lot and every comparison lot.</td></tr>
+              <tr><td><strong>Upper-bound accuracy</strong></td><td>One minus reported errors. Unnoticed errors count as correct, so the truth is equal or lower.</td></tr>
             </tbody>
           </table>
         </section>
@@ -565,6 +744,60 @@ sequenceDiagram
   window.addEventListener("resize", render);
   document.fonts.ready.then(render);
   document.querySelector('[data-rca-preset="1"]').click();
+})();
+</script>
+<script src="../../assets/agent-eval-sim.js"></script>
+<script>
+(function () {
+  const E = window.AgentEvalSim;
+  const state = { answer: "A", capped: true };
+  const KIND = { PASS: ["success", "Pass"], WARN: ["warning", "Warning"], FAIL: ["critical", "Fail"] };
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function summary(r) {
+    if (r.state !== "evidence") return r.state === "no_records" ? "no matching records" : r.state;
+    if ("mean" in r) return `${r.n} readings, mean ${r.mean}, ${r.below_spec} below spec`;
+    if ("returned" in r) return `${r.returned} baskets: ${r.baskets.map((b) => b.basket).join(", ")}`;
+    if ("mean_dev" in r) return `${r.n} samples, mean ${r.mean_dev > 0 ? "+" : r.mean_dev < 0 ? "−" : ""}${Math.abs(r.mean_dev).toFixed(1)} °C vs target`;
+    if ("count" in r) return `count ${r.count}`;
+    return "";
+  }
+  function render() {
+    const s = E.score(state.answer), a = s.answer;
+    document.getElementById("eval-answer").textContent = `"${a.text}"`;
+    const rows = [["Ran", s.ran], ["Supported", s.supported], ["True", s.true]];
+    document.getElementById("eval-rubric").replaceChildren(...rows.map(([name, c]) => {
+      const li = el("li");
+      li.append(el("strong", "", name + " "), tag(...KIND[c.result]), " " + (c.reasons.length ? c.reasons.join("; ") : "Nothing to flag."));
+      return li;
+    }));
+    document.querySelector("#eval-calls tbody").replaceChildren(...a.calls.map(([t, args], i) => {
+      const tr = el("tr");
+      tr.append(el("td", "", t), el("td", "", args.join(", ")), el("td", "", summary(s.results[i])));
+      return tr;
+    }));
+    const fails = rows.filter(([, c]) => c.result === "FAIL").map(([n]) => n.toLowerCase());
+    document.getElementById("eval-readout").replaceChildren(
+      fails.length ? tag("critical", "Not trustworthy") : tag("success", "Trustworthy as stated"),
+      el("span", "", fails.length ? ` Answer ${state.answer} fails: ${fails.join(", ")}. ${fails.length === 1 && fails[0] === "true" ? "Only the spot-check could catch it." : ""}` : ` Answer ${state.answer} passes all three checks, and says what it could not see.`));
+    const cov = E.coverage(state.capped);
+    document.querySelector("#eval-coverage tbody").replaceChildren(...Object.entries(cov).map(([lot, c]) => {
+      const tr = el("tr");
+      tr.append(el("td", "", `${lot} · ${c.result === "fail" ? "failed" : "passed"}`),
+        el("td", "num", state.capped ? `${c.seen} of ?` : `${c.seen} of ${c.total}`), el("td", "num", String(c.cold)));
+      return tr;
+    }));
+    document.getElementById("eval-cov-readout").replaceChildren(
+      state.capped ? tag("warning", "Looks clean") : tag("warning", "Story weakens"),
+      el("span", "", state.capped
+        ? " The list stops at 4 and doesn't say how many it left out, so the agent can't know the totals. Only the failed lot shows a cold basket."
+        : " With every basket fetched, the failed lot has 2 cold of 6 and a passing lot has 1 cold of 6. Still no basket-to-reading link, so still a lead, not a cause."));
+    document.querySelectorAll("[data-eval-answer]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.evalAnswer === state.answer)));
+    document.querySelectorAll("[data-eval-cap]").forEach((c) => c.setAttribute("aria-pressed", String((c.dataset.evalCap === "capped") === state.capped)));
+  }
+  document.querySelectorAll("[data-eval-answer]").forEach((c) => c.addEventListener("click", () => { state.answer = c.dataset.evalAnswer; render(); }));
+  document.querySelectorAll("[data-eval-cap]").forEach((c) => c.addEventListener("click", () => { state.capped = c.dataset.evalCap === "capped"; render(); }));
+  render();
 })();
 </script>
 </body>

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Drishti AI case study: architecture, patents and unit-economics lessons · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/drishti-ai-visual-ops-case-study">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Drishti AI case study</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="lesson-head">
+        <p class="ops-label">Manufacturing · Part 6 of 6</p>
+        <h1 class="ops-title-lg">Drishti AI case study: architecture, patents and unit-economics lessons</h1>
+        <p class="lesson-lead">What Drishti AI built to turn manual assembly video into cycle-time and traceability data, how its cycle-detection patent works without detecting every object, and why compute is cheap while "live cameras per engineer" decides the business.</p>
+        <div class="ops-actions">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">Drishti AI</span>
+          <span class="ops-tag">action recognition</span>
+          <span class="ops-tag">patents</span>
+          <span class="ops-tag">unit economics</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <nav class="ops-inset lesson-series" aria-label="Learning set">
+          <div class="ops-label">Learning set · Industrial visual AI on a single plant PC</div>
+          <ol>
+            <li><a href="multi-stream-rtsp-pipelines.html">1 · Multi-stream RTSP video pipelines on a single plant PC</a></li>
+            <li><a href="edge-inference-optimisation.html">2 · Edge inference optimisation, quantisation and licensing traps</a></li>
+            <li><a href="industrial-counting-tracking-state-machines.html">3 · Industrial counting, tracking and cycle-time state machines</a></li>
+            <li><a href="industrial-ocr-manifest-utilisation.html">4 · Two-stage industrial OCR, manifest verification and privacy-safe utilisation</a></li>
+            <li><a href="visual-quality-anomaly-detection.html">5 · Automated visual quality inspection and anomaly detection</a></li>
+            <li aria-current="step"><strong>6 · Drishti AI case study: architecture, patents and unit-economics lessons</strong> <span class="ops-meta">you are here</span></li>
+          </ol>
+        </nav>
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Drishti AI proved that factory video can yield continuous cycle-time, line-balance and clip-traceability data — including clever object-free cycle detection (US 11,321,944) — while its cloud-upload, turnkey-hardware and human-labelling footprint teaches why leaner visual platforms must run 2D detectors and state machines on edge PCs and optimise for live cameras per engineer.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Compare hiring a film crew with a satellite truck to shoot and edit every workstation in a factory versus putting a small counter box next to the plant's existing CCTV switch. The film crew can break down fine hand movements ("picked up bolt, threaded bolt, torqued bolt"), which is genuinely impressive on repetitive manual assembly lines, yet shipping cameras, streaming high-bandwidth video to the cloud, and staffing human annotators makes every new station expensive. Most forging, conveyor and dispatch jobs do not need a film crew: a small edge detector plus a deterministic state machine (Lessons 1–5) delivers the shift count, cycle time and event clip at a fraction of the cost. Where the picture breaks: if a customer genuinely needs micro-step ergonomic breakdown of complex two-handed manual assembly, simple bounding-box zone gates will not see which sub-step took longer.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism &amp; public record</span><h2 class="ops-title">What Drishti AI built — and what its patents actually say</h2></div>
+          </div>
+          <p class="lesson-lead">Drishti Technologies, Inc. (acquired by Apple in a deal reported in September 2023) is one of the best-documented public case studies in industrial video analytics. Separating company-reported product descriptions, granted US patents, and illustrative engineering economics keeps the lessons honest.</p>
+          <ol class="lesson-steps">
+            <li><strong>Station-scoped products and cloud portal (company-reported).</strong> According to archived <code>drishti.com</code> product pages, Drishti sold station-by-station subscription software — <strong>Drishti Flow</strong> (continuous cycle time and productivity) and <strong>Drishti Trace</strong> (unit-level video traceability) — backed by a cloud portal. Customers received bundled turnkey overhead camera hardware and network software, and Drishti listed <em>"high bandwidth internet"</em> as a requirement for an ideal line so video data could be uploaded for analysis.</li>
+            <li><strong>Temporal action recognition vs 2D detector + state machine.</strong> Rather than counting objects crossing a zone, Drishti framed its core technology as <span class="term" data-def="Classifying ordered human or machine activities across sequences of consecutive video frames (e.g. 'pick part', 'thread bolt', 'tighten') rather than single-frame object boxes.">temporal action recognition</span> — decomposing repetitive manual assembly into ordered micro-steps and measuring each step's duration.</li>
+            <li><strong>Object-free cycle detection (US 11,321,944 B2, verified on Google Patents).</strong> Granted 3 May 2022 (filed 17 Oct 2019, Original Assignee: Drishti Technologies Inc; continuation US 11,615,359 granted 28 Mar 2023), this patent describes determining repeating cycle boundaries from <em>object properties and motion properties across consecutive frames without detecting constituent objects</em>. That makes cycle boundaries much more resilient to pose changes, partial occlusion, lighting shifts and cluttered backgrounds.</li>
+            <li><strong>Companion patents (verified).</strong> Granted Drishti patents also cover ML action-recognition traceability across video, thermal, IR or depth streams (<strong>US 10,890,898</strong>, granted Jan 2021), line-balancing recommendations comparing stations (<strong>US 11,054,811</strong>, granted Jul 2021), and real-time activity-space analysis (<strong>US 11,619,927</strong>, granted Apr 2023). Note that patent abstracts describe legal claims, not independently audited factory accuracy.</li>
+            <li><strong>The hidden cost trap: bandwidth, custom labelling and services.</strong> Alongside software, Drishti's archived site offered annotation services and Continuous Improvement Advisers (industrial engineers), and press coverage (FactorDaily, 2018) reported a large Bengaluru data-labelling workforce supporting model training. Secondary performance claims (such as a 7% productivity improvement at a proof of concept cited in a 2021 student summary) are not audited customer filings and should not be treated as independently verified benchmarks.</li>
+            <li><strong>The edge-first alternative and "live cameras per engineer".</strong> Moving inference onto an on-site PC (<a href="multi-stream-rtsp-pipelines.html">Lessons 1–2</a>) cuts compute and uplink costs by an order of magnitude, and pairing cheap 2D detectors with deterministic state machines (<a href="industrial-counting-tracking-state-machines.html">Lessons 3–5</a>) covers the vast majority of industrial counting, OCR and inspection jobs without per-station 3D action models. Once compute is ~₹200/cam/month, the metric that governs gross margin is <span class="term" data-def="How many deployed, active factory cameras one field/ML engineer can commission and maintain — the dominant driver of monthly cost per camera once edge compute is cheap.">live cameras per engineer</span>.</li>
+          </ol>
+
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+  subgraph CloudHeavy["Cloud + Custom Action Stack"]
+    direction TB
+    C1["Turnkey Cams + High-BW Uplink"] --> C2["Cloud GPU + 3D Action Models"]
+    C2 --> C3["Per-Station Labelling &amp; IE Services"]
+  end
+  subgraph EdgeFirst["Edge-First Reusable Stack"]
+    direction TB
+    E1["Existing NVR/RTSP + 1 Plant PC"] --> E2["2D ONNX Detector + State Machine"]
+    E2 --> E3["YAML Config + Event-Only VLM"]
+  end
+            </pre>
+          </figure>
+          <p class="lesson-caption">Two deployment philosophies. Adopt clip-linked traceability and object-free motion resilience; avoid continuous cloud video upload and bespoke per-station labelling wherever a config-driven edge state machine works.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" id="drishti-sim" aria-labelledby="drishti-sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Illustrative engineering cost model (not Drishti financials)</span><h2 class="ops-title" id="drishti-sim-title">Try it: compare edge, cloud GPU, VLM and "live cameras per engineer"</h2></div>
+          </div>
+          <p class="lesson-lead">Adjust deployment architecture, shifts per day, event-triggered VLM audits, and live cameras per engineer. Watch how quickly engineering headcount dwarfs hardware and GPU compute.</p>
+
+          <div class="ops-label">Presets</div>
+          <div class="ops-actions" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-btn ops-btn--secondary" data-dr-preset="services">Cloud GPU + 10 cams/eng</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-dr-preset="edge_early">Early edge + 25 cams/eng</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-dr-preset="edge_scale">Scaled edge + 120 cams/eng</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-dr-preset="cont_vlm">Continuous 1 FPS VLM</button>
+          </div>
+
+          <div class="ops-kpis lesson-kpis" id="drishti-kpis"></div>
+
+          <div class="ops-label" style="margin-top: var(--space-3)">Compute architecture &amp; shifts</div>
+          <div class="ops-actions" role="group" aria-label="Architecture and shifts" style="margin-bottom: var(--space-3)">
+            <button type="button" class="ops-chip" data-dr-arch="edge" aria-pressed="true">Edge PC + entry GPU</button>
+            <button type="button" class="ops-chip" data-dr-arch="cloud_gpu" aria-pressed="false">Cloud GPU streaming</button>
+            <button type="button" class="ops-chip" data-dr-arch="cont_vlm" aria-pressed="false">Continuous 1 FPS VLM</button>
+            <button type="button" class="ops-chip" data-dr-shifts="1" aria-pressed="false">1 shift (8 h)</button>
+            <button type="button" class="ops-chip" data-dr-shifts="2" aria-pressed="true">2 shifts (16 h)</button>
+            <button type="button" class="ops-chip" data-dr-shifts="3" aria-pressed="false">3 shifts (24 h)</button>
+            <button type="button" class="ops-chip" data-dr-vlm="true" aria-pressed="true">+ Event VLM (100/day)</button>
+          </div>
+
+          <label style="display:block; margin-bottom: var(--space-3)"><span class="ops-label">Operational leverage: <strong id="drishti-cpe-val">120 live cams / engineer</strong></span><input id="drishti-cpe" type="range" min="10" max="150" step="5" value="120" style="width:100%"></label>
+
+          <svg id="drishti-svg" viewBox="0 0 560 76" width="100%" role="img" aria-label="Monthly cost breakdown: compute versus engineering per camera"></svg>
+          <p class="lesson-readout" id="drishti-readout"></p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · Illustrative engineering cost model</span><h2 class="ops-title">Why compute is ₹205/cam/mo — and why people are 86–99% of the bill</h2></div>
+          </div>
+          <p>The numbers below are an <strong>illustrative engineering cost model</strong> from the downloadable Python script (using public cloud/electricity assumptions: a ₹72,000 plant PC + entry GPU amortised over 36 months across 12 cameras, 120 W at ₹8/kWh for 16 hr/day, cloud GPU at ₹49/hr + ₹6,000/mo uplink share, and public paid-tier VLM token pricing at $0.25/M input tokens × 70 tokens/frame × ₹86/$). They are <em>not</em> published Drishti financial figures.</p>
+          <div class="ops-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th>Architecture (16 hr/day, 12 cams)</th><th>Compute + net / cam / mo</th><th>Relative to edge</th></tr></thead>
+              <tbody>
+                <tr><td>Edge PC + entry GPU (36-mo amort + power)</td><td><strong>₹205.1</strong> (₹166.7 HW + ₹38.4 power)</td><td>1.0× (baseline)</td></tr>
+                <tr><td>+ Event-triggered VLM (100 events/day × 8 frames)</td><td><strong>+₹113.5</strong> (total ₹318.6)</td><td>22.9× cheaper than continuous VLM</td></tr>
+                <tr><td>Cloud GPU + continuous 24 Mbps uplink</td><td><strong>₹2,460.0</strong></td><td>12.0× edge</td></tr>
+                <tr><td>Continuous 1 FPS VLM API (input tokens only)</td><td><strong>₹2,600.6</strong></td><td>12.7× edge</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Now add an engineer at ₹150,000/month loaded cost. At <strong>10 live cameras per engineer</strong> (bespoke per-station labelling and hand-built pipelines), engineering adds <strong>₹15,000.0/cam/mo</strong> — <strong>98.7%</strong> of the ₹15,205.1 total. Standardising on one reusable, config-driven edge runtime (Lessons 1–5) so one engineer supports <strong>120 live cameras</strong> drops engineering to <strong>₹1,250.0/cam/mo</strong> (total <strong>₹1,455.1/cam/mo</strong>). In the script's Part 3, a 20-line object-free motion autocorrelation detector (illustrating the core principle of US 11,321,944) also recovers an exact <strong>12-frame (6.0 s)</strong> station cycle (<code>r = 0.768</code> vs neighbours <code>0.631</code> and <code>0.612</code>) even when a whole cycle is partially occluded.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Boundaries</span><h2 class="ops-title">Where the picture breaks</h2></div>
+          </div>
+          <div class="ops-banner ops-banner--warning">
+            <p><strong>1. Simple 2D zone gates cannot measure micro-step manual assembly.</strong> If a customer needs to know whether step 4 ("tighten left bracket") took 2.1 s longer than step 3 inside a cluttered manual bench, bounding-box counters are blind; temporal action recognition or wrist/tool pose tracking is genuinely required.</p>
+          </div>
+          <div class="ops-banner ops-banner--warning" style="margin-top: var(--space-3)">
+            <p><strong>2. Autocorrelation assumes roughly steady repetition.</strong> Object-free periodicity (like Part 3 of the script) excels on rhythmic manual stations or presses, but breaks down on irregular job-shop work with random waits — where explicit part-exit state machines (Lesson 3) are more reliable.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, standard library only, runs in under a second. It reproduces the illustrative per-camera monthly cost model, the live-cameras-per-engineer sensitivity table, and the object-free motion autocorrelation cycle detector.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/drishti-economics-exercise.py" download="drishti-economics-exercise.py">Download drishti-economics-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 drishti-economics-exercise.py</code> · stdlib only · &lt;1 s</span>
+          </div>
+          <ol class="lesson-practice">
+            <li><span class="ops-label">Task 1 · Verify</span><strong>Run the script and confirm the edge vs cloud cost multiple, engineering cost share at 10 vs 120 cams/eng, and peak autocorrelation lag.</strong>
+              <details><summary>What you should see</summary><p>Edge is <code>₹205.1/cam/mo</code> vs Cloud GPU <code>₹2,460.0</code> (<code>12.0x</code>) and continuous 1 FPS VLM <code>₹2,600.6</code> (<code>12.7x</code>); event VLM is <code>₹113.5</code> (<code>22.9x</code> cheaper than continuous). Engineering is <code>98.7%</code> of cost at 10 cams/eng (<code>₹15,205.1</code> total) vs <code>85.9%</code> at 120 cams/eng (<code>₹1,455.1</code> total). Autocorrelation peaks at lag <code>12</code> (<code>6.0 s</code>, <code>r = 0.768</code>).</p></details></li>
+            <li><span class="ops-label">Task 2 · 24/7 three-shift plant</span><strong>Change <code>16.0</code> hours/day to <code>24.0</code> hours/day in <code>unit_economics_model()</code> and re-run. Which architecture barely moves?</strong>
+              <details><summary>What you should see</summary><p>Edge PC amortisation is fixed regardless of shifts, so edge rises only by ₹19.2/cam/mo (power) to <code>₹224.3</code>. Cloud GPU and continuous VLM jump by 50% (to <code>₹3,440</code> and <code>₹3,901</code>), widening the edge advantage to ~15×–17×.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Check your judgement</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-prose">
+            <div class="lesson-think">
+              <h3 class="ops-heading">Your team cuts edge GPU compute cost per camera from ₹300/month down to ₹150/month, yet each new factory still takes two engineers three weeks of manual video labelling to deploy 10 cameras. Did gross margin meaningfully improve?</h3>
+              <div class="lesson-options">
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Saving ₹150/cam/month is barely 1% of the cost when engineering and labelling cost ₹15,000/cam/month at 10 cameras per engineer.">Yes, halving compute cost doubles product margin</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Once inference runs on an edge box, compute is ~₹200/cam/month while human setup and labelling dominate. Reusable config-driven pipelines and pre-labelling (lifting live cameras per engineer from 10 to 60–120) are what actually move margin.">No — engineering and labelling are &gt;95% of cost; lifting live cameras per engineer is the real lever</button>
+              </div>
+            </div>
+            <div class="lesson-think">
+              <h3 class="ops-heading">What is the key engineering insight inside Drishti's US 11,321,944 cycle-detection patent?</h3>
+              <div class="lesson-options">
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Right. Detecting cycle boundaries from motion and object properties across consecutive frames without needing to detect every constituent object keeps cycle measurement working even under partial occlusion and cluttered backgrounds.">Finding cycle boundaries from motion properties across frames without needing to detect every constituent object</button>
+                <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The patent is about temporal cycle detection from sensor streams, not video compression or H.264 ring buffers.">Compressing H.264 video into 60-second GOP ring buffers</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <div class="ops-actions">
+            <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on drishti-ai-visual-ops-case-study: designing a single YAML-configured multi-plant edge vision runtime so one engineer can support 100+ cameras">Config-driven edge runtime for 100+ cams/engineer</button>
+            <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on drishti-ai-visual-ops-case-study: comparing temporal action recognition architectures (SlowFast, VideoMAE, V-JEPA) against 2D detector + state machines">Temporal action recognition vs 2D state machines</button>
+          </div>
+        </section>
+
+        <!-- deep-dives -->
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">References</span><h2 class="ops-title">Sources</h2></div>
+          </div>
+          <ul>
+            <li>US Patent <a href="https://patents.google.com/patent/US11321944B2/en" target="_blank" rel="noopener">US 11,321,944 B2 — Cycle detection techniques</a> (Drishti Technologies, Inc., filed 17 Oct 2019, granted 3 May 2022; continuation US 11,615,359 granted 28 Mar 2023).</li>
+            <li>US Patents <a href="https://patents.google.com/patent/US10890898B2/en" target="_blank" rel="noopener">US 10,890,898</a> (Traceability systems and methods, 2021), <a href="https://patents.google.com/patent/US11054811B2/en" target="_blank" rel="noopener">US 11,054,811</a> (Line balancing, 2021), and <a href="https://patents.google.com/patent/US11619927B2/en" target="_blank" rel="noopener">US 11,619,927</a> (Activity-space analysis, 2023).</li>
+            <li>Archived public Drishti product and action-recognition pages (<code>drishti.com</code>, 2023 web archive — company-reported product descriptions).</li>
+          </ul>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="ops-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th>Term</th><th>Plain meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Temporal action recognition</strong></td><td>Classifying ordered human or machine steps across multi-frame video sequences rather than single-frame bounding boxes.</td></tr>
+              <tr><td><strong>Object-free cycle detection</strong></td><td>Extracting repeating cycle boundaries from motion properties across frames without detecting every tool or component (principle of US 11,321,944).</td></tr>
+              <tr><td><strong>Live cameras per engineer</strong></td><td>The number of active deployed cameras one engineer can support — the main driver of unit economics once inference runs on edge PCs.</td></tr>
+              <tr><td><strong>Event-triggered VLM</strong></td><td>Calling a vision-language model only on a short burst of flagged anomaly frames instead of continuously streaming every second of shift video.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="visual-quality-anomaly-detection.html">← Previous: 5 · Automated visual quality inspection and anomaly detection</a>
+          <span></span>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-12-18</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the Drishti AI visual ops case study lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/drishti-economics-sim.js"></script>
+</body>
+</html>

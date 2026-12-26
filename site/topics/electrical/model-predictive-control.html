@@ -35,7 +35,7 @@
       <header class="ops-page-header">
         <div class="ops-label">Electrical engineering · Lesson</div>
         <h1 class="ops-display">Model predictive control: steering by looking ahead</h1>
-        <div class="ops-meta">How a controller that plans the next half hour, obeys limits and then replans every minute beats PID on slow, constrained loops like furnace zones, and when it doesn't · About 14 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-meta">How a controller that plans the next half hour, obeys limits and then replans every minute beats PID on slow, constrained loops like furnace zones, and when it doesn't · About 18 min · Interactive · Worked example · Python practice set</div>
         <div class="ops-tags">
           <span class="ops-tag ops-cat-2">Electrical engineering</span>
           <span class="ops-tag">control</span>
@@ -191,7 +191,86 @@ flowchart TB
           <p><strong>Sample time.</strong> Small compared with the time constant, so the plan is detailed enough; here 1 minute against 20. Not so small that the horizon needs hundreds of steps.</p>
           <p><strong>Horizon N.</strong> Long enough to see the process settle after a move: dead time plus a few time constants is the usual guide. Too short and the controller is short-sighted (preset 3); longer costs computation but rarely hurts.</p>
           <p><strong>Move penalty λ and the number of moves.</strong> λ sets aggressiveness. Planning only a handful of moves (here 6, then held) keeps the QP small and the plan smooth.</p>
-          <p><strong>Limit weights.</strong> Hard for physics (valve 0–100%), soft with a large weight for quality limits. And the dial people forget: <strong>the model itself</strong>. Re-run step tests when the furnace changes (new burners, relined refractory). Most MPC that has gone bad in a plant has a stale model, not bad weights.</p>
+          <p><strong>Limit weights.</strong> Hard for physics (valve 0–100%), soft with a large weight for quality limits. And the dial people forget: <strong>the model itself</strong>. Re-run step tests when the furnace changes (new burners, relined refractory). Most MPC that has gone bad in a plant has a stale model, not bad weights. When you have more than one candidate, rank them the way the controller will use them: by <a href="#free-run-error">free-run error over the horizon</a>, not by one-step error.</p>
+        </section>
+
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Picking the model</span><h2 class="ops-title" id="free-run-error">Pick the controller's model by free-run error, not one-step error</h2></div>
+          </div>
+          <p class="lesson-lead">Inside a 30-minute plan, the controller does not get a fresh thermocouple reading at every future minute. It gets one measurement now, then asks the model "and then?" again and again, feeding each answer back in as the next starting point. Errors compound. A score that resets the model with the latest measurement after every single minute hides that, and can pick the wrong model.</p>
+          <p>That resetting score is <span class="term" data-def="At every minute, give the model the measured temperature and the heater move, predict only the next minute, then compare with the next measurement and reset. The model is put back on the real path after every step.">one-step-ahead error</span>. It often rewards a model that leans on the last reading — "the temperature will keep doing what it just did" — because a furnace zone barely moves in sixty seconds. The score that matches the controller is <span class="term" data-def="After a starting measurement, the model receives only the recorded heater moves and its own previous predictions. Each error becomes the next starting point, so mistakes compound over the horizon. Also called simulation error. Not the same as free response, which is what the model says if the heater stays put.">free-run error</span>, sometimes called simulation error: after the starting measurement, the model is on its own, with the heater moves as the only fresh input. This is not the same as the <em>free response</em> in the maths deep dive, which is what the model says if the heater stays put, still starting from the latest measurement.</p>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Checking your footing after every step, versus walking the next thirty metres with your eyes on a sketch you drew at the start. A rule that says "the next step is probably like the last one" is a good one-step guess on a slowly changing path, and a bad plan once you stop looking down. The picture breaks on a quiet stretch of path: if the heater barely moves, both tests look fine, because there is little error to compound.</p>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart TD
+  A[Latest measurement] -->|one-step| B[Predict the next minute and reset]
+  A -->|free-run| C[Predict, then feed that prediction back]
+  C --> D[Errors compound over the horizon]
+            </pre>
+          </figure>
+          <p><strong>A published check of the two rankings.</strong> Costa, Reges, Mendes and colleagues (2026) had to pick a network to put inside a predictive controller on a producing subsea pump. They ranked candidates in free run, and they tested whether one-step ranking would have led them elsewhere. In a 27-network benchmark, free-run error was a median 2.2 times the one-step error (interquartile range 1.9 to 2.5). More importantly, it reordered the models. A long short-term memory (LSTM) network was the most accurate one step ahead, at 1.34%, and the least accurate of the working models in free run, at 4.11%, behind each of four Echo State Networks, another kind of recurrent network (3.76% to 3.99%). Those figures are mean absolute percentage error on the worst measured channel, excluding vibration. The benchmark is separate from the authors' main selection table, so the absolute values are not compared with that table. Selecting on one-step accuracy would have placed in the controller the model that degrades fastest along the prediction horizon. All of that is in section 3.1.3 of the paper, checked against the full text.</p>
+          <p>A related finding from the same benchmark: across reservoir sizes of 300, 400 and 900, the median free-run error was essentially flat (3.68%, 3.70% and 3.66%), while one of eight training windows produced a divergent model in every configuration, with free-run errors between 55.6% and 90.7%. The window of data you train on mattered more than the size of the network. One-step accuracy did improve with size, from 1.89% to 1.57%, and that is precisely the gain that does not survive once the model is fed its own predictions.</p>
+
+          <div class="ops-banner ops-banner--warning">
+            <p>The furnace numbers in the exercise below are from this lesson's made-up, noiseless zone. They are there to show a ranking change you can rerun, not as a measurement from a plant. The 2.2× factor and the LSTM figures above are from the paper, on a real pump.</p>
+          </div>
+
+          <div class="lesson-widget" aria-labelledby="fr-sim-title" style="margin-top: var(--space-6)">
+            <div class="ops-section__header">
+              <div><span class="ops-label">Interactive · Same zone, open-loop step test</span><h2 class="ops-title" id="fr-sim-title">Try it: two ways of ranking five models</h2></div>
+            </div>
+            <p class="lesson-lead">The zone is the one in the widget above (gain 12 °C per percent, time constant 20 min, dead time 3 min), but the heater now follows a recorded step test: it sits at the 820 °C steady value, steps to 80%, returns, drops to 50%, then rises to 90%. That is the sort of record you would use to choose a model before putting it in the controller. Each model is scored two ways over the whole 240 minutes: mean absolute error one step ahead, and mean absolute error over every 30-minute free-run, the widget's default horizon. The chart shows one of those 30-minute windows, so you can see the errors compound. The table is the official ranking.</p>
+            <div class="ops-actions" role="group" aria-label="Free-run window presets">
+              <button type="button" class="ops-chip" data-fr-preset="step" aria-pressed="true">1 · During the first rise</button>
+              <button type="button" class="ops-chip" data-fr-preset="quiet">2 · From rest, through the first step</button>
+              <button type="button" class="ops-chip" data-fr-preset="cut">3 · After the cut to 50%</button>
+            </div>
+            <canvas class="lesson-chart" id="fr-chart" role="img" aria-label="Measured zone temperature and each model's 30-minute free-run from a chosen start minute"></canvas>
+            <div class="lesson-readout" id="fr-readout" aria-live="polite"></div>
+            <div class="ops-kpis lesson-kpis" id="fr-kpis"></div>
+            <div class="lesson-table-wrap" style="margin-top: var(--space-4)">
+              <table class="ops-table" id="fr-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Model</th>
+                    <th scope="col" class="num">One-step, °C (rank)</th>
+                    <th scope="col" class="num">30-min free-run, °C (rank)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-fr-row="slope"><td>Keep last slope</td><td class="num">0.39 (2)</td><td class="num">46.63 (4)</td></tr>
+                  <tr data-fr-row="dead5"><td>Dead time 5 min</td><td class="num">0.41 (3)</td><td class="num">4.17 (2)</td></tr>
+                  <tr data-fr-row="tau40"><td>Time constant 40 min</td><td class="num">1.93 (4)</td><td class="num">23.95 (3)</td></tr>
+                  <tr data-fr-row="hold"><td>Hold last temperature</td><td class="num">3.91 (5)</td><td class="num">60.45 (5)</td></tr>
+                  <tr data-fr-row="matched"><td>Matched zone model</td><td class="num">0.00 (1)</td><td class="num">0.00 (1)</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>The matched zone model uses the plant's own three numbers, so on this noiseless record it is exact and wins both tests. That is the uninteresting case. Among the other four, one-step picks "keep last slope". Free-run picks "dead time 5 min" — two minutes too long, but a model that still knows the heater matters — and "keep last slope" falls to fourth. One-step could barely tell those two apart (0.39 °C against 0.41 °C); over 30 minutes the gap is 46.63 °C against 4.17 °C.</p>
+            <p>Try the presets in order. Preset 1 starts mid-rise, so "keep last slope" continues in a straight line and flies off. Preset 2 starts at rest, when the last increment is zero: every model sits on the measurement until the heater steps, then "keep last slope" stays put. A validation record that never moves the input would have stopped before that and missed the trap.</p>
+          </div>
+
+          <div class="ops-inset" style="margin-top: var(--space-6)">
+            <div class="ops-label">From historical data to a closed loop, slowly</div>
+            <p>The same paper took the pump controller to the field in six campaigns over eighteen months, not in one jump. July 2024: open-loop step tests, and a check that the data link worked. August 2024: the model and its optimiser ran on the platform to prove they finished in time, without yet asking the well to follow them. December 2024: the controller was connected through the plant's existing protection layer, which kept the authority to override it. March 2025: a retrained model was checked on the well. October–November 2025: the moves were tightened at higher targets; the standard deviation of the frequency command fell from 0.14 Hz to 0.06 Hz. 17 December 2025: a same-day production test.</p>
+            <p>That is the same idea as first watching and timing the model, then allowing it to write setpoints under supervision and protection, then tightening a closed loop. The paper reports the six campaigns above, not those three labels.</p>
+            <p>The test's 6.2% production figure is a gain in <em>estimated</em> flow, not a metered one. The well has no flow meter. The authors compared a same-day estimate at the new operating point (average 457.75 m<sup>3</sup>/d, near 57 Hz) with the same map's estimate of the historical 55 Hz baseline, reproduced that day (430.94 m<sup>3</sup>/d). The comparison is internally consistent, and it is still an estimate.</p>
+          </div>
+
+          <div class="lesson-think" style="margin-top: var(--space-6)">
+            <h3 class="ops-heading">You compared the four imperfect models of the furnace zone. "Keep last slope" had the lowest one-step error. Your MPC looks 30 minutes ahead. Which model do you put in the controller?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="One-step accuracy is the wrong test for a model that will be rolled out over a horizon. Keep last slope was best one step ahead because a zone barely moves in one minute, and worst but one in free run once those predictions were fed back. That is the same trap that would have selected the LSTM in the pump study.">Keep last slope, because it won on one-step error</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The controller will feed the model its own predictions for 30 minutes, so the right score is the 30-minute free-run error. That picks the slightly-wrong-dead-time model (4.17 °C) over keep last slope (46.63 °C), even though one-step could barely tell them apart.">The one with the lowest 30-minute free-run error</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Averaging a score that resets every minute with a score that compounds over the horizon dilutes the test that matches how the controller uses the model. Rank on free-run error; report one-step error only to show how far it would have misled you.">Average the two rankings and pick the compromise</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
         </section>
 
         <section class="ops-section lesson-prose">
@@ -282,7 +361,7 @@ flowchart TB
           <div class="ops-section__header">
             <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
           </div>
-          <p class="lesson-lead">One file, only <code>numpy</code>. It is the widget's furnace zone, PI loop and MPC (solved with a small accelerated projected-gradient QP solver, so you can read every line), plus the hand example above.</p>
+          <p class="lesson-lead">One file, only <code>numpy</code>. It is the widget's furnace zone, PI loop and MPC (solved with a small accelerated projected-gradient QP solver, so you can read every line), plus the hand example above. Part 2 ranks five models of the same zone by one-step and 30-minute free-run error on the open-loop step test.</p>
           <div class="ops-actions" style="margin-bottom: var(--space-4)">
             <a class="ops-btn ops-btn--secondary" href="../../assets/mpc-exercise.py" download="mpc-exercise.py">Download mpc-exercise.py</a>
             <span class="ops-meta">Run <code>python3 mpc-exercise.py</code> · about 5 seconds</span>
@@ -301,6 +380,20 @@ flowchart TB
             </table>
           </div>
           <p>The widget runs the same algorithm in JavaScript and shows the same numbers.</p>
+          <p>Part 2 of the same script, on the open-loop step test (mean absolute error in °C; ranks over all five models):</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Model</th><th scope="col" class="num">One-step, °C (rank)</th><th scope="col" class="num">30-min free-run, °C (rank)</th></tr></thead>
+              <tbody>
+                <tr><td>Keep last slope</td><td class="num">0.39 (2)</td><td class="num">46.63 (4)</td></tr>
+                <tr><td>Dead time 5 min</td><td class="num">0.41 (3)</td><td class="num">4.17 (2)</td></tr>
+                <tr><td>Time constant 40 min</td><td class="num">1.93 (4)</td><td class="num">23.95 (3)</td></tr>
+                <tr><td>Hold last temperature</td><td class="num">3.91 (5)</td><td class="num">60.45 (5)</td></tr>
+                <tr><td>Matched zone model</td><td class="num">0.00 (1)</td><td class="num">0.00 (1)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Among the four imperfect models, one-step picks "keep last slope" and free-run picks "dead time 5 min". The ranking widget computes the same table in the browser.</p>
           <ol class="lesson-tasks">
             <li><span class="ops-label">Task 1 · Read</span><strong>Find the receding horizon.</strong> In <code>MPC.step</code>, which line throws away all but the first move, and which line reuses the rest as a starting guess?
               <details><summary>Answer</summary><p><code>return float(u[0])</code> applies only the first move. <code>np.r_[self.warm[1:], self.warm[-1]]</code> shifts last minute's plan by one step and uses it as the next starting point ("warm start"), which is why 250 solver iterations are plenty.</p></details></li>
@@ -314,6 +407,8 @@ flowchart TB
               <details><summary>Answer</summary><p>Δu* = 15.73% (predicted T<sub>2</sub> 855.9 °C) and 6.27% (834.3 °C). A zero move penalty overshoots the 2-minute target because it tries to make both minutes as close as possible to 850 °C and minute 1 is far behind.</p></details></li>
             <li><span class="ops-label">Task 6 · Build</span><strong>Add a rate limit.</strong> Real burners can't jump: limit each move to ±5% per minute. Add the projection in the solver loop.
               <details><summary>Check yourself</summary><p>A simple way: after the bound clip, walk along the plan and clip each u<sub>j</sub> to [u<sub>j−1</sub> − 5, u<sub>j−1</sub> + 5] (a heuristic projection, fine for practice). Settle time gets longer; minutes over the cap should stay at 0. A production QP solver would treat it as a proper linear constraint.</p></details></li>
+            <li><span class="ops-label">Task 7 · Rank models</span><strong>Confirm Part 2, then call <code>rank_models(H=5)</code>.</strong> Among the four imperfect models, does the one-step versus free-run ranking still flip at a 5-minute horizon?
+              <details><summary>What you should see</summary><p>The printed 30-minute table should match the one above. At H = 5, among the four imperfect models, one-step still picks "keep last slope" (0.39 °C) and free-run still picks "dead time 5 min" (1.16 °C, against 2.64 °C for the slope model). The flip between those two survives even a short horizon. "Time constant 40 min" stays worse than the slope model on both tests at 5 minutes (1.93 °C one-step, 5.62 °C free-run). The longer 30-minute horizon is what lets that slower model overtake "keep last slope" as well (23.95 °C against 46.63 °C).</p></details></li>
           </ol>
         </section>
 
@@ -329,6 +424,8 @@ flowchart TB
               <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the model predictive control lesson: economic MPC and fuel cost">Copy prompt</button></li>
             <li><span>How to identify the model: step tests, FOPDT fits and when to redo them</span>
               <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the model predictive control lesson: step tests and model identification">Copy prompt</button></li>
+            <li><span>Free-run versus one-step error when the model is a neural network rather than a first-order fit</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the model predictive control lesson: free-run versus one-step model error for neural network predictors">Copy prompt</button></li>
           </ul>
         </section>
 
@@ -359,6 +456,7 @@ flowchart TB
             <li><a href="https://sites.engineering.ucsb.edu/~jbraw/mpc/">Rawlings, Mayne &amp; Diehl, Model Predictive Control: Theory, Computation, and Design</a>. The standard textbook; the authors host a free PDF.</li>
             <li><a href="https://doi.org/10.1007/s12532-020-00179-2">Stellato et al., OSQP: an operator splitting solver for quadratic programs, Mathematical Programming Computation 12(4):637–672 (2020)</a>.</li>
             <li><a href="https://doi.org/10.1016/j.conengprac.2012.11.012">Steinboeck, Wild &amp; Kugi, Nonlinear model predictive control of a continuous slab reheating furnace, Control Engineering Practice 21(4):495–508 (2013)</a>. A furnace example; cited here as an application, not for specific results.</li>
+            <li><a href="https://arxiv.org/abs/2611.39568">Costa, Reges, Mendes et al., Data-driven multi-rate predictive control with echo state networks for safe production maximisation of a subsea electrical submersible pump, arXiv:2611.39568 (2026)</a>. The source for the free-run versus one-step ranking (section 3.1.3) and the six field campaigns (section 3.3.1 and Table 5). The 6.2% production figure is a same-day gain in estimated flow; the well has no flow meter (section 3.3.3). Figures were checked against the full text of v1.</li>
           </ul>
         </section>
 
@@ -373,6 +471,8 @@ flowchart TB
               <tr><td><strong>Time constant</strong></td><td>Time to cover about 63% of a step change.</td></tr>
               <tr><td><strong>Dead time</strong></td><td>Delay before an input change shows in the output.</td></tr>
               <tr><td><strong>Prediction model</strong></td><td>Equations that forecast the output for any future input plan.</td></tr>
+              <tr><td><strong>One-step-ahead error</strong></td><td>Error when the model is reset with the latest measurement after every single step.</td></tr>
+              <tr><td><strong>Free-run error</strong></td><td>Error when the model is fed its own predictions and only the recorded inputs; also called simulation error.</td></tr>
               <tr><td><strong>Prediction horizon</strong></td><td>How many steps ahead the controller predicts.</td></tr>
               <tr><td><strong>Cost</strong></td><td>One number scoring a plan; MPC picks the lowest.</td></tr>
               <tr><td><strong>Move penalty λ</strong></td><td>Charge for each input change; the main aggressiveness dial.</td></tr>
@@ -538,6 +638,117 @@ flowchart TB
   window.addEventListener("resize", schedule);
   document.fonts.ready.then(run);
   document.querySelector('[data-mpc-preset="tight"]').click();
+})();
+</script>
+<script>
+(function () {
+  const PRESETS = { step: 14, quiet: 0, cut: 120 };
+  const COLORS = { slope: "--critical", dead5: "--accent-500", tau40: "--cat-2", hold: "--chart-muted", matched: "--success" };
+  const t = window.Learning.token;
+  const chart = document.getElementById("fr-chart");
+  const ranked = MpcSim.rankModels(30);
+  const EXPECTED = { slope: [0.39, 46.63, 2, 4], dead5: [0.41, 4.17, 3, 2], tau40: [1.93, 23.95, 4, 3], hold: [3.91, 60.45, 5, 5], matched: [0.00, 0.00, 1, 1] };
+  let start = PRESETS.step;
+
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function tag(kind, word) { const s = el("span", "ops-tag ops-tag--" + kind); s.append(el("span", "ops-dot"), word); return s; }
+  function frame(canvas, ratio, maxH) {
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = Math.round(Math.max(maxH * 0.6, Math.min(maxH, w * ratio)));
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + "px";
+    const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    ctx.font = `400 12px ${t("--font-sans")}`;
+    return { ctx, w, h };
+  }
+  function path(ctx, arr, x, y, color, width, dash, x0) {
+    ctx.strokeStyle = t(color); ctx.lineWidth = width; ctx.lineJoin = "round"; ctx.setLineDash(dash || []);
+    ctx.beginPath(); arr.forEach((v, i) => (i ? ctx.lineTo(x(i + (x0 || 0)), y(v)) : ctx.moveTo(x(i + (x0 || 0)), y(v)))); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function legend(ctx, items, x0, y0, w) {
+    let x = x0, y = y0;
+    items.forEach(([label, color, dash]) => {
+      const lw = 18 + 6 + ctx.measureText(label).width + 14;
+      if (x + lw > w) { x = x0; y += 16; }
+      ctx.strokeStyle = t(color); ctx.lineWidth = 2; ctx.setLineDash(dash || []);
+      ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 18, y - 4); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = t("--text-secondary"); ctx.fillText(label, x + 24, y);
+      x += lw;
+    });
+    return y;
+  }
+
+  // Confirm the static table matches the live ranking.
+  const mismatches = [];
+  ranked.rows.forEach((r) => {
+    const exp = EXPECTED[r.id];
+    const got = [r.oneStep, r.freeRun, r.rankOne, r.rankFree];
+    if (Math.abs(got[0] - exp[0]) > 0.005 || Math.abs(got[1] - exp[1]) > 0.005 || got[2] !== exp[2] || got[3] !== exp[3]) {
+      mismatches.push(r.id + " " + got.join(","));
+    }
+  });
+
+  function draw() {
+    const { rec, rows, H } = ranked;
+    const Hloc = Math.min(H, rec.steps - 1 - start);
+    const { ctx, w, h } = frame(chart, 0.45, 300);
+    const pad = { l: 48, r: 8, t: 8, b: 26 };
+    const items = [["Measured", "--text-primary"]].concat(rows.map((r) => [r.label, COLORS[r.id], r.id === "matched" ? [3, 3] : undefined]));
+    pad.t = legend(ctx, items, pad.l, 16, w - pad.r) + 10;
+    const preds = {};
+    rows.forEach((r) => { preds[r.id] = r.model.freeFrom(rec, start, Hloc); });
+    const windowT = rec.T.slice(start, start + Hloc + 1);
+    const all = windowT.concat(...Object.values(preds));
+    let lo = Math.min(...all), hi = Math.max(...all);
+    if (!(hi > lo)) { lo -= 1; hi += 1; }
+    const padY = Math.max(2, (hi - lo) * 0.12);
+    lo -= padY; hi += padY;
+    const x = (i) => pad.l + (i / H) * (w - pad.l - pad.r); // 30-min axis, even if this window is shorter
+    const y = (v) => pad.t + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (h - pad.t - pad.b);
+    ctx.strokeStyle = t("--border"); ctx.lineWidth = 1; ctx.fillStyle = t("--text-muted");
+    const span = hi - lo;
+    const stepV = span > 80 ? 20 : span > 30 ? 10 : span > 10 ? 5 : 1;
+    const startTick = Math.ceil(lo / stepV) * stepV;
+    for (let v = startTick; v <= hi; v += stepV) { ctx.beginPath(); ctx.moveTo(pad.l, y(v) + 0.5); ctx.lineTo(w - pad.r, y(v) + 0.5); ctx.stroke(); ctx.fillText(v.toFixed(0) + "°", 4, y(v) + 4); }
+    for (let s = 0; s <= H; s += 10) ctx.fillText((start + s) + (s === 0 ? " min" : ""), Math.min(x(s), w - 28) - (s ? 8 : 0), h - 6);
+    // measured over the 30-min window (or what's left)
+    path(ctx, windowT, x, y, "--text-primary", 2.5);
+    rows.forEach((r) => path(ctx, preds[r.id], x, y, COLORS[r.id], r.id === "matched" ? 1.5 : 2, r.id === "matched" ? [3, 3] : []));
+
+    const slope = rows.find((r) => r.id === "slope");
+    const dead = rows.find((r) => r.id === "dead5");
+    const text = ` Over the whole 240-minute record, one-step picks "keep last slope" among the imperfect models (${slope.oneStep.toFixed(2)} °C). Free-run over 30 minutes picks "dead time 5 min" (${dead.freeRun.toFixed(2)} °C), and the slope model falls to ${slope.freeRun.toFixed(2)} °C. The chart is the free-run that starts at minute ${start}.`;
+    const kind = start === 0 ? "warning" : "success";
+    const word = start === 0 ? "They agree, until the heater moves" : "Rankings disagree";
+    document.getElementById("fr-readout").replaceChildren(tag(kind, word), el("span", "", text));
+    const kpis = document.getElementById("fr-kpis");
+    kpis.replaceChildren();
+    function kpi(label, value, meta, k, w) {
+      const n = el("div", "ops-kpi"); n.append(el("div", "ops-label", label), el("div", "ops-kpi__value", value));
+      const m = el("div", "ops-meta"); if (k) m.append(tag(k, w), " "); m.append(meta); n.append(m); return n;
+    }
+    // window MAE for the displayed free-run
+    function windowMae(pred) {
+      let s = 0, c = 0;
+      for (let i = 1; i < pred.length; i++) { s += Math.abs(pred[i] - rec.T[start + i]); c++; }
+      return c ? s / c : 0;
+    }
+    kpis.append(
+      kpi("This window, slope", windowMae(preds.slope).toFixed(1) + " °C", "30-min free-run MAE from min " + start, "warning", "Feeds itself"),
+      kpi("This window, dead time 5", windowMae(preds.dead5).toFixed(1) + " °C", "same start and horizon", "success", "Still tracks"),
+      kpi("Whole-record one-step", slope.oneStep.toFixed(2) + " / " + dead.oneStep.toFixed(2) + " °C", "Slope / dead time 5 min"),
+      kpi("Whole-record free-run", slope.freeRun.toFixed(2) + " / " + dead.freeRun.toFixed(2) + " °C", "Slope / dead time 5 min")
+    );
+    if (mismatches.length) {
+      document.getElementById("fr-readout").append(el("span", "", " Table mismatch: " + mismatches.join("; ")));
+    }
+  }
+
+  document.querySelectorAll("[data-fr-preset]").forEach((c) => c.addEventListener("click", () => {
+    start = PRESETS[c.dataset.frPreset];
+    document.querySelectorAll("[data-fr-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === c)));
+    draw();
+  }));
+  window.addEventListener("resize", draw);
+  document.fonts.ready.then(draw);
 })();
 </script>
 </body>
