@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Hardness and case-depth soft sensors from physics descriptors · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="manufacturing/hardness-soft-sensor-quench-temper">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=manufacturing">Manufacturing</a><span class="sep">/</span>
+      <span aria-current="page">Hardness and case-depth soft sensors</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">Manufacturing · Lesson</div>
+        <h1 class="ops-display">Soft sensors for heat treatment: predicting hardness and case depth from physics descriptors (DI, P and √(Dt))</h1>
+        <div class="ops-meta">How the core of a thick part ends up softer (Grossmann DI from a mill certificate, Jominy, quench severity, the mass effect), how time and temperature trade in tempering (Hollomon–Jaffe), then the same trick for carburised case depth: Arrhenius diffusivity, the diffusion length √(Dt) and why it should be integrated along the real furnace trace. Two open papers checked against their own tables, an honest look at what a score on augmented data proves, and how to validate a case-depth sensor on plant data · About 4.5 h with the practice set · Two interactives · Worked examples · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-4">Manufacturing</span>
+          <span class="ops-tag">heat treatment</span>
+          <span class="ops-tag">soft sensor</span>
+          <span class="ops-tag">hardenability</span>
+          <span class="ops-tag">tempering</span>
+          <span class="ops-tag">carburising</span>
+          <span class="ops-tag">case depth</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">How hard a quenched-and-tempered part ends up is set by three things in a chain: whether each point in the part cooled fast enough to dodge the soft transformations (set by the heat's chemistry, the section size and the quench), how much carbon is there to make the martensite hard, and how much the temper softened it (time and temperature folded into one number). A soft sensor that keeps this chain in its structure can use a mill certificate and furnace logs to predict hardness before the test. The same idea works for carburised case depth: build one physics descriptor for each property (DI for hardenability, P for tempering, the diffusion length √(Dt) for case depth) and a handful of lab samples can calibrate a soft sensor. It is only trustworthy inside the chemistry, sizes and furnace behaviour it was checked on, and a score measured on synthetic, physics-augmented data says little about that.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Think of setting jelly by plunging a warm mould into iced water. A thin mould sets firm all the way through. A big one sets at the skin while the middle is still cooling slowly and stays runny. Some jelly recipes set quicker than others, so a "fast-setting" mix gets a big mould to set through. Steel works the same way, with one twist: the "set" (martensite) only forms if the cooling outruns the soft structures that want to form first, and adding manganese or chromium slows those soft structures down. The analogy breaks at the temper: jelly has no equivalent of reheating to trade hardness for toughness.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">A fastener plant oil-quenches and tempers medium-carbon steel bar. Hardness is checked on a sample from each lot after the fact, and tensile strength is checked even less often, because the test destroys the part. Can you predict both from what is already known before the furnace door opens?</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Start hot: the steel is austenite.</strong> Above roughly 800 °C, plain medium-carbon steel becomes <span class="term" data-def="The high-temperature form of iron (face-centred cubic) that can dissolve the steel's carbon. Everything that happens on quenching starts from it.">austenite</span>, with the carbon dissolved evenly. The paper used in this lesson measured the upper transformation temperature of its two SAE 1038 heats at 797 °C and 791 °C with a dilatometer, so austenitising sits safely above that. On cooling, austenite has to turn into something else, and what it turns into depends on how fast it cools.</li>
+            <li><span class="ops-label">Step 2</span><strong>A race between cooling and the soft structures.</strong> If cooling is slow, carbon has time to move, and the austenite turns into <span class="term" data-def="Soft, ductile structures that form when carbon atoms have time to diffuse: ferrite is nearly pure iron; pearlite is layers of ferrite and iron carbide.">ferrite and pearlite</span>, or into <span class="term" data-def="A structure of fine carbide and ferrite that forms at intermediate cooling rates or temperatures. Harder than pearlite, softer than martensite.">bainite</span> at medium rates. These need time, and the time they need is shortest at one temperature, the "nose" of the transformation curve. Cool past the nose fast enough and the carbon is trapped: the iron lattice shears into <span class="term" data-def="A hard, strained structure that forms without carbon diffusion when austenite is cooled fast enough. Its hardness rises steeply with carbon content.">martensite</span>. The paper's Jominy specimens show exactly this sequence: martensite near the quenched end, bainite further away, then pearlite with ferrite at the grain boundaries.</li>
+            <li><span class="ops-label">Step 3</span><strong>Hardness and hardenability are different things.</strong> <em>Hardness</em> of fully martensitic steel is set mostly by carbon: the two heats here reach 56 and 58 HRC at the quenched end of their Jominy bars. <span class="term" data-def="How deep, or in how thick a section, a steel can be hardened by a given quench. Mostly set by alloying elements and austenite grain size, which slow down the soft transformations.">Hardenability</span> is how far into the part you can get martensite. It is set mostly by manganese, chromium, molybdenum and the other alloying elements, plus grain size, because they slow the soft transformations down and so move the nose to longer times. A plain-carbon steel can be very hard at the surface and soft a few millimetres in.</li>
+            <li><span class="ops-label">Step 4</span><strong>One number for hardenability: the ideal critical diameter.</strong> Grossmann defined the <span class="term" data-def="DI: the diameter of round bar of a given steel that would have 50% martensite at its centre if its surface were cooled to the quench temperature instantly (an infinitely severe quench). A property of the steel, not the quench.">ideal critical diameter</span> DI as the bar diameter that ends up 50% martensite at the centre under a perfect quench. ASTM A255 computes it from chemistry: a carbon factor (for grain size 7) multiplied by one factor per alloying element. It also describes the <span class="term" data-def="A standard bar (1 in. diameter) is austenitised and quenched by a water jet on one end only. Hardness is then read along its length: each distance corresponds to a slower cooling rate.">Jominy end-quench test</span>, which measures the same property directly: one bar, cooled hard at one end, read for hardness every 1/16 in. along its length.</li>
+            <li><span class="ops-label">Step 5</span><strong>Real quenches are not perfect: the mass effect.</strong> Oil pulls heat from the surface at a finite rate, measured by Grossmann's <span class="term" data-def="H = h / 2k: the surface heat-transfer coefficient divided by twice the steel's thermal conductivity, in inverse inches. Historical values with no agitation: oil about 0.25–0.30, water about 0.9–1.0, brine about 2.0 (as tabulated by MacKenzie).">quench severity</span> H. Heat from the centre also has to conduct out through the steel. The bigger the bar, the slower the core cools. So the <span class="term" data-def="The largest bar diameter that still gets 50% martensite at its centre in a particular, real quench. Always smaller than DI.">critical diameter</span> in a real quench is smaller than DI, and a 25 mm part is softer at the core than a 3 mm test coupon of the same heat. That is the <span class="term" data-def="The drop in as-quenched hardness, especially at the core, as section size increases, because thicker sections cool more slowly.">mass effect</span>.</li>
+            <li><span class="ops-label">Step 6</span><strong>Tempering trades hardness for toughness, and time trades for temperature.</strong> As-quenched martensite is hard but brittle. Reheating it to 200–650 °C lets carbon form carbides and the lattice relax. Because that is a diffusion process, a longer time at a lower temperature can do the same work as a short time at a higher one. Hollomon and Jaffe folded both into one <span class="term" data-def="P = T (C + log10 t): T is temperature in kelvin, t is time in hours, C is a constant near 20 for many steels. Equal P gives roughly equal tempered hardness for the same starting structure.">tempering parameter</span> P = T(C + log<sub>10</sub> t), with T in kelvin and t in hours. In the paper's data for the richer heat, hardness fell from 58 HRC as quenched to 24 HRC after 2 h at 600 °C, while elongation rose from 2.8% to 24.6%.</li>
+            <li><span class="ops-label">Step 7</span><strong>Put the chain into a soft sensor.</strong> A <span class="term" data-def="A model that estimates a quantity you cannot measure online (here, hardness and strength after heat treatment) from quantities you can. Also called a virtual sensor; when the target is a quality result, virtual metrology.">soft sensor</span> for hardness takes the heat's chemistry from the <span class="term" data-def="The certificate a steel mill issues for each heat (melt), listing its chemical analysis and often hardenability, grain size and mechanical test results.">mill certificate</span>, the section size, the quench conditions and the temper recipe, and predicts hardness at a stated location. The physics suggests the inputs should not be raw element percentages but <span class="term" data-def="An input built from physical understanding that compresses several raw variables into the quantity that actually drives the result, for example DI for chemistry or P for time and temperature.">descriptors</span>: DI for chemistry, P for the temper, diameter and H for the cooling. Whether that helps depends on how the model uses them, as the practice set shows. The second half of this lesson applies the same idea to carburised case depth.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">From mill certificate to final hardness</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    CH["Chemistry"] --> DI["DI"]
+    SZ["Section size"] --> CR["Cooling at depth"]
+    Q["Quench H"] --> CR
+    DI --> M["Martensite share"]
+    CR --> M
+    M --> HQ["As-quenched hardness"]
+    TP["Temper P"] --> HT["Final hardness"]
+    HQ --> HT
+    class HT accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">Chemistry decides how slowly the steel can cool and still harden (DI). Section size and quench decide how slowly each point actually cools. Together they set how much martensite forms at that point; carbon sets how hard that martensite is; the temper then softens it by an amount set by P.</p>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    MC["Mill certificate"] --> F["Descriptors"]
+    FL["Furnace and quench logs"] --> F
+    F --> SS["Soft sensor"]
+    SS --> PR["Predicted hardness"]
+    PR --> CK["Sampled hardness test"]
+    CK -. "few labels" .-> SS
+    class PR accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">What a plant actually has: one chemistry per heat, logs per load, and a few destructive or sampled checks per lot. The labels come back slowly and sparsely, which is why model structure matters more than model size.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Educational model</span><h2 class="ops-title" id="sim-title">Try it: chemistry, section, quench and temper</h2></div>
+          </div>
+          <p class="lesson-lead">Top chart: hardness from the surface (left) to the core (right) of a round bar, as quenched (dashed) and after tempering (blue). Bottom chart: the same heat's Jominy curve, with the readings the paper quotes for its two heats. The readout compares a simple soft sensor, fitted on a training range, with the model's own answer. Try the presets in order.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-hs-preset="leanc">1 · Lean heat, 6 mm bolt</button>
+            <button type="button" class="ops-chip" data-hs-preset="richc">2 · Richer heat, 6 mm</button>
+            <button type="button" class="ops-chip" data-hs-preset="coupon">3 · Richer heat, 3 mm coupon</button>
+            <button type="button" class="ops-chip" data-hs-preset="part25">4 · Richer heat, 25 mm part</button>
+            <button type="button" class="ops-chip" data-hs-preset="water">5 · 25 mm in still water</button>
+            <button type="button" class="ops-chip" data-hs-preset="tired">6 · Tired quench, H 0.3</button>
+            <button type="button" class="ops-chip" data-hs-preset="eqP">7 · Same P: 525 °C, 28 min</button>
+            <button type="button" class="ops-chip" data-hs-preset="out">8 · Heat outside the training range</button>
+          </div>
+          <canvas class="lesson-chart" id="hs-chart" role="img" aria-label="Hardness from the surface to the core of a round bar, as quenched and after tempering"></canvas>
+          <canvas class="lesson-chart" id="hs-jominy" role="img" aria-label="Jominy end-quench hardness against distance for the chosen heat, with readings quoted in the paper"></canvas>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="hs-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="hs-kpis"></div>
+          <div class="lesson-slider"><label for="hs-C">Carbon</label><input id="hs-C" type="range" min="0.30" max="0.45" step="0.01" value="0.35"><output for="hs-C" id="hs-C-out"></output></div>
+          <div class="lesson-slider"><label for="hs-Mn">Manganese</label><input id="hs-Mn" type="range" min="0.50" max="1.00" step="0.01" value="0.70"><output for="hs-Mn" id="hs-Mn-out"></output></div>
+          <div class="lesson-slider"><label for="hs-Cr">Residual chromium</label><input id="hs-Cr" type="range" min="0" max="0.30" step="0.01" value="0"><output for="hs-Cr" id="hs-Cr-out"></output></div>
+          <div class="lesson-slider"><label for="hs-D">Bar diameter</label><input id="hs-D" type="range" min="2" max="40" step="1" value="6"><output for="hs-D" id="hs-D-out"></output></div>
+          <div class="lesson-slider"><label for="hs-H">Quench severity</label><input id="hs-H" type="range" min="0.2" max="1.5" step="0.05" value="0.5"><output for="hs-H" id="hs-H-out"></output></div>
+          <div class="lesson-slider"><label for="hs-T">Temper temperature</label><input id="hs-T" type="range" min="200" max="650" step="5" value="500"><output for="hs-T" id="hs-T-out"></output></div>
+          <div class="lesson-slider"><label for="hs-t">Temper time</label><input id="hs-t" type="range" min="0" max="100" step="1" value="65"><output for="hs-t" id="hs-t-out"></output></div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show (numbers from the model, checked in node and in the practice script)</div>
+            <ul>
+              <li><strong>1 · Lean heat (0.35 C, 0.70 Mn), 6 mm, oil H 0.5:</strong> DI 18.5 mm by the A255 factors. Only 46% martensite at the core; 37.8 HRC as quenched, 22.8 HRC after 500 °C for 2 h.</li>
+              <li><strong>2 · Richer heat (0.40 C, 0.87 Mn):</strong> DI 24.6 mm. Core 74% martensite, 49.6 HRC as quenched, 28.2 HRC tempered. A small change on the certificate moves the as-quenched core by 12 HRC. Tempering shrinks the gap to about 5 HRC, but doesn't close it.</li>
+              <li><strong>3 · Same heat, 3 mm coupon:</strong> 93% martensite and 31.0 HRC tempered. A coupon this size over-states what a 6 mm part gets by about 3 HRC, and a 25 mm part by much more.</li>
+              <li><strong>4 · 25 mm part:</strong> 9% martensite at the core; the tempered core is 18.3 HRC, below the range where Rockwell C is valid. The soft sensor (trained on 3–12 mm bars) says 9.5, so its error is 8.9 HRC, and the readout flags it as out of range.</li>
+              <li><strong>5 · 25 mm in still water, H 1.0:</strong> the surface gains (42.4 HRC as quenched) but the core only reaches 21% martensite. A harsher quench can't push hardness deeper than conduction through the steel allows, and plain medium-carbon steel in water is a cracking risk.</li>
+              <li><strong>6 · Tired quench, H 0.3 instead of 0.5:</strong> core martensite falls from 74% to 51%, and the tempered core from 28.2 to 24.7 HRC. Nothing on the certificate or in the temper log changed.</li>
+              <li><strong>7 · 525 °C for 28 min:</strong> P = 15.69 × 10³ against 15.70 × 10³ for 500 °C for 2 h, and the same 28.2 HRC. That is what equal P means, and in this model it holds by construction. Real steels only follow it approximately.</li>
+              <li><strong>8 · Residual chromium 0.25%:</strong> DI jumps to 37.9 mm and the core is 95% martensite, 31.3 HRC. The soft sensor, a straight-line fit in DI, keeps adding hardness past the point where the core is already fully martensitic. It predicts 37.7 HRC, 6.4 too high, on a heat that still looks like 1038 on carbon and manganese.</li>
+            </ul>
+          </div>
+          <p class="ops-meta">Model notes: DI follows the ASTM A255 factor equations. Each point in the bar gets the Jominy distance with the same half-cooling time, from a radial conduction solve with constant H. The Jominy curve and the martensite hardness are calibrated to four readings the paper quotes for its richer heat, which puts this model's effective hardenability at 1.24 × the calculated DI. The paper's leaner heat is a check: the model gives HRC 50 at about 3.3 mm, and the paper reports about 3 mm. The tempering curve is fitted to the paper's 2 h data (within 1.4 HRC). A constant H ignores the vapour and boiling stages of a real oil quench, so treat section-size numbers as illustrative.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Hardenability by hand</span><h2 class="ops-title">DI from a mill certificate, and what the Jominy curve adds</h2></div>
+          </div>
+          <p><strong>The multiplying-factor method.</strong> ASTM A255 computes DI in inches as a carbon factor (grain size 7) times one factor per element. The factor equations used here are: carbon 0.54 × %C up to 0.39% C (a quadratic above that), manganese 1 + 3.3333 × %Mn up to 1.20%, silicon 1 + 0.7 × %Si, nickel 1 + 0.363 × %Ni, chromium 1 + 2.16 × %Cr, molybdenum 1 + 3.0 × %Mo, copper 1 + 0.365 × %Cu, vanadium 1 + 1.73 × %V. A check against the standard's own worked example: for its SAE 4118 modified heat the standard multiplies 0.119 × 3.667 × 1.126 × 1.036 × 1.929 × 1.75 × 1.04 × 1.09 = 1.95 in. The equations above give 1.932 in. The difference comes from the rounded factors the standard prints.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Heat (paper's Table 1)</th><th scope="col" class="num">Carbon factor</th><th scope="col" class="num">Mn factor</th><th scope="col" class="num">Si factor</th><th scope="col" class="num">DI, in</th><th scope="col" class="num">DI, mm</th></tr></thead>
+              <tbody>
+                <tr><td>Lean: 0.35 C, 0.70 Mn, 0.22 Si</td><td class="num">0.189</td><td class="num">3.333</td><td class="num">1.154</td><td class="num">0.727</td><td class="num">18.5</td></tr>
+                <tr><td>Richer: 0.40 C, 0.87 Mn, 0.23 Si</td><td class="num">0.214</td><td class="num">3.900</td><td class="num">1.161</td><td class="num">0.968</td><td class="num">24.6</td></tr>
+                <tr><td>Richer + residual Cr 0.10</td><td class="num">0.214</td><td class="num">3.900</td><td class="num">1.161 × 1.216</td><td class="num">1.177</td><td class="num">29.9</td></tr>
+                <tr><td>Richer + residual Cr 0.25</td><td class="num">0.214</td><td class="num">3.900</td><td class="num">1.161 × 1.540</td><td class="num">1.491</td><td class="num">37.9</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The carbon factor for the richer heat uses the quadratic branch (0.40% is above 0.39%): 0.171 + 0.001 × 0.40 + 0.265 × 0.40² = 0.214. Three lessons sit in this table. First, <strong>residuals matter</strong>. Chromium the certificate lists as an impurity, 0.10%, raises DI by a fifth; 0.25% raises it by half. A model that ignores residuals treats these heats as the same steel. Second, <strong>the method has a fitted range</strong>. Herring notes that DI calculation is empirical, that there are many different DI equations, each giving slightly different answers, and that companies often use more than one. His published carbon table for grain size 7 gives 0.200 in at 0.35% C where the equation above gives 0.189 in, about 6% lower, though the two agree to 0.4% at 0.40% C. So read DI to two figures. Third, <strong>a calculated DI is a descriptor, not a measurement</strong>. For plain-carbon 1038 in particular, check it against Jominy data.</p>
+          <p><strong>What the Jominy curve adds.</strong> A Jominy bar shows the whole hardness-against-cooling-rate curve, not just the 50% point. The paper reports that, taking HRC 50 as the benchmark, the richer heat hardens to about 5 mm from the quenched end and the leaner one to about 3 mm. In this lesson's model, matching those readings needs an effective DI 1.24 times the calculated one. That doesn't prove the calculation is wrong for this steel: the paper's chemistry table lists no residual elements, and the readings were taken off a figure. But it is the general pattern. A calculated DI is a descriptor to check against measured Jominy data for your grade, not a measurement.</p>
+          <p><strong>Grain size.</strong> The A255 calculation assumes ASTM grain size 7. Coarser austenite grains (a lower grain-size number) give a higher DI, because the soft transformations start at grain boundaries and there are fewer of them. A heat overheated during austenitising can therefore harden deeper and be more brittle. A chemistry-only model can't see this.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · End to end</span><h2 class="ops-title">One heat, one bolt, one recipe, on paper</h2></div>
+          </div>
+          <p class="lesson-lead">The paper's richer heat, made into a 6 mm bolt shank, oil-quenched at H = 0.5 in⁻¹, tempered at 500 °C for 2 h. The aim is to predict the core hardness and a rough tensile strength.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Step</th><th scope="col">Working</th><th scope="col" class="num">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1. DI from chemistry</td><td>0.214 × 3.900 × 1.161 (A255 factors)</td><td class="num">0.968 in = 24.6 mm</td></tr>
+                <tr><td>2. Effective DI (model calibration)</td><td>1.24 × 24.6, from the paper's Jominy readings</td><td class="num">30.5 mm</td></tr>
+                <tr><td>3. Jominy distance of 50% martensite</td><td>J<sub>50</sub> = (DI<sub>eff</sub> / 2) × √(0.910 × 0.2014) = 15.24 × 0.428</td><td class="num">6.53 mm</td></tr>
+                <tr><td>4. Biot number of the bolt</td><td>Bi = H × D = (0.5 / 25.4 mm⁻¹) × 6 mm</td><td class="num">0.118</td></tr>
+                <tr><td>5. Core cooling as a Jominy distance</td><td>Conduction solve: core half-time Fo = 3.15 (a lumped estimate gives ln 2 / (2 Bi) = 2.94). J = R √(0.910 Fo) = 3 × √(0.910 × 3.15)</td><td class="num">5.08 mm</td></tr>
+                <tr><td>6. Martensite share at the core</td><td>f = 1 / (1 + (5.08 / 6.53)<sup>4.23</sup>)</td><td class="num">74%</td></tr>
+                <tr><td>7. As-quenched core hardness</td><td>25.3 + (58 − 25.3) × 0.743</td><td class="num">49.6 HRC</td></tr>
+                <tr><td>8. Tempering parameter</td><td>P = 773.15 K × (20 + log<sub>10</sub> 2) = 773.15 × 20.301</td><td class="num">15,696</td></tr>
+                <tr><td>9. Tempered core hardness</td><td>φ = 1 / (1 + e<sup>−(15.696 − 15.205) / 3.046</sup>) = 0.540; 49.6 − (49.6 − 10) × 0.540</td><td class="num">28.2 HRC</td></tr>
+                <tr><td>10. Rough UTS</td><td>The paper's own hardness–UTS pairs, straight line: 41.22 × 28.2 − 237.5</td><td class="num">≈ 925 MPa, ± about 100</td></tr>
+                <tr><td>11. Same P, shorter recipe</td><td>At 525 °C: log<sub>10</sub> t = 15,696 / 798.15 − 20 = −0.334</td><td class="num">t = 0.46 h ≈ 28 min</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Steps 3–7 are this lesson's educational model; steps 1, 8 and 11 are the standard methods; step 10 uses a line fitted to the paper's table. Two things to notice. The core is only 74% martensite, so it falls outside the paper's stated condition of more than 90% martensite at the location being predicted. The paper's own equation shouldn't be used for this bolt's core. And the hardness-to-strength step carries about ±100 MPa of error on its own, before any error in the hardness.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">One-paper evidence</span><h2 class="ops-title">What the SAE 1038 virtual-sensor paper actually shows</h2></div>
+          </div>
+          <p>Tsao (2026) builds a "virtual sensor" for SAE 1038 fastener steel. The full text is open. Everything in this section comes from that one paper, on laboratory specimens of one grade. It is not a plant deployment.</p>
+          <ul>
+            <li><strong>Material:</strong> two heats inside the SAE 1038 specification: 0.35 C / 0.70 Mn / 0.22 Si and 0.40 C / 0.87 Mn / 0.23 Si (wt%), analysed by optical emission spectroscopy.</li>
+            <li><strong>Data:</strong> dilatometry (Ac1 780 °C and Ac3 797 °C for the lean heat, 778 °C and 791 °C for the richer heat); Jominy end-quench curves; mass-effect bars of 5, 10, 15 and 20 mm diameter, sectioned and traversed with microhardness; oil quench and 2 h tempers from 200 to 600 °C; hardness, tensile tests and SEM fractography.</li>
+            <li><strong>Mass effect:</strong> the richer, more hardenable heat is less affected by section size. For the lean heat, both surface and core hardness drop significantly above 10 mm diameter. The paper suggests the richer chemistry for bolts larger than M5 at 100 mm length.</li>
+            <li><strong>Tempering (richer heat, 2 h):</strong> see the table. Fracture surfaces change from quasi-cleavage as quenched to microvoid coalescence (dimples) after tempering, that is, from a brittle to a ductile failure mode.</li>
+            <li><strong>Model:</strong> hardness and UTS as polynomials in DI and tempering temperature (Eq. 1 and 2), with R² of 0.93 for hardness and 0.91 for UTS and a maximum deviation within 5% "within the investigated tempering range". It assumes more than 90% martensite at the target location, isothermal tempering long enough to reach equilibrium, and chemistry within the SAE 1038 limits. Furnace integration through SCADA or PLCs is described as a conceptual scenario.</li>
+          </ul>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Richer heat, 2 h temper</th><th scope="col" class="num">As quenched</th><th scope="col" class="num">200 °C</th><th scope="col" class="num">300 °C</th><th scope="col" class="num">400 °C</th><th scope="col" class="num">500 °C</th><th scope="col" class="num">600 °C</th></tr></thead>
+              <tbody>
+                <tr><td>Hardness, HRC</td><td class="num">58</td><td class="num">50</td><td class="num">47</td><td class="num">41</td><td class="num">32</td><td class="num">24</td></tr>
+                <tr><td>UTS, MPa</td><td class="num">2163</td><td class="num">1918</td><td class="num">1683</td><td class="num">1348</td><td class="num">1005</td><td class="num">846</td></tr>
+                <tr><td>Elongation, %</td><td class="num">2.8</td><td class="num">4.0</td><td class="num">6.8</td><td class="num">9.3</td><td class="num">18.4</td><td class="num">24.6</td></tr>
+                <tr><td>P (C = 20), × 10³</td><td class="num">–</td><td class="num">9.61</td><td class="num">11.64</td><td class="num">13.67</td><td class="num">15.70</td><td class="num">17.73</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="ops-meta">From the paper's Table 2. The P row is computed here, not in the paper.</p>
+          <p><strong>What to be careful about.</strong> There are two heats, so "interpolating the coefficients against DI" fits a line through two points. The text doesn't describe testing on a heat held out of the fit. The model uses tempering temperature at a fixed 2 h, not a time–temperature parameter. The printed DI unit isn't stated. When I put the printed coefficients of Eq. 1 into a script, no single DI value reproduced the Table 2 hardnesses within 5% (the best, about DI = 5 in whatever unit was used, misses by 9%), probably because coefficients such as 0.00003 are rounded. So take the structure of the model from the paper, not its numbers. One small inconsistency: the methods list 5–20 mm mass-effect bars, while the microstructure discussion describes 15, 20 and 25 mm bars.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Building it</span><h2 class="ops-title">A hardness soft sensor with the data a plant really has</h2></div>
+          </div>
+          <p><strong>Inputs you can get before the test.</strong> One chemistry per heat, from the mill certificate, including residuals if the mill reports them. Section size from the part drawing. Austenitising temperature and time from the hardening-furnace log. Quench oil temperature and agitation, plus whatever periodic checks the plant makes on the oil. Temper temperature, time and belt speed from the temper-furnace log.</p>
+          <p><strong>Labels you get after it.</strong> A few Rockwell readings per lot, usually at the surface or another defined spot. Occasional tensile or proof-load tests, which destroy the part. Sometimes a core traverse, when something has gone wrong. So you have many inputs per load and few labels per heat. Labels from the same heat share whatever that heat did that the inputs don't capture, such as grain size, unreported residuals or segregation.</p>
+          <p><strong>Descriptors, and how they enter the model.</strong> DI compresses seven element columns into one number in the direction that matters. P folds time and temperature together. With only a dozen heats, a model with fewer, better-shaped inputs needs less data. But a descriptor only helps if the model also has the right shape. Hardness can't exceed the fully martensitic value, so a straight line in DI will overshoot as soon as DI is high enough to harden through. The practice set compares four models on synthetic heats:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Model (ridge regression)</th><th scope="col" class="num">Random split</th><th scope="col" class="num">Heat held out</th><th scope="col" class="num">Out-of-range heats</th></tr></thead>
+              <tbody>
+                <tr><td>Raw composition (7 elements) + D, H, T, log t</td><td class="num">1.33</td><td class="num">1.71</td><td class="num">4.81</td></tr>
+                <tr><td>Descriptors: DI, P, P², D, H, DI·D</td><td class="num">1.36</td><td class="num">1.44</td><td class="num">6.42</td></tr>
+                <tr><td>Physics model's prediction + linear correction</td><td class="num">1.02</td><td class="num">1.04</td><td class="num">0.86</td></tr>
+                <tr><td>Deliberately wrong physics + linear correction</td><td class="num">1.12</td><td class="num">1.13</td><td class="num">1.79</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="ops-meta">Core-hardness RMSE in HRC, mean of 20 seeds. Each seed has 12 in-spec heats × 6 lots, with a hidden heat-to-heat effect and 0.8 HRC measurement noise, plus 4 heats with high residual Cr and Mo (DI about 42–48 mm against 23–28 in training). All data are synthetic.</p>
+          <ul>
+            <li><strong>The random split flatters the raw model</strong> (1.33 against 1.71 with heats held out), because lots from the same heat sit on both sides. Grouping by heat is the honest test; the <a href="../ai/model-validation-ladder.html">validation ladder</a> lesson covers why. Descriptors beat raw composition with heats held out in 17 of 20 seeds.</li>
+            <li><strong>Linear descriptors extrapolate worst.</strong> On out-of-range heats the descriptor model is worse than the raw one in 17 of 20 seeds (6.42 against 4.81). It is the same failure as preset 8: a straight line in DI carried past saturation.</li>
+            <li><strong>Structure is what carries over.</strong> Feeding the physics chain's own prediction to a small linear correction gives 0.86 on out-of-range heats. Even with deliberately wrong physics (uncalibrated DI, a softer transition), it gives 1.79. It is still better than either black box, because the saturation is built in. The correct-physics row is a ceiling, not a promise: here the physics generated the data. In a plant, the physics is wrong in ways you don't know.</li>
+          </ul>
+          <p>This is the grey-box argument from the <a href="grey-box-thermal-modelling.html">grey-box thermal modelling</a> lesson, applied to a quality result instead of a temperature. The estimation pattern, which takes readings you have and infers a quantity you don't, is the one in <a href="soft-sensors-hidden-temperature.html">soft sensors for hidden temperatures</a>. Calibrating the physics parameters with honest uncertainty is <a href="../ai/kennedy-ohagan-calibration.html">Kennedy–O'Hagan calibration</a>.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Failure modes</span><h2 class="ops-title">How a hardness soft sensor goes quietly wrong</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Failure</th><th scope="col">What happens physically</th><th scope="col">What the model sees</th><th scope="col">Defence</th></tr></thead>
+              <tbody>
+                <tr><td>Chemistry outside the training range</td><td>Residual Cr, Mo or a new mill raises DI; the core hardens through</td><td>Inputs it never saw; a linear term keeps extrapolating</td><td>Range checks on each descriptor and element; saturating structure; hold the first lots of a new mill for testing</td></tr>
+                <tr><td>Quench oil ageing, contamination, lost agitation</td><td>The cooling severity H changes, and either direction is possible</td><td>Nothing, unless H or a proxy for it is logged</td><td>Periodic cooling-curve checks of the oil, logged as an input; watch the residual by tank</td></tr>
+                <tr><td>Decarburisation</td><td>The surface loses carbon in the furnace, so surface martensite is softer, or ferrite appears</td><td>Surface hardness that is low for reasons unrelated to the core</td><td>Furnace atmosphere records; don't train a core model on surface readings; metallography on a sample</td></tr>
+                <tr><td>Sparse destructive labels</td><td>Few tensile results per heat; hardness only on samples</td><td>A heat effect it can't tell apart from noise</td><td>Group by heat in validation; partial pooling by heat; report uncertainty, not a point value</td></tr>
+                <tr><td>Measurement location</td><td>Surface, mid-radius and core differ, a lot in thick sections (preset 5: 42.4 vs 32.1 HRC as quenched)</td><td>Labels from mixed locations treated as one quantity</td><td>Make the location part of the target; predict each location separately</td></tr>
+                <tr><td>Hardness to strength conversion</td><td>The hardness–UTS relation depends on steel and condition</td><td>A converted number with hidden error (±105 MPa even on the paper's own six points)</td><td>Treat hardness-to-strength tables as approximate and develop one per steel and condition; keep real tensile tests</td></tr>
+                <tr><td>Grain size, austenitising off-recipe</td><td>Coarse grains raise hardenability and lower toughness</td><td>A heat or load effect it can't explain</td><td>Log austenitising temperature and time; grain size from the certificate where available</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The unifying idea</span><h2 class="ops-title">One pattern, three descriptors</h2></div>
+          </div>
+          <p class="lesson-lead">The first half of this lesson predicted hardness from two descriptors, DI and P. The second half predicts <em>carburised case depth</em> from a third, the diffusion length √(Dt). The recipe is the same each time, and so are the ways it fails.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Property</th><th scope="col">Descriptor, and what it compresses</th><th scope="col">Where it breaks</th></tr></thead>
+              <tbody>
+                <tr><td>Hardness after quench</td><td><strong>DI</strong> (A255 factors), with D and H: seven element columns, section and quench become the one number that sets hardenability</td><td>Residuals, grain size, chemistry outside the range, saturation at full martensite</td></tr>
+                <tr><td>Hardness after temper</td><td><strong>P = T(C + log<sub>10</sub> t)</strong>: temper temperature and time, and their trade, become one number</td><td>Secondary hardening, a start-structure effect, embrittlement hardness can't see</td></tr>
+                <tr><td>Case depth</td><td><strong>√(Dt)</strong>, better √(∫D(T(t)) dt): furnace temperature, boost time and diffuse time, with an exponential temperature effect, become one length</td><td>Set-points instead of the real trace, surface-limited short cycles, D that depends on carbon and alloy</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>The rule.</strong> A physics descriptor helps a soft sensor when three things hold. It compresses several inputs into the one quantity physics says drives the output, so a handful of lab samples can pin down the remaining parameters. It has the right <em>shape</em> (a square root, a saturation, a log), so the model doesn't have to learn that from the same handful of samples. And it is computed from what really happened in the furnace, not from the recipe card.</p>
+          <p><strong>Where the pattern breaks.</strong> When the dominant mechanism changes, so the descriptor stops being the driver: a short carburising cycle limited by the surface, a core that hardens through, a temper in a secondary-hardening alloy. When the descriptor is computed from set-points and the plant doesn't follow them. And when there are too few labels to check the descriptor itself, which is the case for the second paper below: three furnace temperatures can't tell a good √(Dt) from a bare temperature column.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism · Part B</span><h2 class="ops-title">Case depth: carbon in, √(Dt) out</h2></div>
+          </div>
+          <p class="lesson-lead">A gear is carburised: held hot in a carbon-rich atmosphere so carbon diffuses into the surface, then quenched so the carbon-rich case turns hard. The depth where hardness falls to a threshold (550 HV in the paper below) is the <em>effective case depth</em>. It is checked by cutting a sample. Can it be predicted from the furnace log?</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>Carbon spreads inward by diffusion.</strong> In the paper's vacuum carburising, acetylene pulses during <span class="term" data-def="A carburising stage with plenty of carbon supply, so the surface carbon rises fast. In vacuum carburising it is done with acetylene pulses.">boost</span> periods load carbon onto the surface, and <span class="term" data-def="A carburising stage with no new carbon supply, so the surface carbon spreads inward and falls. Sets how deep the case gets.">diffuse</span> periods let it soak inward. For a surface held at a fixed carbon level, Fick's second law gives C(x, t) = C₀ + (C<sub>s</sub> − C₀) erfc(x / 2√(Dt)). The depth to any chosen carbon level is therefore proportional to √(Dt). The <a href="carburising-kinetics.html">carburising kinetics</a> lesson derives this and shows when a weak surface supply (β) breaks it. This lesson uses it as a descriptor.</li>
+            <li><span class="ops-label">Step 2</span><strong>D rises with temperature as an Arrhenius law.</strong> D = D₀ exp(−Q/RT), with T in kelvin. The commonly tabulated values for carbon in austenite are D₀ = 2.3 × 10⁻⁵ m²/s and Q = 148 kJ/mol (Callister's Table 5.2, as shown in the lecture slides in the sources). The cascade paper uses D₀ = 2.0 × 10⁻⁵ m²/s and the same Q. At 930, 950 and 970 °C that gives D = 8.6, 11.0 and 13.9 × 10⁻¹² m²/s (Callister values). <strong>A 20 °C step near 950 °C multiplies D by 1.27, not 2</strong>: d ln D / dT = Q/(RT²) = 0.0119 per kelvin. Depth goes as √D, so the same step moves depth by about 12%.</li>
+            <li><span class="ops-label">Step 3</span><strong>Harris's rule of thumb is the same law with different clothes.</strong> Harris (1943) gave the total case depth as D<sub>in</sub> = 31.6 √t / 10<sup>6700/T</sup>, with t in hours and T in °F + 460 (as quoted in a 2023 <em>Materials Transactions</em> paper). Depth ∝ √t, with a temperature factor that is an Arrhenius law in disguise: depth ∝ √D implies Q = 2 × 6700 × ln 10 / 1.8 × R = 142.5 kJ/mol, close to Callister's 148. At 950 °C and 2.37 h (the paper's 42 + 100 min), Harris gives 1.12 mm of <em>total</em> case. The paper measured 0.98 mm at 550 HV. These are different depth definitions, so they shouldn't match exactly. The practice set prints both.</li>
+            <li><span class="ops-label">Step 4</span><strong>A real furnace doesn't hold the set-point.</strong> It ramps up, overshoots or sags, and the load lags the air. Diffusion happens all along the trace, so the right measure of how far carbon has travelled is the diffusion length of the actual temperature history: √(∫ D(T(t)) dt). With constant T it reduces to √(Dt). With a ramp, a sag or a slow cool it doesn't, and because D is exponential in T the hot minutes count for far more than the cool ones. The widget below shows by how much.</li>
+            <li><span class="ops-label">Step 5</span><strong>Chain the stages.</strong> Surface carbon sets how hard the martensite is, so hardness follows carbon. The depth at which hardness drops to 550 HV follows both the diffusion length and how much carbon there was to begin with. Predicting <em>carbon → hardness → depth</em> in that order, each stage using the previous stage's output, is the <span class="term" data-def="A model made of stages in physical order, each stage taking the previous stage's prediction as an input, so each stage can be checked and trained against its own measurable quantity.">cascade</span>.</li>
+          </ol>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart LR
+    TR["Furnace trace T(t)"] --> DL["Diffusion length"]
+    DL --> S1["Stage 1: surface carbon"]
+    PR["Boost and diffuse times"] --> S1
+    S1 --> S2["Stage 2: max hardness"]
+    S2 --> S3["Stage 3: effective case depth"]
+    DL --> S3
+    S1 --> S3
+    class S3 accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The cascade in the second paper (its Fig. 1 in words): carbon is predicted first, hardness from carbon, depth from the diffusion length and carbon. The diffusion-length node is the descriptor this lesson builds from the furnace trace instead of the set-point.</p>
+          <p><strong>Why cascading helps, and how much.</strong> Each stage has one job and a short list of inputs. Each has its own measurable target (carbon, hardness, depth), so a run missing one label can still train the others. And a miss at the end can be traced to the stage where it started. The honest size of the gain is smaller than the architecture suggests. In the paper's own ablation (its Table 17, case depth, on augmented data), physics features add +0.008 R², the calibrated α factor +0.007, and the cascade architecture +0.003. The cascade is the smallest of the three. It also adds a risk: during training each stage can see the true upstream value, but in use it sees a prediction, so errors compound. The paper flags this ("teacher forcing") and runs a Monte Carlo propagation. Hardness is the clearest case: its Eq. 6 slope as printed is 498 HV per wt% carbon, so the stage-1 carbon error of 0.0023 wt% alone is worth 1.15 HV of the paper's 1.27 HV hardness RMSE.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" aria-labelledby="cs-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Educational model</span><h2 class="ops-title" id="cs-title">Try it: set-point or trace?</h2></div>
+          </div>
+          <p class="lesson-lead">A 950 °C recipe: 42 min boost, 100 min diffuse. Top chart: the recipe (dashed) against a furnace trace you can bend. Bottom chart: the diffusion length that has built up by each minute, from the set-point formula and from the integral along the trace. Both stop at the same depth only if the furnace does what the recipe says.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-cs-preset="ideal">1 · Near-ideal trace</button>
+            <button type="button" class="ops-chip" data-cs-preset="ramp8">2 · Ramp 8 °C/min</button>
+            <button type="button" class="ops-chip" data-cs-preset="ramp3">3 · Ramp 3 °C/min</button>
+            <button type="button" class="ops-chip" data-cs-preset="sag">4 · Diffuse stage sags 12 °C</button>
+            <button type="button" class="ops-chip" data-cs-preset="swing">5 · Boost +8, diffuse −8</button>
+            <button type="button" class="ops-chip" data-cs-preset="cool30">6 · 30 min cool to 830 °C</button>
+            <button type="button" class="ops-chip" data-cs-preset="real">7 · Everything real</button>
+          </div>
+          <canvas class="lesson-chart" id="cs-chart" role="img" aria-label="Furnace temperature against time, set-point recipe and actual trace"></canvas>
+          <canvas class="lesson-chart" id="cs-cum" role="img" aria-label="Cumulative diffusion length against time from the set-point formula and from the integral along the trace"></canvas>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="cs-readout" aria-live="polite"></div>
+          <div class="ops-kpis lesson-kpis" id="cs-kpis"></div>
+          <div class="lesson-slider"><label for="cs-T">Set-point temperature</label><input id="cs-T" type="range" min="900" max="1000" step="5" value="950"><output for="cs-T" id="cs-T-out"></output></div>
+          <div class="lesson-slider"><label for="cs-ramp">Heat-up ramp</label><input id="cs-ramp" type="range" min="2" max="40" step="1" value="40"><output for="cs-ramp" id="cs-ramp-out"></output></div>
+          <div class="lesson-slider"><label for="cs-diff">Diffuse time</label><input id="cs-diff" type="range" min="40" max="200" step="5" value="100"><output for="cs-diff" id="cs-diff-out"></output></div>
+          <div class="lesson-slider"><label for="cs-dB">Boost-stage offset</label><input id="cs-dB" type="range" min="-20" max="20" step="1" value="0"><output for="cs-dB" id="cs-dB-out"></output></div>
+          <div class="lesson-slider"><label for="cs-dD">Diffuse-stage offset</label><input id="cs-dD" type="range" min="-20" max="20" step="1" value="0"><output for="cs-dD" id="cs-dD-out"></output></div>
+          <div class="lesson-slider"><label for="cs-cool">Cool-down before quench</label><input id="cs-cool" type="range" min="0" max="60" step="5" value="0"><output for="cs-cool" id="cs-cool-out"></output></div>
+          <div class="ops-inset lesson-prose">
+            <div class="ops-label">What the presets show (from the model, checked in node and in the practice script)</div>
+            <ul>
+              <li><strong>1 · Near-ideal:</strong> a 40 °C/min ramp changes the diffusion length by +0.6%. The set-point is a fine descriptor for a furnace that follows its recipe.</li>
+              <li><strong>2 and 3 · Slower ramps:</strong> 8 °C/min gives +2.9%, 3 °C/min gives +7.6%. Time above 800 °C on the way up carries 14% of the integral at 3 °C/min: the ramp is worth about 22 minutes of extra hold at 950 °C, and the recipe doesn't list it.</li>
+              <li><strong>4 · Diffuse stage sags 12 °C:</strong> −4.2%. Because D is exponential in temperature, cool minutes add much less than hot ones.</li>
+              <li><strong>5 · Boost +8 °C, diffuse −8 °C:</strong> −1.2%. Two errors partly cancel. A temperature column that averages them hides both.</li>
+              <li><strong>6 · A 30 min cool to 830 °C before quench:</strong> +5.9%. Carbon keeps moving during a slow cool, which is not in a boost-plus-diffuse recipe.</li>
+              <li><strong>7 · Everything real:</strong> +3.1% on the length, about +0.03 mm of depth on the one-point scale used here (0.980 mm from the set-point, 1.010 mm from the trace). Against a ±0.05 mm tolerance that is more than half the budget, from one descriptor choice.</li>
+            </ul>
+          </div>
+          <p class="ops-meta">Model notes: D = 2.3 × 10⁻⁵ exp(−148,000 / RT) m²/s (Callister). Diffusion below 800 °C is ignored. Depth is a one-point illustration: depth = k × diffusion length, with k set so the set-point recipe gives 0.98 mm, the first row of the paper's Table 2. It is not a fitted model. A real model would also need the surface carbon, the cool-down path and a calibration on real parts.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example · By hand</span><h2 class="ops-title">√(∫D dt) from a furnace trace</h2></div>
+          </div>
+          <p class="lesson-lead">The method: cut the trace into short pieces, take D at each piece's temperature, multiply by its duration, add them up, and take the square root. Here it is for preset 3, a 3 °C/min ramp to 950 °C, 42 min boost, 100 min diffuse. Constants: Callister's D₀ and Q.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Step</th><th scope="col">Working</th><th scope="col" class="num">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1. D at the set-point</td><td>2.3 × 10⁻⁵ × exp(−148,000 / (8.314 × 1223.15 K))</td><td class="num">1.099 × 10⁻¹¹ m²/s</td></tr>
+                <tr><td>2. Boost, as scheduled</td><td>D × 42 × 60 s</td><td class="num">2.770 × 10⁻⁸ m²</td></tr>
+                <tr><td>3. Diffuse, as scheduled</td><td>D × 100 × 60 s</td><td class="num">6.596 × 10⁻⁸ m²</td></tr>
+                <tr><td>4. Set-point diffusion length</td><td>√(2.770 + 6.596) × 10⁻⁸ m²</td><td class="num">0.3061 mm</td></tr>
+                <tr><td>5. The ramp the recipe ignores</td><td>Sum of D(T) × 1 s along 800 → 950 °C at 3 °C/min (50 min above 800 °C)</td><td class="num">1.47 × 10⁻⁸ m², 13.6% of the total</td></tr>
+                <tr><td>6. Trace diffusion length</td><td>√((9.367 + 1.474) × 10⁻⁸ m²)</td><td class="num">0.3292 mm (+7.6%)</td></tr>
+                <tr><td>7. Same thing as a hold time</td><td>1.474 × 10⁻⁸ / 1.099 × 10⁻¹¹ s</td><td class="num">1,341 s ≈ 22 min at 950 °C</td></tr>
+                <tr><td>8. Depth, one-point scale</td><td>3202 × length: 0.980 mm from set-point, 1.054 mm from trace</td><td class="num">+0.074 mm</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Step 5 is the one that needs a computer or a table, and the practice set does it. Nothing in the method is specific to ramps: a sag, an overshoot or a cool-down is just another piece of the trace. The same sum works from a logged thermocouple record at one-minute resolution. Two cautions. Use the load or part thermocouple if you have one, because the air thermocouple leads the load on the way up. And the integral only counts diffusion; it doesn't know about the surface carbon during the cool-down, so preset 6 shows what the cool-down adds to the diffusion length, not what it does to the surface carbon or the final case.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">One-paper evidence</span><h2 class="ops-title">What the carburising cascade paper shows, and what it doesn't</h2></div>
+          </div>
+          <p>Liang, Cheng and Shao (2026) build a physics-informed cascade for vacuum carburising of 20Cr2Ni4 gear steel. The full text is open. Everything in this section is about that one paper, on seven lab runs of one steel. It is not a plant deployment.</p>
+          <ul>
+            <li><strong>Data:</strong> seven experiments (their Table 2): 950 °C × five (diffuse 100, 114, 140, 140, 140 min; quench pressure 6, 6, 6, 8, 10), 930 °C and 970 °C (both 140 min). Boost 42 min each. Surface carbon 0.67–0.77 wt%, maximum hardness 817–845 HV, effective depth 0.91–1.10 mm at 550 HV.</li>
+            <li><strong>Augmentation:</strong> Latin-hypercube sampling inside physics limits expands the seven runs to 1,000 samples (200 held out as the test set). The paper's own limitations section says the synthetic targets "are computed from calibrated physics models".</li>
+            <li><strong>Reported results:</strong> R² 0.968 (carbon), 0.963 (hardness), 0.999 (depth) on the augmented test set. Leave-one-out on the seven original runs: R² 0.912, 0.874, 0.945, which is the abstract's "0.87–0.95". The paper calls the second set "true generalization capability".</li>
+            <li><strong>Importance:</strong> 42.2% for √(Dt), 18.3% for carburising temperature and 11.2% for log₁₀ D, as permutation importance for the <em>surface-carbon</em> model (its Fig. 5 is the top-10 features for surface carbon). The paper says √(Dt) also ranks first under tree-impurity and SHAP importance.</li>
+          </ul>
+          <p><strong>Headline claims about this paper, checked.</strong></p>
+          <ul>
+            <li><strong>Claim: √(Dt) alone is about 42% of the importance.</strong> <strong>True as a number, with a qualifier.</strong> 42.2% is the permutation importance of √(Dt) in the model for <em>surface carbon</em>, not case depth. The paper reports no depth-specific importance.</li>
+            <li><strong>Claim: Physics features together exceed 70%.</strong> <strong>Overstated.</strong> The paper's 71.7% (42.2 + 18.3 + 11.2) counts the raw carburising temperature as "physics-derived", though it is a furnace setting. Features actually computed from T and t (√(Dt) and log₁₀ D) total 53.4%. The abstract's grouping (42.2 + 22.4 temperature + 14.8 time) gives 79.4% by also counting raw temperature and time columns.</li>
+            <li><strong>Claim: R² 0.96–0.999 on physics-augmented test data.</strong> <strong>True</strong> (0.968, 0.963, 0.999). The score is nearly guaranteed by the construction; see the next section.</li>
+            <li><strong>Claim: LOOCV on raw experiments gives 0.87–0.95.</strong> <strong>Reported, but I couldn't reproduce it.</strong> If Table 20's residuals belong to the seven Table 2 runs, the pooled R² is 0.52 (carbon), 0.28 (hardness) and 0.74 (depth), not 0.912, 0.874 and 0.945. The pooled sum of squares doesn't depend on row order. The mean and maximum errors in Table 19 do match those residuals. But Table 20 lists a 960 °C run that Table 2 doesn't have, so the two tables may not describe the same runs, and I can't settle which is right. Treat 0.87–0.95 as unverified, not as wrong.</li>
+            <li><strong>Claim: Augmented-data R² is misleading.</strong> <strong>True, and the paper partly says so.</strong> It labels the LOOCV score as the real one. The augmented score measures how well the model reproduces its own generator.</li>
+            <li><strong>Claim: A 20 °C rise doubles D (or raises it about 35%).</strong> <strong>Neither.</strong> The paper's text says both in different places. Its own D values give +28% per 20 °C step (7.5 → 9.6 → 12.1 × 10⁻¹²), and the same law gives ×1.27.</li>
+          </ul>
+          <p><strong>Other things the printed tables don't support.</strong> Re-analysing Table 2: hardness against carbon has a slope of 2.9 HV per wt% and R² of 0.0001 over those seven runs, while the paper's Eq. 6 uses 498.2 HV per wt% with R² of 0.994. Eq. 6 predicts 855–905 HV for the seven runs. The measured values are 817–845 HV. Inverting Eq. 6 at 550 HV gives 0.057 wt% carbon, not the 0.35 wt% the text uses for the depth threshold. The calibration factor α = 3.26 means depth is 3.3 times the ideal-Fick depth, which is a diffusivity 10.6 times the Arrhenius value, while the text explains α with alloy drag, which would lower D. Eq. 7 as printed (α = 3.261, C<sub>crit</sub> = 0.35, the measured carbon of each run) gives R² of −0.75 and a mean error of 0.050 mm on the seven depths, while the conclusions say calibrated physics "achieves reasonable accuracy" (the R² itself is not legible in the open-access text). I may have misread a definition, since the printed equations are terse. The point is that a reader can't reproduce the headline numbers from what is printed.</p>
+          <p><strong>What the paper does support.</strong> The idea that the diffusion length is the right descriptor, the Arrhenius constants (D₀ 2.0 × 10⁻⁵, Q 148 kJ/mol, matching the textbook), and the observation that ±20 °C swings in industrial cycles break the isothermal √(Dt) scaling. That last point is the one this lesson builds on. The paper states it but doesn't compute a trace integral.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">One-paper note · Theory only</span><h2 class="ops-title">A different place for the machine learning: the boundary, not the outputs</h2></div>
+          </div>
+          <p>Sagalovych, Sagalovych, Dudnik and Sagalovych (2026) propose a hybrid model of low-pressure carburising that keeps the diffusion equation for carbon in austenite and lets machine learning learn only the <span class="term" data-def="The rate at which carbon crosses from the furnace gas into the steel surface, per unit area. In a diffusion model it is the boundary condition at x = 0.">carbon flux at the surface</span>. Their reason: in LPC the most uncertain part is not bulk diffusion but the transient uptake of carbon at the gas–metal interface. The flux takes the form J = u(t) K<sub>θ</sub>(z<sub>t</sub>) [C<sub>lim</sub>(T, X) − C<sub>s</sub>(t)]<sub>+</sub>. Here u(t) marks the active-enrichment (boost) stages, the bracket is the positive part of the gap between the limiting surface carbon and the actual surface carbon, and K<sub>θ</sub> is a learned, non-negative function of the process state z<sub>t</sub> (pressure, flow, temperature, load, surface state).</p>
+          <p><strong>What kind of paper it is.</strong> A formulation, with no results. It contains no experiments, no simulation results and no accuracy numbers. It lays out the calibration functional, identifiability conditions, a tuning algorithm and an online-adaptation scheme. It says itself that it "should not be presented as a completed industrial model without validation", and calls its contribution a testable hypothesis: the boundary is the most rational place for machine learning in an LPC model. The usual one-line summary, that the PDE stays and machine learning learns only the uncertain flux boundary condition, matches the paper. Read it as theory only.</p>
+          <p><strong>How it differs from the cascade.</strong> Liang's cascade feeds physics features into regressors that predict the <em>outputs</em> (carbon, hardness, depth) and then corrects them with residual learning. Sagalovych's scheme never predicts an output directly: every output comes out of the diffusion solver, and machine learning supplies only the one input the solver can't know. The <a href="carburising-kinetics.html">carburising kinetics</a> lesson already has the simplest version of this: a single mass-transfer coefficient β in J = β(C<sub>p</sub> − C<sub>s</sub>). The proposal replaces the constant β with a learned function of the process state.</p>
+          <p><strong>Why it is a stronger way to use few samples.</strong></p>
+          <ul>
+            <li><strong>The model class is small and physical.</strong> Whatever K<sub>θ</sub> learns, the predicted profile still obeys Fick's law, mass balance and a flux that can't run backwards (the paper enforces K<sub>θ</sub> ≥ 0 with a softplus). An output regressor can produce profiles no diffusion process could make.</li>
+            <li><strong>Extrapolation is carried by the physics.</strong> A new diffuse time, a new depth threshold or a new boost sequence goes through the solver. An output model has to have seen something like it.</li>
+            <li><strong>Each measurement constrains the right thing.</strong> A carbon profile, a surface carbon or a mass gain all speak to the same flux history. A regressor needs separate data for each output.</li>
+          </ul>
+          <p><strong>What it costs.</strong></p>
+          <ul>
+            <li><strong>A solver in the training loop.</strong> Fitting is an inverse problem, slower and harder to debug than a regression.</li>
+            <li><strong>Identifiability needs richer labels.</strong> The paper says so plainly: with only final case depths, the flux history is weakly identifiable. It wants concentration profiles, surface carbon, mass gain and process logs. That is the same lesson as the β example in the carburising lesson: one depth number can't separate two unknowns.</li>
+            <li><strong>D has to be fixed separately.</strong> If diffusivity, flux and limiting carbon all float, different combinations give the same profile. The paper asks for D from separate data, so any error in D gets absorbed into the learned flux.</li>
+            <li><strong>No evidence yet.</strong> The paper lists the baselines a validation must beat (constant flux, segmented flux, an empirical transfer coefficient, a direct regime-to-result model) and the honest tests (transfer between regimes, noise, uncertainty). None has been run.</li>
+          </ul>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Honest validation</span><h2 class="ops-title">Why a score on augmented data overstates plant accuracy</h2></div>
+          </div>
+          <p class="lesson-lead">Seven real runs were blown up to a thousand synthetic ones, and the model was scored on 200 of those. Whatever generated the labels, the model sees the same generator in training and in testing.</p>
+          <p><strong>Three separate problems.</strong> First, <em>circularity</em>: if the synthetic depth is the physics formula plus noise, a model with the physics feature in it will reproduce it almost exactly. A score of 0.999 says the fit is good, not that the plant behaves that way. Second, <em>no new information</em>: a thousand points sampled from seven runs by a formula contain seven runs' worth of evidence about the plant. Third, the labels can't hold effects the formula leaves out, such as a furnace that wanders from its set-point. The <a href="../ai/model-validation-ladder.html">validation ladder</a> lesson ranks the tests that actually address this: grouped splits by heat or run, time-forward splits, and finally a trial on new plant runs.</p>
+          <p>The practice set builds a synthetic plant to show this (Part 10, all synthetic data). Seven lab runs fit one scale factor. The model is then scored two ways.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Test</th><th scope="col" class="num">R²</th><th scope="col" class="num">RMSE, mm</th><th scope="col">Comment</th></tr></thead>
+              <tbody>
+                <tr><td>Augmented test set (200 of 1,000)</td><td class="num">1.0000</td><td class="num">0.0000</td><td>The generator is the model's own formula</td></tr>
+                <tr><td>60 new plant runs, model fed set-points</td><td class="num">0.727</td><td class="num">0.049</td><td>73% within ±0.05 mm; the furnace doesn't follow its recipe</td></tr>
+                <tr><td>60 new plant runs, one parameter on the trace integral</td><td class="num">0.947</td><td class="num">0.021</td><td>95% within ±0.05 mm; same data, better descriptor</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="ops-meta">All synthetic. Plant depth varies with a standard deviation of 0.093 mm; measurement noise is 0.020 mm. The numbers show the mechanism, not the size of the effect in any real plant.</p>
+          <p><strong>Importance depends on the data you generate.</strong> On this synthetic data, with depth generated as k√(Dt), permutation importance puts √(Dt) at 88%. Keep the same features, change the generator so depth is linear in carburising temperature alone, and √(Dt) falls to 7% while temperature and log₁₀ D take 46% and 45%. So a high importance for the physics descriptor can come from the augmentation, not the plant. The paper's 42.2% should be read the same way, and with three temperatures in the real data, a bare temperature column can stand in for √(Dt). Using only the seven runs, depth against temperature alone gets a leave-one-out R² of 0.88, while a one-parameter √(Dt) model gets 0.08, because time barely moves depth in that data (0.98, 0.99, 1.00 mm for 100, 114, 140 min at 950 °C, where a pure √t law would predict a 13% rise).</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Failure modes</span><h2 class="ops-title">How a case-depth soft sensor goes quietly wrong</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Failure</th><th scope="col">What happens physically</th><th scope="col">What the model sees</th><th scope="col">Defence</th></tr></thead>
+              <tbody>
+                <tr><td>Set-points as inputs</td><td>The furnace ramps, sags, overshoots and cools; the load lags the air</td><td>A recipe that looks identical lot to lot</td><td>Integrate the logged load temperature; keep the set-point version as a baseline only</td></tr>
+                <tr><td>Surface-limited cycles</td><td>Short or low-supply cycles are limited by carbon transfer at the surface, not diffusion</td><td>Depth that doesn't follow √(Dt)</td><td>Model the surface carbon (the cascade's first stage); see the carburising lesson</td></tr>
+                <tr><td>D isn't a constant</td><td>D depends on carbon content and on alloy; tabulated D₀ and Q differ between sources</td><td>A scale factor like α that soaks up the mismatch</td><td>Calibrate on real parts and report α with its interval; don't explain it with the wrong sign</td></tr>
+                <tr><td>Few temperatures in the labels</td><td>Three furnace temperatures across seven runs</td><td>Temperature, time and √(Dt) are indistinguishable</td><td>Vary time and temperature independently in the lab design; test on a new setting</td></tr>
+                <tr><td>Augmented-data scores</td><td>Synthetic labels follow the model's own formula</td><td>R² near 1</td><td>Report leave-one-run-out error and a trial on new plant runs</td></tr>
+                <tr><td>Depth definition</td><td>Effective depth at 550 HV is not total depth; the threshold, the load and the hardness scale change it</td><td>Different labels under one name</td><td>Fix the definition; don't compare to Harris's total depth without saying so</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Honest validation · Plant data</span><h2 class="ops-title">Validating a soft sensor honestly</h2></div>
+          </div>
+          <p class="lesson-lead">Augmented data is one way to overstate a soft sensor. Liu et al. (2026) measured four more on two years of real plant records. <strong>Their study is about water treatment, not heat treatment:</strong> hourly phosphate in a full-scale wastewater reactor, predicted from SCADA signals at one plant (the public Agtrup data set). Nothing in it is about furnaces. It is useful here because it puts a number on each trap in one data set, and each trap has a direct furnace equivalent.</p>
+          <p><strong>The four numbers, checked.</strong> All four figures quoted for the paper match its abstract and supplementary tables. The main-text PDF was not retrievable when this was written (the link served the article page), so the context below comes from the abstract and supplementary Tables S3, S8, S10 and S16.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Trap</th><th scope="col">Figure</th><th scope="col">Context the headline leaves out</th></tr></thead>
+              <tbody>
+                <tr><td>Random vs chronological split</td><td>Test R² 0.688 chronological, 0.834 random</td><td>Hourly data from one plant; the chronological test block is March–July 2023</td></tr>
+                <tr><td>Controller-response inputs</td><td>R² 0.697 with dose inputs, 0.470 without (± 0.006 / 0.005, ten seeds)</td><td>Across five rolling-origin windows: 0.670 and 0.398. Lagged correlations run both ways: phosphate one hour earlier vs dose now ρ = 0.563, dose one hour earlier vs phosphate now ρ = 0.524</td></tr>
+                <tr><td>Coverage in the high tail</td><td>90% intervals cover 91.4% overall, 29.2% of high-phosphate hours</td><td>Model without dose inputs; 185 high-state hours out of 3,504 test hours; one fixed width (1.036 mg/L). For the 98 hours outside the training data's support: 70.4%</td></tr>
+                <tr><td>Alert burden</td><td>43 of 73 excursions caught, 3.21 false notifications a week</td><td>One-sided 90% upper bound, 6 h cooldown, 20.86 test weeks: 48 true and 67 false notices, so 58% of notices were false and 30 excursions were missed</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The last column matters most. "3.21 false alerts a week" sounds tolerable. "More than half of all alerts were false, and 30 of 73 excursions were still missed" is the same result in the terms an operator lives with.</p>
+
+          <p><strong>Why each one happens, and what it looks like on a furnace.</strong></p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Trap</th><th scope="col">Mechanism</th><th scope="col">On a carburising or hardening furnace</th></tr></thead>
+              <tbody>
+                <tr><td>Temporal leakage</td><td>Neighbouring samples are nearly the same. A random split puts the neighbours of every test point into training, so the model interpolates instead of predicting forward.</td><td>Successive loads share the atmosphere state, furnace condition, quench oil and often the steel heat. Inputs like load number or loads since burnout let a flexible model look up its neighbours.</td></tr>
+                <tr><td>Controller-response leakage</td><td>A controller sets an input <em>in response to</em> the target. The input carries the answer back into the model. When the sensor is actually needed (analyser down, controller retuned), that information disappears.</td><td>Carbon-potential trims made after a shim or section result, boost or diffuse extended after a shallow load, set-points changed after an off-spec lot, rework and re-run flags. All of them are chosen after seeing the outcome, or something tied to it.</td></tr>
+                <tr><td>Tail under-coverage</td><td>One interval width is calibrated mostly on normal states. Rare high states have larger, one-sided errors the inputs don't explain, so the interval misses them.</td><td>Deep-case and off-spec loads are rare, and often come from excursions the log doesn't record (a sticking valve, an overshoot, a load positioned differently).</td></tr>
+                <tr><td>Alert burden</td><td>Rare events plus imperfect predictions mean that most alerts are false, unless the threshold is so high that most events are missed.</td><td>Each alert is a held load, a section cut and a delayed shipment. A model that holds three loads a week for nothing loses the floor's trust quickly.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The <a href="../ai/model-validation-ladder.html">validation ladder</a> lesson covers grouped and time-based splits in general. The <a href="../ai/conformal-prediction-under-drift.html">conformal prediction under drift</a> lesson covers how to build intervals and keep them calibrated as the plant drifts. What is new here is applying them to a case-depth sensor: which inputs are leaks, and checking coverage separately in the tail.</p>
+          <p><strong>A lab result is an input only once it has been released.</strong> One more leak hides in timing. Earlier loads' section and hardness results are useful inputs for the next load, but only after they reach the record. Raihan, Islam, Nimbarte and Ahmed (arXiv 2611.17463, 2026) work in steelmaking, not heat treatment: they predict electric-arc-furnace endpoint temperature and chemistry, and feed in the measured results of earlier heats. An earlier result is allowed in only if its measurement time plus an assumed 60-minute release delay falls before the prediction cutoff. Real lab release times were missing from their data, so they also tried other delays (1, 2, 4 and 24&nbsp;hours for temperature), and error rose as results arrived later, most noticeably between one and four hours. For a case-depth sensor the rule is the same: give every section, microhardness or shim result the time it was entered, not the time its load ran, and use it only for predictions made after that.</p>
+
+          <p><strong>See it on synthetic data (Part 11 of the practice script).</strong> One furnace, 52 weeks of 20 loads, in time order. Depth follows the logged diffusion length, times a hidden furnace state that carries over from load to load, plus rare excursions that no input sees. One logged input, a diffuse-time trim, is written to the record <em>after</em> each load's own section result. Everything is synthetic; the numbers show mechanisms, not the size of any real effect.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Test (mean of 20 synthetic campaigns)</th><th scope="col" class="num">Result</th><th scope="col">What it shows</th></tr></thead>
+              <tbody>
+                <tr><td>Flexible model (kNN, with load number and loads since burnout), random split</td><td class="num">R² 0.674</td><td rowspan="2">Random split higher in 19 of 20 campaigns: the model looks up neighbouring loads</td></tr>
+                <tr><td>Same model, chronological split (last 20% of loads)</td><td class="num">R² 0.389</td></tr>
+                <tr><td>Linear model on diffusion length only, random / chronological</td><td class="num">0.617 / 0.587</td><td>A model that can't see time is hardly inflated</td></tr>
+                <tr><td>Add the trim logged after the section, chronological test</td><td class="num">R² 0.869</td><td rowspan="2">The input holds the answer; in use only the previous load's trim exists</td></tr>
+                <tr><td>Same model in use</td><td class="num">R² 0.164</td></tr>
+                <tr><td>90% split-conformal interval, all test loads</td><td class="num">89.9% covered</td><td rowspan="2">Coverage collapses in the tail (pooled: 3,740 of 4,160 loads; 106 of 224 deep loads)</td></tr>
+                <tr><td>Same interval, deep-case loads (&gt; 1.10 mm)</td><td class="num">47.3% covered</td></tr>
+                <tr><td>Alert when the upper bound passes 1.10 mm</td><td class="num">71% caught, 3.71 false a week</td><td>83% of alerts are false</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="ops-meta">All synthetic, from <code>honest_validation()</code> in the practice script. In a single campaign (seed 11) the linear model scores higher on the chronological split (0.736) than the random one (0.598). One test block of 208 loads is noisy, which is itself a reason to report more than one split.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked checklist</span><h2 class="ops-title">Before you trust a case-depth soft sensor</h2></div>
+          </div>
+          <p class="lesson-lead">Five checks, worked with the synthetic campaign's numbers (20 loads a week, a 1.10 mm upper limit on depth). Put your own plant's numbers in.</p>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Check 1 · Split</span><strong>Split by time or by campaign, never at random.</strong> Hold out the most recent block of loads, or whole campaigns (the loads between two burnouts or rebuilds, or one steel heat), and leave a gap. In the synthetic campaign the furnace state keeps 0.9 of itself from one load to the next, so correlation falls to 0.9<sup>22</sup> ≈ 0.10 after about 22 loads: about a week's gap. Report the random-split score only as a warning. A big gap between the two means the model is leaning on neighbours.</li>
+            <li><span class="ops-label">Check 2 · Leakage audit</span><strong>For every input, ask: was it set after the outcome, or because of it?</strong>
+              <div class="lesson-table-wrap">
+                <table class="ops-table">
+                  <thead><tr><th scope="col">Input</th><th scope="col">Fixed when, from what</th><th scope="col">Verdict</th></tr></thead>
+                  <tbody>
+                    <tr><td>Diffusion length from the logged load thermocouple</td><td>During the cycle, from physics</td><td>Keep</td></tr>
+                    <tr><td>Recipe set-points</td><td>Before the cycle; may have been changed after earlier loads' results</td><td>Keep, but check: a set-point changed after an off-spec lot marks that period as unusual</td></tr>
+                    <tr><td>Carbon-potential controller output</td><td>During the cycle, from the oxygen probe</td><td>Keep if it answers only the probe; leak if trims from this load's shim or section result are written into it</td></tr>
+                    <tr><td>Boost or diffuse extension</td><td>Operator decision</td><td>Keep if decided before the cycle ended from information available then; leak if logged after the section</td></tr>
+                    <tr><td>Rework, re-run or lab-hold flags; "corrected recipe" notes</td><td>After the outcome</td><td>Drop</td></tr>
+                    <tr><td>Load number, loads since burnout</td><td>Always known</td><td>Not a leak, but a shortcut to temporal leakage under a random split; keep only with a time-based test</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              Then measure it: report the time-split score with and without each controller-set input, as the water study did (0.697 against 0.470). In the synthetic campaign the leaky trim lifts the test score to 0.869, and in use the model scores 0.164.</li>
+            <li><span class="ops-label">Check 3 · Coverage by regime</span><strong>Report interval coverage overall, in normal loads, and in each tail.</strong> That means deep-case loads, shallow loads, and each furnace and part family. Each needs enough labelled loads to say anything. To show 90% coverage to within ±10 points at 95% confidence takes about n = 1.96² × 0.9 × 0.1 / 0.1² ≈ 35 labelled loads in that regime; ±5 points takes about 139. The synthetic test block (10.4 weeks) holds 5 deep loads, too few to check anything. Only the 224 deep loads pooled over 20 campaigns show the collapse to 47%. If one width under-covers the tail, calibrate per regime (a separate residual quantile for each), and keep the interval adaptive as in the conformal lesson.</li>
+            <li><span class="ops-label">Check 4 · Alert budget</span><strong>Write the budget in operator terms before looking at results.</strong> For example: at most 1 false hold per furnace per week, and at least 80% of deep-case loads caught. The synthetic sensor gives 3.71 false holds a week and catches 71%, so it fails both, and 83% of its alerts are false. Raising the threshold trades catches for fewer false holds, as the water study's table of thresholds and cooldowns shows. Pick a point on that trade-off with the people who handle the holds.</li>
+            <li><span class="ops-label">Check 5 · Labels and cadence</span><strong>Decide how many loads get sectioned, and which ones.</strong> Section all flagged loads, plus a random sample of the rest. Without the random sample you only ever see the loads the model already doubted, so the misses stay invisible. At 20 loads a week, sectioning 1 in 20 at random gives one unbiased label a week: about 35 weeks to reach the 35 labels for an overall coverage check. Rare regimes need targeted sampling on top (all loads above a predicted depth, the first loads after maintenance or a recipe change). Re-check coverage after every controller retune, quench-oil change or new steel source, because each one breaks the record the sensor learned from.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Fastener and bar heat-treat lines.</strong> Continuous mesh-belt hardening, oil quench and tempering of bolts, studs and pins. Lots are mixed from heats, hardness is checked by sampling, and tensile or proof-load tests come later. A soft sensor's first job is usually to say which lots most need a check, not to replace the checks.</p>
+          <p><strong>Choosing steel for a section size.</strong> The paper's finding that the leaner chemistry loses hardness above 10 mm is a purchasing decision: specify a minimum DI or Jominy hardness for larger sizes. Herring describes manufacturers specifying DI in a narrow band (for example 2.0 to 2.3 in) to control size change after carburising.</p>
+          <p><strong>Adjusting the temper to the heat.</strong> If the predicted as-quenched hardness is low for a heat, a slightly lower P recovers some final hardness, within limits. The paper describes this as a conceptual integration. Who may change a recipe, and when, is a quality-system decision, as the <a href="furnace-digital-twin.html">furnace digital twin</a> lesson argues.</p>
+          <p><strong>Carburising cells.</strong> Vacuum and gas carburising furnaces log temperature, time and gas flow. A case-depth soft sensor can rank loads by how likely they are to miss the depth window, and say which sections to cut for the destructive check. It does not replace the cut-up check, and a recipe change still goes through the quality system.</p>
+          <p><strong>Closing the loop.</strong> Once an estimate is validated, the next step is to act on it: end a carburising cycle when the estimated depth reaches an aim, or adjust a temper lot by lot, with coupon and hardness results correcting the estimate's drift. How that works, why the estimate's error and lag decide how much margin you can remove, and what it saves is the subject of <a href="../electrical/inferential-control.html">controlling what you can only measure in the lab: inferential control</a>.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the picture breaks
+          </div>
+          <ul>
+            <li><strong>Hollomon–Jaffe assumes one softening process.</strong> Steels with carbide formers such as V, Mo, Cr or W can show <em>secondary hardening</em>: hardness rises again when alloy carbides precipitate above roughly 500 °C. A single P curve misses this. In nodular cast iron, Salas Vicente et al. found that softer starting structures start to soften at higher P than hard ones (about 16 against 12), so one curve for all starting hardnesses is an approximation.</li>
+            <li><strong>Hardness can't see embrittlement.</strong> Tempered martensite embrittlement, in roughly the 250–400 °C range, lowers toughness with little change in hardness. A hardness soft sensor is blind to it. Toughness needs its own tests; the paper's fractography is a reminder of that.</li>
+            <li><strong>Constant H is a simplification.</strong> Oil cools through vapour-blanket, boiling and convection stages with very different rates. Grossmann's H values come from old straight oils; MacKenzie notes that modern oils reach nearly double those quench rates. This lesson's mass-effect numbers come from a constant-H conduction model. They are more pessimistic about section size than the paper's qualitative mass-effect observations, and the paper doesn't state the quench severity for those bars.</li>
+            <li><strong>√(Dt) is a descriptor for diffusion-limited cycles.</strong> When the surface supply limits the case, depth stops following √(Dt) (the carburising lesson's β). D also depends on carbon content and alloy, and tabulated D₀ and Q differ between sources. A calibrated scale factor like the paper's α absorbs all of that, so report it with its interval.</li>
+            <li><strong>The trace integral needs a good trace.</strong> It takes the load temperature, not the controller's air reading, and it counts only diffusion. It says nothing about surface carbon, carbides or the quench.</li>
+            <li><strong>The educational models are calibrated to a few readings from two papers.</strong> The hardness model is calibrated to two heats read from one paper, and the case-depth demo uses a one-point depth scale. Their shape is meant to be right; their numbers are not a property database.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A lot of 6 mm bolts comes out 5 HRC soft at the core. The mill certificate is in range and the temper log is normal. What is the most useful first check?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Tempering sets how much a given as-quenched hardness softens; a normal temper log doesn't explain a soft core before tempering.">Raise the temper temperature to recover hardness</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Preset 6: a quench oil that has aged or lost agitation lowers H, so the core cools too slowly. Nothing on the certificate or the temper log changes. A cooling-curve check of the oil answers it.">Check the quench: oil condition, temperature and agitation</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A soft sensor can rank lots, but retraining on the soft lot teaches it that the cause is already inside the inputs, when the cause is something the inputs don't record.">Retrain the soft sensor on this lot</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">You temper at 525 °C for 28 min instead of 500 °C for 2 h, because both give P ≈ 15.7 × 10³. What should you expect, and what could go wrong?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Equal P means roughly equal softening in a steel that has one softening process. It doesn't mean equal in every steel.">Identical hardness in any steel, so no check is needed</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="That is the use of P. The caveats are the ones on this page: secondary hardening in alloy steels, a start-structure effect, and embrittlement that hardness can't see. A first trial lot should be tested.">About the same hardness in plain medium-carbon steel, with a test on the first lot</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Time and temperature trade through an Arrhenius law, so 25 °C more allows a much shorter time, and 28 min is the model's own answer.">A much softer part, because the temperature is higher</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A recipe moves from 950 °C to 970 °C to save time. Using Q = 148 kJ/mol, about how much shorter can the same-depth cycle be?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="That treats a 20 °C step as doubling D. It multiplies D by about 1.27 near 950 °C, which is a common misstatement.">About half</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Depth goes as √(Dt), so equal depth needs t × D(950)/D(970) = t / 1.264, about 21% shorter. The ramp and cool-down, which the recipe doesn't mention, add their own share.">About a fifth</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The effect is exponential, not proportional to absolute temperature, so 20 K is worth far more than 2%.">About 2%</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A case-depth model scores R² 0.95 on lab runs and 0.73 on plant runs, with the same chemistry and part. What do you look at first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="More runs from the same recipe card won't show you what the furnace really did; the plant's R² drop in the practice set comes from the descriptor, not the model size.">Collect more training runs and use a bigger model</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="In the practice set's synthetic plant, the same data give R² 0.727 with set-points and 0.947 with the integral along the trace. A plant that runs ramps, sags and cool-downs differently from the lab needs the descriptor computed from the log.">Whether the descriptor comes from the recipe or the logged furnace trace</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Augmented-data scores are the least informative number here; they validate the generator, not the plant.">Test it on augmented data to confirm the model is sound</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A paper reports R² 0.999 on augmented test data and 0.945 leave-one-out on seven original runs. Which number tells you what to expect on the plant?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Its labels are computed from the model's own physics, so it measures how well the model reproduces its generator.">0.999: it is the larger test set</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="It is closer to honest, but seven runs at three temperatures can't tell physics from a temperature column, and (as the evidence section shows) I couldn't reproduce it from the paper's printed tables.">0.945: it is real data, so it is the plant's accuracy</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Neither. 0.945 is the better of the two, but the plant number comes from new plant runs the model never saw, scored against a baseline such as temperature alone.">Neither: only a trial on new plant runs does</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+
+          <div class="lesson-think">
+            <h3 class="ops-heading">A case-depth model scores R² 0.86 on the last three months of loads. Its strongest input is the "diffuse adjustment" field from the MES. What do you check first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A chronological split guards against neighbouring loads, not against an input that is written after the answer is known. Part 11's leaky model scores 0.869 on a chronological split too.">Nothing: the split is already chronological, so the score is honest</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="If operators fill the field after the section result, it encodes the depth. In Part 11 that input lifts the test score to 0.869 and leaves 0.164 in use. Score the model without it, as the water study did with dose inputs (0.697 against 0.470).">When that field is written, and whether it is set after the load's section result</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="More data in the same leaky form gives the same leaky score. The question is what the input knows at the moment the prediction is needed.">Collect another year of data to confirm the score</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice set</span><h2 class="ops-title">Run it yourself in Python</h2></div>
+          </div>
+          <p class="lesson-lead">One file, only <code>numpy</code>, about ten seconds. Parts 1–6 cover DI, the Jominy curve, the mass effect, tempering, soft sensors on synthetic heats and hardness to strength. Parts 7–10 cover Arrhenius diffusivity, the trace integral, a check of the carburising paper against its own tables, and an augmented-data score against a synthetic plant. Part 11 runs the honest-validation checks on a synthetic year of furnace loads. All "measurements" in Parts 5, 10 and 11 are generated by a model plus noise.</p>
+          <div class="ops-actions" style="margin-bottom: var(--space-4)">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/hardness-soft-sensor-exercise.py" download="hardness-soft-sensor-exercise.py">Download hardness-soft-sensor-exercise.py</a>
+            <span class="ops-meta">Run <code>python3 hardness-soft-sensor-exercise.py</code> · numpy only · about ten seconds</span>
+          </div>
+          <p>Selected lines it printed when this lesson was written:</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Case</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>DI, lean / richer 1038 heat</td><td>18.5 mm / 24.6 mm; richer + 0.25 Cr 37.9 mm</td></tr>
+                <tr><td>3</td><td>Richer heat, 6 mm, H 0.5, 500 °C for 2 h</td><td>74% martensite at the core; 49.6 HRC quenched, 28.2 HRC tempered</td></tr>
+                <tr><td>4</td><td>Same P as 500 °C for 2 h</td><td>525 °C for 28 min; 475 °C for 9.5 h</td></tr>
+                <tr><td>5</td><td>Core-hardness RMSE, heat held out</td><td>raw 1.71 · descriptors 1.44 · physics + linear 1.04 HRC</td></tr>
+                <tr><td>7</td><td>D at 930 / 950 / 970 °C</td><td>8.63 / 10.99 / 13.89 × 10⁻¹² m²/s; ×1.27 per 20 °C</td></tr>
+                <tr><td>7</td><td>Harris at 950 °C, 2.37 h</td><td>1.12 mm total; implied Q 142.5 kJ/mol</td></tr>
+                <tr><td>8</td><td>Ramp 3 °C/min, 950 °C, 42 + 100 min</td><td>0.3061 mm set-point, 0.3292 mm trace (+7.6%)</td></tr>
+                <tr><td>9</td><td>Paper's Table 20 pooled R², carbon / hardness / depth, if its rows are Table 2's runs</td><td>0.52 / 0.28 / 0.74 (printed 0.912 / 0.874 / 0.945)</td></tr>
+                <tr><td>9</td><td>Depth vs T alone, leave-one-out</td><td>R² 0.88 (a one-parameter √(Dt) model: 0.08)</td></tr>
+                <tr><td>10</td><td>Synthetic plant, 60 runs</td><td>augmented R² 1.0000; set-points 0.727; trace integral 0.947</td></tr>
+                <tr><td>11</td><td>Synthetic furnace year, 20 campaigns: kNN random / chronological split</td><td>R² 0.674 / 0.389 (random higher in 19 of 20)</td></tr>
+                <tr><td>11</td><td>Trim logged after the section: test / in use</td><td>R² 0.869 / 0.164 (honest model 0.587)</td></tr>
+                <tr><td>11</td><td>90% interval coverage, all / deep-case loads</td><td>89.9% / 47.3%; alerts catch 71% at 3.71 false a week</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Add residual chromium to the richer heat and watch DI. Which factor does it use, and how much does 0.25% Cr add?</strong>
+              <details><summary>What you should see</summary><p>The chromium factor 1 + 2.16 × Cr in <code>factors()</code>. At 0.25% Cr it multiplies DI by 1.54: 24.6 mm becomes 37.9 mm. Nothing else about the heat changes, and a certificate may not list the residual at all.</p></details></li>
+            <li><span class="ops-label">Task 2 · Predict, then run</span><strong>Part 3: going from a 6 mm to a 12 mm bar of the richer heat, how much does the tempered core lose?</strong>
+              <details><summary>What you should see</summary><p>28.2 HRC falls to 22.6 HRC (martensite at the core 74% to 37%). In the wider bar the core cools later, so more of it misses the martensite window. Most of the loss is in that share, not in the carbon.</p></details></li>
+            <li><span class="ops-label">Task 3 · Push</span><strong>Part 4: find the tempering time at 475 °C that matches 500 °C for 2 h. Then say what P cannot tell you.</strong>
+              <details><summary>What you should see</summary><p>9.54 h. P assumes one softening process with a fixed constant C = 20. It cannot show secondary hardening, a start-structure effect, or the toughness change between them.</p></details></li>
+            <li><span class="ops-label">Task 4 · Break it</span><strong>Part 5: look at the out-of-range column. Why does the descriptor model do worse than raw composition there?</strong>
+              <details><summary>What you should see</summary><p>6.42 against 4.81 HRC, and the descriptors beat raw composition on only 3 of 20 seeds. The DI term is linear, so it keeps adding hardness after the core hardens through, the same failure as preset 8. The physics-plus-linear row (0.86) keeps the saturation in its structure.</p></details></li>
+            <li><span class="ops-label">Task 5 · Read</span><strong>Part 7: for D₀ = 2.0 × 10⁻⁵ against 2.3 × 10⁻⁵, which results change and which don't?</strong>
+              <details><summary>What you should see</summary><p>D shifts by 13% at every temperature (7.51 against 8.63 × 10⁻¹² at 930 °C), so depth shifts about 7%. The ratios between temperatures (×1.27 per 20 °C) don't change, because D₀ cancels. That is why a one-point scale factor can absorb a D₀ error but not a Q error.</p></details></li>
+            <li><span class="ops-label">Task 6 · Build</span><strong>Part 8: how slow can the ramp be before the set-point √(Dt) is off by more than 2%?</strong>
+              <details><summary>Check yourself</summary><p>Run <code>integrate_D(furnace_trace(950, ramp, 42, 100))</code> for ramps of 40, 20, 15, 12, 10 and 8 °C/min: the trace length is +0.6%, +1.2%, +1.6%, +1.9%, +2.3% and +2.9% above the set-point value. The limit is about 12 °C/min for this recipe. At 3 °C/min it is +7.6%, and the ramp alone is worth 22 min at 950 °C.</p></details></li>
+            <li><span class="ops-label">Task 7 · Check a paper</span><strong>Part 9: fit α from the paper's Table 2, then compute the paper's Eq. 7 with α = 3.261 and each run's measured carbon. What do you get?</strong>
+              <details><summary>What you should see</summary><p>Implied α per run runs from 2.86 to 3.51 (mean 3.23), so one α doesn't fit all seven. Eq. 7 as printed gives R² of −0.75 and a mean error of 0.050 mm. Since depth goes as √D, α = 3.26 is a diffusivity 10.6 times the Arrhenius value, the wrong direction for the paper's own explanation (alloy drag lowers D).</p></details></li>
+            <li><span class="ops-label">Task 8 · Break it</span><strong>Part 10: replace <code>plant_run</code> with a furnace that follows its recipe (ramp 40 °C/min, no offsets, no cool-down). What does the set-point model score?</strong>
+              <details><summary>What you should see</summary><p>About R² 0.94 and RMSE 0.019 mm on 60 runs (seed 1), close to the 0.947 of the trace model on the messier plant. The set-point descriptor wasn't wrong in itself: it fails when the furnace doesn't do what the recipe says. The augmented-data score (R² 1.0000) can't show either case.</p></details></li>
+            <li><span class="ops-label">Task 9 · Break it</span><strong>Part 11: take away the furnace's memory (change <code>0.9 * s[i - 1]</code> to <code>0.0 * s[i - 1]</code> in <code>furnace_campaign</code>). Does the random split still flatter the kNN model?</strong>
+              <details><summary>What you should see</summary><p>Mean R² over 20 campaigns is 0.717 random against 0.652 chronological, and random wins in only 13 of 20 (it was 0.674 against 0.389, 19 of 20). The inflation comes from loads resembling their neighbours. The small gap that remains comes from the excursions, which still last 3–8 loads.</p></details></li>
+            <li><span class="ops-label">Task 10 · Push</span><strong>Part 11: alert at an upper bound above 1.12 mm, then 1.15 mm, instead of 1.10 mm. Which setting meets a budget of 1 false hold a week and 80% of deep loads caught?</strong>
+              <details><summary>What you should see</summary><p>Pooled over 20 campaigns: 1.10 mm catches 71% at 3.71 false a week; 1.12 mm catches 55% at 1.90; 1.15 mm catches 24% at 0.47. None meets both. A threshold can only trade catches against false holds. Meeting the budget needs a better model, or an input that sees the excursions.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>Secondary hardening and tempering parameters for alloy steels</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the hardness soft sensor lesson: tempering parameters for alloy steels with secondary hardening">Copy prompt</button></li>
+            <li><span>Grain size and boron in DI, and when to trust a calculated value</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the hardness soft sensor lesson: grain size, boron and the limits of DI calculations">Copy prompt</button></li>
+            <li><span>Building the trace integral from a real furnace log, with load thermocouple lag</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the hardness soft sensor lesson: trace-integrated diffusion length from a furnace log with thermocouple lag">Copy prompt</button></li>
+            <li><span>Per-regime (Mondrian) conformal intervals for deep-case and off-spec loads</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the hardness soft sensor lesson: per-regime conformal intervals for deep-case loads">Copy prompt</button></li>
+            <li><span>An honest validation plan for a case-depth model with a few dozen runs</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the hardness soft sensor lesson: validation plan for a case-depth model with few runs">Copy prompt</button></li>
+            <li><span>Propagating error through a cascade without teacher forcing</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the hardness soft sensor lesson: error propagation in a cascade model">Copy prompt</button></li>
+          </ul>
+        </section>
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive" open>
+          <summary>Deep dive: the maths</summary>
+          <div class="lesson-prose">
+            <p><strong>DI.</strong> DI (in) = f<sub>C</sub>(C) × Π f<sub>i</sub>. At grain size 7: f<sub>C</sub> = 0.54 C up to 0.39% C, and 0.171 + 0.001 C + 0.265 C² from 0.39 to 0.55%. Mn: 1 + 3.3333 Mn up to 1.2%. Si: 1 + 0.7 Si. Cr: 1 + 2.16 Cr. Different published routes differ by a few percent, so read DI to two figures.</p>
+            <p><strong>Tempering parameter.</strong> P = T(C + log<sub>10</sub> t), T in kelvin, t in hours. Equal P means equal hardness drop in the Hollomon–Jaffe picture. To match a new temperature T′: log<sub>10</sub> t′ = P/T′ − C. With P = 15,696 and C = 20: 525 °C (798.15 K) gives log<sub>10</sub> t′ = −0.334, so t′ = 0.46 h.</p>
+            <p><strong>Diffusion length.</strong> For a surface at C<sub>s</sub>, depth to carbon level C<sub>x</sub> is x = 2√(Dt) erfc⁻¹((C<sub>x</sub> − C₀)/(C<sub>s</sub> − C₀)), so x ∝ √(Dt). Arrhenius: D = D₀ exp(−Q/RT), d ln D/dT = Q/(RT²) = 0.0119 K⁻¹ at 950 °C and 148 kJ/mol.</p>
+            <p><strong>Along a trace.</strong> With constant D the carbon profile depends on x and Dt only through x/√(Dt). If D varies in time but not with carbon, the substitution τ = ∫D dt turns the problem into the constant-D problem in τ, so the diffusion length is √τ = √(∫D(T(t)) dt) exactly. So for a surface held at fixed carbon and a D that doesn't depend on carbon, the trace integral is exact. Real D depends on carbon (the carburising lesson's correlation), and a boost–diffuse cycle moves the surface carbon, so it is a first-order descriptor, not an exact solution. For a hold time at T<sub>ref</sub>, t<sub>eq</sub> = ∫D dt / D(T<sub>ref</sub>), e.g. 22 min for the 3 °C/min ramp above.</p>
+            <p><strong>Harris.</strong> D<sub>in</sub> = 31.6 √t / 10<sup>6700/T</sup> with T in °F + 460 and t in hours. Since depth ∝ √D ∝ exp(−Q/2RT) and T<sub>R</sub> = 1.8 T<sub>K</sub>, 6700 × ln 10 / 1.8 = Q/(2R), giving Q = 142.5 kJ/mol.</p>
+            <p><strong>Cascade error.</strong> If hardness = a + b·C and the stage-1 carbon has error σ<sub>C</sub>, the induced hardness error is bσ<sub>C</sub>. With b = 498.2 HV per wt% (the paper's Eq. 6) and σ<sub>C</sub> = 0.0023 wt%, that is 1.15 HV. Errors from the three stages add in quadrature only if they are independent, and they aren't, which is what a joint Monte Carlo propagation measures.</p>
+            <p><strong>Permutation importance.</strong> For feature j, the drop in R² when column j is shuffled. It is a property of the model and the data it is evaluated on. If the evaluation data come from the model's own physics, a feature the physics uses will rank first by construction.</p>
+          </div>
+        </details>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Read the originals</h2></div>
+          </div>
+          <ul class="lesson-prose">
+            <li><a href="https://doi.org/10.18494/SAM6285">Tsao, virtual-sensor model for SAE 1038 fastener steel, Sensors and Materials 38(6), 3077 (2026)</a> (open access; <a href="https://sensors.myu-group.co.jp/sm_pdf/SM4490.pdf">PDF</a>). The one paper behind the hardness half. Its Tables 1 and 2 are used here. Its Eq. 1 and 2 are not (see the evidence section).</li>
+            <li><a href="https://doi.org/10.3390/met16020163">Liang, Cheng and Shao, Physics-Informed Machine Learning for Predicting Carburizing Process Outcomes in 20Cr2Ni4 Steel: A Cascade Modeling Approach, Metals 16(2), 163 (2026)</a> (open access). The one paper behind the case-depth half. The full text was read; the tables were extracted from the article page.</li>
+            <li><a href="https://www.heat-treat-doctor.com/documents/IdealDiameter.pdf">Herring, Fundamentals of Heat Treating: Ideal Diameter, Industrial Heating (2005)</a>. DI definition, the grain-size-7 assumption, published factor tables, and the caution that DI equations differ.</li>
+            <li>ASTM A255, Standard Test Methods for Determining Hardenability of Steel. A paid standard that was not re-opened for this lesson. The factor equations and the SAE 4118 worked example come from a copy read while writing it, and the Herring article above confirms the method.</li>
+            <li><a href="https://thermalprocessing.com/wp-content/uploads/2020/02/0220-HS.pdf">MacKenzie, Determining Grossman H-value from cooling curve data, Thermal Processing (2020)</a>. Table of historical H values and the point that modern oils quench faster.</li>
+            <li><a href="https://onemine.org/documents/time-temperature-relations-in-tempering-steel">Hollomon and Jaffe, Time-temperature relations in tempering steel, Trans. AIME 162 (1945)</a>. The catalogue page only; the paper is behind a paywall.</li>
+            <li><a href="https://www.mdpi.com/2075-4701/11/2/297">Salas Vicente et al., Hardness prediction in quenched and tempered nodular cast iron using the Hollomon–Jaffe parameter, Metals 11(2), 297 (2021)</a>. A different material, used for the start-structure effect and the choice of C.</li>
+            <li><a href="https://www.phase-trans.msm.cam.ac.uk/abstracts/L10.pdf">Bhadeshia, Lecture 10: Ferrous alloys, University of Cambridge</a>. Secondary hardening.</li>
+            <li><a href="https://www.heat-treat-doctor.com/documents/EmbrittlementofSteel.pdf">Herring, The Embrittlement Phenomena in Hardened and Tempered Steel</a>. The 250–400 °C range for tempered martensite embrittlement.</li>
+            <li><a href="https://www.cabww.com/wp-content/uploads/2024/06/CorrelationHardnessTensile-wp.pdf">Correlation of Hardness Values to Tensile Strength (a manufacturer's white paper)</a>. Hardness-to-strength conversions are approximate and should be developed per steel.</li>
+            <li><a href="https://org.coloradomesa.edu/~skessler/kessler_msc1/ENGR_224_files/ENGR%20224%20L5%20Diffusion.pdf">Colorado Mesa University, Diffusion in solids (lecture slides after Callister)</a>. D₀ = 2.3 × 10⁻⁵ m²/s and Q = 148 kJ/mol for carbon in FCC iron, quoted from Callister's Table 5.2. The textbook itself was not opened.</li>
+            <li><a href="https://doi.org/10.2320/matertrans.MT-H2022001">Effect of the Atmosphere for Heat Treatment on Carbon Flux in Ultra-Rapid Carburizing, Materials Transactions 64(1), 272 (2023)</a>. Harris's formula, as quoted from E. F. Harris, Metal Progress 44 (1943) 265–272, which was not opened.</li>
+            <li><a href="https://doi.org/10.1038/s41545-026-00647-7">Liu, Balasubramanian, Zhang et al., Machine learning phosphate soft sensing from full-scale wastewater SCADA: data leakage, predictor availability and alert burden, npj Clean Water (2026)</a> (open access; <a href="https://static-content.springer.com/esm/art%3A10.1038%2Fs41545-026-00647-7/MediaObjects/41545_2026_647_MOESM1_ESM.pdf">supplementary PDF</a>). A water-treatment study, used for the four validation traps. The figures come from the abstract and supplementary Tables S3, S8, S10 and S16; the main-text PDF was not retrievable when this was written.</li>
+            <li><a href="https://arxiv.org/abs/2611.17463">Raihan, Islam, Nimbarte and Ahmed, Availability-Aware Historical Feedback Learning for Electric Arc Furnace Temperature and Chemical Composition Prediction, arXiv 2611.17463 (2026)</a>. Earlier results used as inputs only after an assumed 60-minute release delay; release-delay sensitivity.</li>
+            <li><a href="https://doi.org/10.20535/2521-1943.2026.10.3(110).371577">Sagalovych, Sagalovych, Dudnik and Sagalovych, Physically Informed Data-Driven Modeling of Low-Pressure Carburizing (LPC): A Self-Calibrating Boundary Condition for Carbon Flux, Mechanics and Advanced Technologies 10(3), 343–350 (2026)</a> (open access). A formulation only: no experiments or simulation results.</li>
+          </ul>
+        </section>
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+          <table class="ops-table">
+            <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Soft sensor</strong></td><td>A model that estimates a quantity you can't measure online (hardness, case depth) from quantities you can.</td></tr>
+              <tr><td><strong>Descriptor</strong></td><td>An input built from physics that compresses several raw variables into the one that drives the result: DI, P, √(Dt).</td></tr>
+              <tr><td><strong>Ideal critical diameter (DI)</strong></td><td>The bar diameter that has 50% martensite at its centre in a perfect quench. A property of the steel.</td></tr>
+              <tr><td><strong>Jominy test</strong></td><td>A quench of one end of a 1 in. bar, with hardness read along its length. Distance from the quenched end stands for cooling rate.</td></tr>
+              <tr><td><strong>Quench severity (H)</strong></td><td>Grossmann's measure of how fast the quench takes heat from the surface, in inverse inches or inverse millimetres.</td></tr>
+              <tr><td><strong>Mass effect</strong></td><td>Thicker sections cool more slowly, so their cores come out softer.</td></tr>
+              <tr><td><strong>Tempering parameter (P)</strong></td><td>Hollomon–Jaffe: P = T(C + log₁₀ t). Equal P gives roughly equal softening.</td></tr>
+              <tr><td><strong>Secondary hardening</strong></td><td>A rise in hardness during tempering of some alloy steels, from fine alloy carbides.</td></tr>
+              <tr><td><strong>Effective case depth</strong></td><td>The depth where hardness falls to a set value (550 HV in the second paper). Not the same as total case depth.</td></tr>
+              <tr><td><strong>Diffusion length</strong></td><td>√(Dt), or √(∫D dt) along a varying temperature: the distance the carbon profile has spread.</td></tr>
+              <tr><td><strong>Arrhenius diffusivity</strong></td><td>D = D₀ exp(−Q/RT). D₀ is the pre-exponential factor, Q the activation energy.</td></tr>
+              <tr><td><strong>Harris's rule</strong></td><td>An empirical formula for total carburised depth: proportional to √t, with a temperature factor that is an Arrhenius law.</td></tr>
+              <tr><td><strong>Cascade model</strong></td><td>Stages in physical order, each using the previous stage's prediction.</td></tr>
+              <tr><td><strong>Teacher forcing</strong></td><td>Training a later stage on the true upstream value, not the upstream prediction it will see in use.</td></tr>
+              <tr><td><strong>Physics-constrained augmentation</strong></td><td>Generating synthetic samples inside physical limits. If the labels come from a model, scores on them test the model against itself.</td></tr>
+              <tr><td><strong>Temporal leakage</strong></td><td>A test score inflated because test samples have near-copies in training, usually their neighbours in time under a random split.</td></tr>
+              <tr><td><strong>Controller-response leakage</strong></td><td>An input set in response to the target (a controller output, a trim after a section result). It carries the answer into the model, and won't carry it in use.</td></tr>
+              <tr><td><strong>Regime coverage</strong></td><td>The share of true values inside the interval, counted separately for normal loads and for each tail.</td></tr>
+              <tr><td><strong>Alert burden</strong></td><td>What alerts cost the floor: false holds per week, and the share of alerts that are false.</td></tr>
+              <tr><td><strong>Boundary operator</strong></td><td>The rule that sets the flux at the surface in a diffusion model. In the LPC proposal it is the only part that is learned.</td></tr>
+              <tr><td><strong>LOOCV</strong></td><td>Leave-one-out cross-validation: train on all runs but one, test on the one, repeat for each run.</td></tr>
+              <tr><td><strong>Permutation importance</strong></td><td>The drop in score when one feature's values are shuffled. It depends on the model and the evaluation data.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <nav class="lesson-pager" aria-label="Next in this learning set">
+          <a class="ops-btn ops-btn--secondary" href="furnace-digital-twin.html">← Previous: A furnace digital twin, engineered end to end</a>
+          <a class="ops-btn ops-btn--secondary" href="../electrical/inferential-control.html">Next: Inferential control →</a>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-11-16</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the hardness soft sensor lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/eqmod-chart.js"></script>
+<script src="../../assets/hardness-soft-sensor-sim.js"></script>
+</body>
+</html>
