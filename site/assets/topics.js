@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "ai/agent-solver-drift-guards",
+    title: "Pairing agents with exact solvers under drift",
+    area: "ai",
+    summary: "Why advisory solvers fail when an LLM keeps multi-step execution, and the four architectural seams—delegated execution, typed state estimates, pre-execution table checks, and interruptible drift guards—that keep plant schedules reliable.",
+    tags: ["agents", "scheduling", "drift"],
+    learned: "2026-12-21",
+    interactive: true,
+  },
+  {
     id: "manufacturing/drishti-ai-visual-ops-case-study",
     title: "Drishti AI case study: architecture, patents and unit-economics lessons",
     area: "manufacturing",
