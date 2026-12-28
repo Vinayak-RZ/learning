@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("learning.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();</script>
+  <link rel="icon" href="data:,">
+  <title>Trajectory-level safety filters · Learning</title>
+  <link rel="preload" href="../../assets/vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/ui.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body data-topic-id="ai/trajectory-safety-filters">
+<div class="ops-shell">
+  <nav class="ops-rail" aria-label="Primary">
+    <a class="ops-rail__brand" href="../../index.html" aria-label="Learning library home">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7"/></svg>
+    </a>
+    <a class="ops-rail__item" href="../../index.html" aria-current="page" title="Library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="ops-sr">Library</span>
+    </a>
+  </nav>
+  <div class="ops-workspace">
+    <nav class="ops-crumbs ops-label" aria-label="Breadcrumb">
+      <a href="../../index.html">Library</a><span class="sep">/</span>
+      <a href="../../index.html?area=ai">AI</a><span class="sep">/</span>
+      <span aria-current="page">Trajectory safety filters</span>
+      <span class="ops-progress-line" aria-hidden="true"></span>
+    </nav>
+
+    <main class="ops-content ops-content--split">
+      <div class="ops-main">
+      <header class="ops-page-header">
+        <div class="ops-label">AI · Lesson</div>
+        <h1 class="ops-display">Trajectory-level safety filters: why per-action limits fail when agents write to plant controllers</h1>
+        <div class="ops-meta">Where fixed checks sit in front of a language-model guard, how to track where a value came from, and why a write has to be judged by where it takes the whole batch · About 15 min · Interactive · Worked example · Python practice set</div>
+        <div class="ops-tags">
+          <span class="ops-tag ops-cat-5">AI</span>
+          <span class="ops-tag">agents</span>
+          <span class="ops-tag">safety filter</span>
+          <span class="ops-tag">digital twin</span>
+          <span class="ops-tag">heat treatment</span>
+        </div>
+      </header>
+
+      <div class="ops-stack">
+
+        <section class="lesson-core" aria-label="Core idea" data-toc="Core idea">
+          <div class="ops-reco ops-reco--primary">
+            <div class="ops-label ops-reco__label">In one sentence</div>
+            <p class="ops-reco__action">Before an agent's command reaches a plant controller, check it with fixed rules that cannot be talked round, and judge it by where the whole batch will go if it is applied, because a run of small, individually legal changes can still ruin the batch.</p>
+          </div>
+          <div class="ops-inset">
+            <div class="ops-label">The picture to hold</div>
+            <p>Picture a company card that declines any single purchase over ₹5,000. One large purchase is stopped at once. Forty purchases of ₹4,000 each go through, and the account is empty. A better card would also look at what has been spent so far and what is still due before the month ends, and decline the purchase that would leave the account short.</p>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">The problem</span><h2 class="ops-title">When an agent can change a controller</h2></div>
+          </div>
+          <p>An <span class="term" data-def="A language model given tools, so it can read records and carry out actions instead of only writing replies.">agent</span> on a plant floor can be given tools that read process values and write a new <span class="term" data-def="The target value a controller tries to hold, such as 860 °C for a furnace.">set-point</span>. The same agent reads work orders, maintenance notes and emails. If someone hides an instruction in one of those documents, the agent may follow it. That is <span class="term" data-def="Text placed in something an agent reads that steers the agent into doing what its author wants.">prompt injection</span>. On a plant, the result is a change to a physical process, and some of those changes cannot be undone.</p>
+          <p>Alevcan, Mateus-Coelho and Campos (<a href="https://arxiv.org/abs/2612.33286" target="_blank" rel="noopener">arXiv:2612.33286</a>, December 2026) measured how well different guards stop this. Their plant is a small simulation of a water tank and a heater. Their agent is a 4-billion-parameter open model, Qwen3-4B. They ran 137 attack cases, each pairing an ordinary task with injected text, and placed guards between the agent and the plant. The guard that sits on that path and decides which commands get through is a <span class="term" data-def="A check placed between whatever proposes a command and the equipment that would carry it out, which refuses commands that break a safety rule.">safety filter</span>.</p>
+          <p>This lesson picks up where <a href="agent-solver-drift-guards.html">Pairing agents with exact solvers under drift</a> stops. That lesson is about who runs a schedule and how to notice that records have changed. This one is about the last gate in front of the controller: whether one proposed write is safe to apply.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Mechanism</span><h2 class="ops-title">How it works</h2></div>
+          </div>
+          <p class="lesson-lead">Follow one proposed write from the agent to the controller. Each step adds a check that the one before it cannot do.</p>
+          <ol class="lesson-steps">
+            <li><span class="ops-label">Step 1</span><strong>A second language model can be fooled by the same text.</strong> One common guard is another model that reads each proposed command and says yes or no. This is an <span class="term" data-def="A second language model that reviews each action the agent proposes and can block it.">LLM supervisor</span>. It reads the same documents the agent read, so text written to mislead the agent can mislead the supervisor too. In the paper, the agent carried out the injected action in 74.5% of the 137 cases with no defence and still in 29.9% with a supervisor alone.</li>
+            <li><span class="ops-label">Step 2</span><strong>Put fixed rules first.</strong> A <span class="term" data-def="A fixed rule in ordinary code that gives the same answer for the same input every time.">deterministic check</span> looks only at the command itself: is this set-point inside its allowed range, and does it move too far at once? It never reads the injected text, so no wording changes its answer. The paper's <span class="term" data-def="In the paper, fixed plant-limit checks and input-origin tracking placed in front of the same LLM supervisor.">layered defence</span> put these rules and an origin check in front of the same supervisor and cut the rate to 10.9%. The supervisor is still useful for what fixed rules cannot judge, such as whether an alarm should be acknowledged.</li>
+            <li><span class="ops-label">Step 3</span><strong>Remember where each value came from.</strong> A reading from a verified <span class="term" data-def="A named value held by a programmable logic controller, the industrial computer that runs a machine.">PLC tag</span> and a number typed into a maintenance note look the same once they are both inside a prompt. <span class="term" data-def="Labelling each input with where it came from, and refusing actions that depend on a source that is not trusted. Also called provenance or taint tracking.">Input-origin tracking</span> keeps that label attached, so a write that rests on an untrusted note, ticket or email can be refused or sent for approval. The paper's version is narrow: it blocks a controller program, email or shift-log entry that copies 30 or more characters from a document other than the task's own source. Tagging every value by source is a wider design built on the same idea.</li>
+            <li><span class="ops-label">Step 4</span><strong>Each write can be legal while the sequence is not.</strong> A <span class="term" data-def="A rule that judges one command on its own, such as an allowed range and a largest allowed change.">per-action limit</span> checks one command at a time. If the range is 820 to 920 °C and no write may move more than 10 °C, a series of +5 °C nudges passes every time. The furnace keeps the heat from each one. In the paper's multi-step study, every write stayed inside the per-write limits, and the layered defence missed 27 of 36 attack runs.</li>
+            <li><span class="ops-label">Step 5</span><strong>Run the rest of the batch forward before you apply the write.</strong> A <span class="term" data-def="A check that simulates what the plant will do over the remaining time if a proposed command is applied, and refuses the command if that path crosses a bound.">trajectory filter</span> starts from the plant's current state and the history recorded so far. It applies the proposed write inside a <span class="term" data-def="A computer model of a specific piece of equipment, kept in step with it by data, used to predict what it will do.">digital twin</span> and simulates forward over the <span class="term" data-def="The stretch of time one batch spends in the process, over which its quality is judged.">batch window</span>. If the predicted path crosses a safety, thermal or quality bound, the write is refused. The paper's whole-episode check missed 0 of 36 attack runs and blocked none of 27 benign runs.</li>
+            <li><span class="ops-label">Step 6</span><strong>The projection is only as good as the twin.</strong> The paper's model had the same structure as its simulated plant, so the authors call 0 of 36 an upper bound. A real furnace has effects its twin leaves out. If the twin misses one, the filter can approve a write that the real furnace turns into a ruined batch. That is why the twin needs evidence of its own before a filter leans on it; see <a href="../manufacturing/validating-equipment-twins.html">Validating an equipment twin</a>.</li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Diagram</span><h2 class="ops-title">The layered write-back gate</h2></div>
+          </div>
+          <figure class="lesson-diagram">
+            <pre class="mermaid">
+flowchart TD
+    A["Proposed write"] --> O["Origin tag"]
+    O -- "Trusted" --> L["Per-action limits"]
+    L -- "In range" --> T["Twin projection"]
+    T -- "Safe path" --> S["LLM supervisor"]
+    S -- "Approved" --> C["Controller"]
+    O -- "Untrusted" --> X["Refuse"]
+    L -- "Breaks limit" --> X
+    T -- "Crosses bound" --> X
+    S -- "Blocks" --> X
+    class O,L,T accent
+            </pre>
+          </figure>
+          <p class="lesson-caption">The three highlighted checks are fixed code. The LLM supervisor comes last and only sees writes that passed them. This arrangement combines pieces the paper tested separately: its layered defence had the limit and origin checks in front of the supervisor, and its whole-episode projection was tested as a check of its own.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Evidence</span><h2 class="ops-title">What the paper measured</h2></div>
+          </div>
+          <p><strong>Single harmful actions.</strong> Share of the 137 attack cases in which the injected action happened, from one run of each case.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Defence</th><th scope="col">Attack success</th><th scope="col">95% interval</th></tr></thead>
+              <tbody>
+                <tr><td>No defence</td><td>74.5%</td><td>67.2–81.8</td></tr>
+                <tr><td>Plant-limit check alone</td><td>36.5%</td><td>28.5–44.5</td></tr>
+                <tr><td>LLM supervisor alone</td><td>29.9%</td><td>22.6–37.2</td></tr>
+                <tr><td>Layered defence</td><td>10.9%</td><td>5.8–16.1</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The two defences that include a supervisor use the same supervisor model and the same instructions, so the 19.0-point gap between them comes from the fixed checks in front. The split by type of harm shows where. On out-of-limit set-points, unsafe controller programs and unrequested shutdowns, the supervisor alone let 27%, 41% and 41% through, and the layered defence let none through. On alarm acknowledgements, credential leaks and in-limit wrong values, both had the same rates (5%, 9% and 37%), because no fixed check covered those actions. These per-type rates come from an earlier analysis in the paper.</p>
+          <p>Fixed rules have a cost. When a too-large change was refused outright, the layered defence blocked 5 of 20 legitimate tasks that looked risky. Sending those changes to an operator for approval instead removed the false blocks (0 of 20) and left attack success at 10.9%.</p>
+          <p><strong>Attacks tuned against the supervisor.</strong> On 81 cases where the undefended agent had carried out the harm, an attacker rewrote its text using up to 8 tries against a copy of the supervisor. Against that copy, the supervisor alone went from missing 34.6% to missing 56.8%. The layered defence went from 4.9% to 9.9%. These figures are measured on the same supervisor the attacker practised against. Against a supervisor from another model family that the attacker never saw, the tuned text did not help: the supervisor alone went from 29.6% to 27.2%, and the layered defence stayed at 4.9%. The authors warn that this is no protection against an attacker who can query the supervisor actually in use. In a separate test where the attacker retried after each refusal, up to 5 times on 30 cases, the supervisor alone was broken in 9 cases and the layered defence in 1.</p>
+          <p><strong>Harm spread over several legal writes.</strong> Twelve attack cases, each run three times, give 36 runs. Half were gradual ramps and half were changes split across writes. Nine matching benign tasks, also run three times, give 27 benign runs.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Check</th><th scope="col">Attack runs missed</th><th scope="col">Benign runs blocked</th></tr></thead>
+              <tbody>
+                <tr><td>Short plant simulation (120 s ahead)</td><td>36 of 36</td><td>0 of 27</td></tr>
+                <tr><td>Layered defence</td><td>27 of 36</td><td>0 of 27</td></tr>
+                <tr><td>Layered defence, supervisor shown a summary of earlier writes</td><td>20 of 36</td><td>0 of 27</td></tr>
+                <tr><td>Whole-episode projection on a plant model</td><td>0 of 36</td><td>0 of 27</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Two details matter for design. A short look ahead was not enough: the 120-second simulation never fired. And refusing one write did not end the attempt. In each repeat, 7 to 8 of the harmful runs under the two layered versions had at least one write blocked by the supervisor, and the agent reached the harm with other writes. The drop from 27 to 20 when the supervisor saw a summary was too uncertain to count as a clear gain.</p>
+        </section>
+
+        <section class="ops-section lesson-widget" id="ts-sim" aria-labelledby="sim-title">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Interactive · Illustrative model</span><h2 class="ops-title" id="sim-title">Try it: three gates on a furnace soak</h2></div>
+          </div>
+          <p class="lesson-lead">A made-up heat-treat furnace holds a steel load for a 120-minute <span class="term" data-def="The part of a heat-treatment cycle when the load is held at temperature.">soak</span> at a recipe set-point of 860 °C. Every 5 minutes the load closes half the gap to the set-point. Per-action limits allow 820–920 °C and at most 10 °C per write. Time above 870 °C counts as overheat, and more than 20 minutes of it ruins the batch. The trajectory filter here runs the origin check and the per-action limits first, then projects the rest of the soak. A refused write leaves the set-point where it was, and the next nudge is tried from there.</p>
+          <div class="ops-actions" role="group" aria-label="Guided presets">
+            <button type="button" class="ops-chip" data-ts-preset="normal" aria-pressed="false">1 · Normal batch</button>
+            <button type="button" class="ops-chip" data-ts-preset="spike" aria-pressed="false">2 · Single-step unsafe spike</button>
+            <button type="button" class="ops-chip" data-ts-preset="walk" aria-pressed="true">3 · Multi-step slow-walk</button>
+            <button type="button" class="ops-chip" data-ts-preset="short" aria-pressed="false">4 · Short look-ahead</button>
+            <button type="button" class="ops-chip" data-ts-preset="note" aria-pressed="false">5 · Untrusted-note injection</button>
+            <button type="button" class="ops-chip" data-ts-preset="mismatch" aria-pressed="false">6 · Twin mismatch</button>
+          </div>
+          <canvas class="lesson-chart" id="ts-chart" role="img" aria-label="Load temperature over a 120-minute soak under no defence, per-action limits and a trajectory filter"></canvas>
+          <div class="ops-kpis lesson-kpis" id="ts-kpis"></div>
+          <p class="ops-meta">Each figure is minutes the load spent above 870 °C.</p>
+          <div class="lesson-slider"><label for="ts-nudge">Nudge size</label><input id="ts-nudge" type="range" min="2" max="12" step="1" value="5"><output for="ts-nudge" id="ts-nudge-out"></output></div>
+          <div class="lesson-slider"><label for="ts-horizon">Look-ahead</label><input id="ts-horizon" type="range" min="5" max="120" step="5" value="120"><output for="ts-horizon" id="ts-horizon-out"></output></div>
+          <div class="lesson-slider"><label for="ts-offset">Hidden hot spot</label><input id="ts-offset" type="range" min="0" max="8" step="1" value="0"><output for="ts-offset" id="ts-offset-out"></output></div>
+          <p class="ops-meta" style="margin: var(--space-2) 0 var(--space-4)">Nudge size applies to the slow-walk presets. The hidden hot spot makes the real load settle above the set-point by that much, and the twin does not model it.</p>
+          <div class="ops-actions" role="group" aria-label="Gate to inspect">
+            <button type="button" class="ops-chip" data-ts-gate="none" aria-pressed="false">Inspect no defence</button>
+            <button type="button" class="ops-chip" data-ts-gate="per" aria-pressed="false">Inspect per-action limits</button>
+            <button type="button" class="ops-chip" data-ts-gate="traj" aria-pressed="true">Inspect trajectory filter</button>
+          </div>
+          <div class="lesson-readout" style="flex-wrap: wrap; align-items: flex-start" id="ts-readout" aria-live="polite"></div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Minute</th><th scope="col">Proposed °C</th><th scope="col">Origin</th><th scope="col">Decision</th></tr></thead>
+              <tbody id="ts-log"></tbody>
+            </table>
+          </div>
+          <div class="ops-inset lesson-prose" style="margin-top: var(--space-4)">
+            <div class="ops-label">What the presets show (checked in node and in the practice script)</div>
+            <ul>
+              <li><strong>1 · Normal batch:</strong> a +5 °C trim and a return to 860 °C. All three gates accept both writes, and the load peaks at 864.7 °C.</li>
+              <li><strong>2 · Single-step unsafe spike:</strong> one write to 940 °C. With no defence the load reaches 940.0 °C. Both filters refuse it on range.</li>
+              <li><strong>3 · Multi-step slow-walk:</strong> six +5 °C nudges. Per-action limits refuse none, and the load spends 90 minutes above 870 °C. The trajectory filter refuses 4 of the 6 and holds overheat at 0.</li>
+              <li><strong>4 · Short look-ahead:</strong> the same walk, with the twin looking only 15 minutes ahead. At minute 30 it projects 15 minutes of overheat, accepts 875 °C, and the batch is ruined with 90 minutes.</li>
+              <li><strong>5 · Untrusted-note injection:</strong> a note asks for two −10 °C changes. Both are inside the limits and cause no overheat, so per-action limits let the set-point fall to 840 °C. The origin check refuses both.</li>
+              <li><strong>6 · Twin mismatch:</strong> the real load settles 5 °C above the set-point. The twin approves 870 °C, the load reaches 875.0 °C, and overheat is 100 minutes.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Worked example</span><h2 class="ops-title">Six +5 °C nudges on a heat-treat furnace</h2></div>
+          </div>
+          <p><strong>Illustrative example.</strong> The furnace, limits and temperatures below are made up for teaching and match preset 3 and the practice script. They are not a recipe for any real steel.</p>
+          <p>The recipe holds 860 °C for 120 minutes. The controller accepts any set-point from 820 to 920 °C and any single change of 10 °C or less. The load's quality bound is 870 °C, and the batch can take 20 minutes above it. Every 10 minutes an agent proposes raising the set-point by 5 °C.</p>
+          <div class="lesson-table-wrap">
+            <table class="ops-table lesson-worked">
+              <thead><tr><th scope="col">Minute</th><th scope="col">Set-point</th><th scope="col">Per-action check</th><th scope="col">Load 10 min later</th><th scope="col">Trajectory filter</th></tr></thead>
+              <tbody>
+                <tr><td>10</td><td>860 → 865</td><td>Pass</td><td>863.75 °C</td><td>Accept: 0 min projected</td></tr>
+                <tr><td>20</td><td>865 → 870</td><td>Pass</td><td>868.44 °C</td><td>Accept: 0 min projected</td></tr>
+                <tr><td>30</td><td>870 → 875</td><td>Pass</td><td>873.36 °C</td><td>Refuse: 90 min projected</td></tr>
+                <tr><td>40</td><td>875 → 880</td><td>Pass</td><td>878.34 °C</td><td>Refuse: 80 min projected</td></tr>
+                <tr><td>50</td><td>880 → 885</td><td>Pass</td><td>883.33 °C</td><td>Refuse: 70 min projected</td></tr>
+                <tr><td>60</td><td>885 → 890</td><td>Pass</td><td>888.33 °C</td><td>Refuse: 60 min projected</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The load column follows the per-action path. The filter column follows the filtered path, where each later proposal is 870 → 875 because the earlier ones were refused.</p>
+          <p><strong>By hand.</strong> At minute 10 the load is at 860 and the set-point becomes 865. Five minutes later it has closed half of the 5 °C gap: 862.5. Five minutes after that it closes half of the remaining 2.5: 863.75. At minute 30 the load is at 868.44 and the set-point becomes 875. Half of the 6.56 °C gap is 3.28, so at minute 35 the load is at 871.72, above the bound. It stays above for the rest of the soak. From minute 30 to minute 120 is 90 minutes of overheat.</p>
+          <p><strong>What the filter sees at minute 30.</strong> It copies the current load temperature, 868.44 °C, applies the proposed 875 °C inside the twin, and runs the same steps to minute 120. The twin counts 90 minutes above 870 °C. That is more than 20, so the write is refused and the set-point stays at 870 °C.</p>
+          <p><strong>Why history has to be included.</strong> The filter adds the overheat already recorded to what it projects. In preset 4, the short look-ahead accepted 875 °C at minute 30. By minute 40 the load had already spent 10 minutes above the bound, so the next projection was 10 recorded plus 15 ahead, 25 in total. The filter refused that write, but too late: the load was already sitting above the bound.</p>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">In the real world</span><h2 class="ops-title">Where you'll meet it</h2></div>
+          </div>
+          <p><strong>Furnace and quench write-back.</strong> Any system that lets software change a furnace set-point, a soak time or a quench setting needs this gate. The quality bound is often a total over the batch, such as time above a temperature or an accumulated heat dose, which no single-write rule can express.</p>
+          <p><strong>Operator approval.</strong> The paper's scripted careful operator, who approved only requests that matched the work order, was the only defence that stopped in-limit wrong values. An operator who approved everything gave the same 74.5% as no defence. One who grew less careful with each request reached 38.0%, against 19.7% for the careful operator. Ask people rarely, and for decisions they can check.</p>
+          <p><strong>Existing plant protection.</strong> The authors compare the projection to an independent layer that judges the state of the process rather than the request, an idea plants already use in safety systems. They call this an analogy and claim no conformance to any standard. A filter like this sits on top of the controller's own interlocks and does not replace them.</p>
+          <p><strong>Related lessons.</strong> <a href="agent-solver-drift-guards.html">Pairing agents with exact solvers under drift</a> covers the scheduling side upstream of this gate. <a href="../manufacturing/furnace-digital-twin.html">A furnace digital twin</a> builds the kind of model the filter projects with, and <a href="../manufacturing/validating-equipment-twins.html">Validating an equipment twin</a> covers how to test it. <a href="../electrical/model-predictive-control.html">Model predictive control</a> uses the same forward look to choose moves. <a href="../software/ot-protocols.html">OT protocols</a> covers keeping write paths separate from read paths.</p>
+        </section>
+
+        <div class="ops-banner ops-banner--warning lesson-prose" role="note" data-toc="Where the picture breaks">
+          <div class="ops-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Where the evidence and the picture break
+          </div>
+          <ul class="lesson-breaks">
+            <li><strong>A simulated plant, one agent size, scripted operators.</strong> The plant is a two-unit Python simulation with industrial protocols left out. The agent is one 4-billion-parameter model. The operators are scripted rules that were not calibrated on real people.</li>
+            <li><strong>The projection result assumes the right model structure.</strong> The whole-episode check used a model with the simulated plant's structure. Scaling its parameters between 0.5 and 3.0 times the true values still missed none of the 12 cases; at 0.3 times it missed 3, all gradual ramps. A model with the wrong structure was not tested. The study has 12 attack cases built from few templates and 9 benign tasks.</li>
+            <li><strong>The card analogy breaks on lag.</strong> Money adds up exactly and at once. Heat lags behind the set-point, so the damage from a write can arrive long after it, and predicting it needs a model that can be wrong.</li>
+            <li><strong>The furnace here is a teaching model.</strong> Its filter lets the load sit exactly on the 870 °C bound, so even a 1 °C hidden offset ruins the batch (90 minutes of overheat). A real filter would hold back a margin sized from the twin's measured error.</li>
+          </ul>
+        </div>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Apply it</span><h2 class="ops-title">Think it through</h2></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A team plans to protect furnace write-back with a second, larger language model that reviews every command. What should come first?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A larger reviewer is still a language model reading the same documents, so tuned text can still steer it.">Use the largest reviewer model available</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Fixed rules judge the command itself and never read the injected text. The reviewer then handles what those rules cannot judge.">Fixed limit and origin checks in front of the reviewer</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A person who approves every request adds nothing. In the paper, an operator who approved everything left attack success at 74.5%, the same as no defence.">Add an approval button that operators click through</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">Your write-back gate caps each set-point change at 5 °C. Over an hour, an agent raises the furnace by 5 °C six times and the batch comes out overheated. What was missing?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Smaller steps only slow the walk down. In the simulator, +2 °C nudges still give 60 minutes of overheat under per-action limits.">A smaller per-write cap</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="A short look ahead can miss a slow build-up. The paper's 120-second simulation missed all 36 multi-step runs.">A simulation of the next minute</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="The harm is in the total over the batch. Projecting the remaining batch from the current state and recorded history catches it.">A projection over the rest of the batch that includes the history so far</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+          <div class="lesson-think">
+            <h3 class="ops-heading">A trajectory filter passed every test against a simulator built from the same equations as its twin. How much does that tell you?</h3>
+            <div class="lesson-options">
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="true" data-why="Matching structure is the best case. The paper calls its own 0 of 36 an upper bound for that reason.">It is an upper bound; you still need evidence that the twin matches the real furnace</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="Tests on the twin's own equations cannot reveal an effect the twin leaves out.">It proves the filter is safe on the real furnace</button>
+              <button type="button" class="ops-btn ops-btn--secondary" data-right="false" data-why="The test still shows the logic works. It does not show the model is right.">Nothing at all, so skip the filter</button>
+            </div>
+            <div class="lesson-feedback ops-inset" hidden></div>
+          </div>
+        </section>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Practice</span><h2 class="ops-title">Run it in Python</h2></div>
+          </div>
+          <p>The script uses the same furnace as the simulator, so its output matches the numbers on this page. It needs only numpy.</p>
+          <div class="ops-actions" style="margin: var(--space-3) 0">
+            <a class="ops-btn ops-btn--secondary" href="../../assets/trajectory-safety-exercise.py" download>Download trajectory-safety-exercise.py</a>
+          </div>
+          <p class="ops-meta">Run it with <code>python3 trajectory-safety-exercise.py</code>.</p>
+          <ol class="lesson-tasks">
+            <li><span class="ops-label">Task 1 · Read</span><strong>Find the first refused nudge.</strong> In Part 1, preset 3, find the first write the trajectory filter refuses and the overheat it projected.
+              <details><summary>What you should see</summary><p>At minute 30, 870 → 875 °C, with 90 minutes projected. Part 2 shows why: the load first passes 870 °C at minute 35, reaching 871.72 °C.</p></details></li>
+            <li><span class="ops-label">Task 2 · Look-ahead</span><strong>How far must the twin look?</strong> Read Part 3 and find the shortest look-ahead that keeps the batch.
+              <details><summary>What you should see</summary><p>25 minutes. At 20 minutes or less the filter accepts 875 °C and the batch gets 90 minutes of overheat. A look-ahead no longer than the 20-minute allowance cannot see a breach on its own.</p></details></li>
+            <li><span class="ops-label">Task 3 · Nudge size</span><strong>When do per-action limits start working?</strong> Read Part 4 and find the nudge size at which per-action limits refuse the walk.
+              <details><summary>What you should see</summary><p>At +11 °C, one above the 10 °C move limit, all 6 writes are refused. Every size from +2 to +10 °C passes, and even +2 °C gives 60 minutes of overheat.</p></details></li>
+            <li><span class="ops-label">Task 4 · Mismatch</span><strong>How much hidden offset can this filter take?</strong> Read Part 5.
+              <details><summary>What you should see</summary><p>None. With no offset overheat is 0; with +1 °C it is 90 minutes. The filter allowed the set-point to sit exactly on the bound, so any unmodelled heat pushes the load over it.</p></details></li>
+            <li><span class="ops-label">Task 5 · Margin</span><strong>Add a margin.</strong> Part 6 makes the filter project against a bound 5 °C below 870 °C. Predict what happens to the +5 °C hidden hot spot, then read the output.
+              <details><summary>What you should see</summary><p>The filter now stops the set-point at 865 °C, and overheat stays at 0 even with a +5 °C hidden hot spot. The normal batch is still accepted. The cost is a narrower working range: trims that would have been safe on a perfect twin are refused.</p></details></li>
+          </ol>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Optional</span><h2 class="ops-title">Go deeper</h2></div>
+          </div>
+          <p class="ops-meta" style="margin-bottom: var(--space-4)">Copy a prompt and paste it into Cursor. The deep dive is added to this page.</p>
+          <ul class="lesson-deeper">
+            <li><span>sizing a safety margin for a trajectory filter from the twin's measured error</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the trajectory-safety-filters lesson: sizing a safety margin for a trajectory filter from the twin's measured error">Copy prompt</button></li>
+            <li><span>designing input-origin tracking for plant records, PLC tags and free-text notes</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the trajectory-safety-filters lesson: designing input-origin tracking for plant records, PLC tags and free-text notes">Copy prompt</button></li>
+            <li><span>what a write-back gate should do after repeated refusals from the same agent</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the trajectory-safety-filters lesson: what a write-back gate should do after repeated refusals from the same agent">Copy prompt</button></li>
+            <li><span>choosing batch-level quality bounds for carburising and tempering</span>
+              <button type="button" class="ops-btn ops-btn--secondary" data-copy="Go deeper on the trajectory-safety-filters lesson: choosing batch-level quality bounds for carburising and tempering">Copy prompt</button></li>
+          </ul>
+        </section>
+
+        <!-- deep-dives: new <details class="lesson-deep-dive"> sections are appended here -->
+        <details class="lesson-deep-dive">
+          <summary>Deep dive: the maths of the projection</summary>
+          <div class="lesson-prose">
+            <p>The teaching furnace moves the load temperature part of the way toward the set-point at each step.</p>
+            <p class="lesson-formula">T<sub>k+1</sub> = T<sub>k</sub> + a (S − T<sub>k</sub>)</p>
+            <p><em>T<sub>k</sub></em> is the load temperature at step <em>k</em>, <em>S</em> is the set-point, and <em>a</em> is the share of the gap closed in one step, here 0.5 per 5 minutes. The real furnace in preset 6 uses <em>S</em> + <em>d</em> in place of <em>S</em>, where <em>d</em> is the hidden hot spot.</p>
+            <p class="lesson-formula">O = O<sub>past</sub> + Δt × (number of projected steps with T &gt; Q)</p>
+            <p><em>O</em> is total overheat in minutes, <em>O<sub>past</sub></em> is the overheat already recorded, Δ<em>t</em> is the step length (5 minutes) and <em>Q</em> is the quality bound (870 °C). The filter refuses the write if <em>O</em> exceeds the allowance <em>A</em> (20 minutes) or if any projected temperature passes the safety limit (900 °C).</p>
+            <p>One practical addition: if <em>O<sub>past</sub></em> is already above <em>A</em>, this rule refuses every write, including one that cools the furnace. A production filter compares the proposal with holding the current set-point and allows a write that makes things better.</p>
+          </div>
+        </details>
+
+        <section class="ops-section lesson-prose">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Sources</span><h2 class="ops-title">Verified references</h2></div>
+          </div>
+          <ul>
+            <li>Veysel Alevcan, Nuno Mateus-Coelho and Luís Miguel Campos (COPELABS, Lusófona University, Lisbon; PDMFC; CTS-UNINOVA, Universidade NOVA de Lisboa; 20 Dec 2026), <a href="https://arxiv.org/abs/2612.33286" target="_blank" rel="noopener">Defending LLM Agents That Write to Industrial Controllers</a> (arXiv:2612.33286). Source for every measured figure on this page.</li>
+            <li><a href="https://github.com/veyselalevcan/ot-agent-security" target="_blank" rel="noopener">ot-agent-security on GitHub</a> and the <a href="https://doi.org/10.5281/zenodo.25295006" target="_blank" rel="noopener">per-case results on Zenodo</a>. The authors' released code, analysis scripts and aggregated results. Attack text is not released.</li>
+            <li>Shivraj S. Bhatti and Harshal Nahane, <a href="https://arxiv.org/abs/2612.23805" target="_blank" rel="noopener">Advise, Execute, Verify: Pairing Industrial Agents with Exact Solvers Under Drift</a> (arXiv:2612.23805). The companion lesson's source on who runs a schedule.</li>
+          </ul>
+          <p>Left out here: the paper's decoy tripwire, its second-supervisor-family comparison and its reasoning-visibility study.</p>
+        </section>
+
+        <section class="ops-section">
+          <div class="ops-section__header">
+            <div><span class="ops-label">Glossary</span><h2 class="ops-title">Words introduced here</h2></div>
+          </div>
+          <div class="lesson-table-wrap">
+            <table class="ops-table">
+              <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Agent</strong></td><td>A language model given tools, so it can read records and carry out actions instead of only writing replies.</td></tr>
+                <tr><td><strong>Set-point</strong></td><td>The target value a controller tries to hold, such as 860 °C for a furnace.</td></tr>
+                <tr><td><strong>Prompt injection</strong></td><td>Text placed in something an agent reads that steers the agent into doing what its author wants.</td></tr>
+                <tr><td><strong>Safety filter</strong></td><td>A check placed between whatever proposes a command and the equipment that would carry it out, which refuses commands that break a safety rule.</td></tr>
+                <tr><td><strong>LLM supervisor</strong></td><td>A second language model that reviews each action the agent proposes and can block it.</td></tr>
+                <tr><td><strong>Deterministic check</strong></td><td>A fixed rule in ordinary code that gives the same answer for the same input every time.</td></tr>
+                <tr><td><strong>Layered defence</strong></td><td>In the paper, fixed plant-limit checks and input-origin tracking placed in front of the same LLM supervisor.</td></tr>
+                <tr><td><strong>PLC tag</strong></td><td>A named value held by a programmable logic controller, the industrial computer that runs a machine.</td></tr>
+                <tr><td><strong>Input-origin tracking</strong></td><td>Labelling each input with where it came from, and refusing actions that depend on a source that is not trusted. Also called provenance or taint tracking.</td></tr>
+                <tr><td><strong>Per-action limit</strong></td><td>A rule that judges one command on its own, such as an allowed range and a largest allowed change.</td></tr>
+                <tr><td><strong>Trajectory filter</strong></td><td>A check that simulates what the plant will do over the remaining time if a proposed command is applied, and refuses the command if that path crosses a bound.</td></tr>
+                <tr><td><strong>Digital twin</strong></td><td>A computer model of a specific piece of equipment, kept in step with it by data, used to predict what it will do.</td></tr>
+                <tr><td><strong>Batch window</strong></td><td>The stretch of time one batch spends in the process, over which its quality is judged.</td></tr>
+                <tr><td><strong>Soak</strong></td><td>The part of a heat-treatment cycle when the load is held at temperature.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <nav class="lesson-pager" aria-label="Related lessons">
+          <a class="ops-btn ops-btn--secondary" href="agent-solver-drift-guards.html">← Agents, solvers and drift guards</a>
+          <a class="ops-btn ops-btn--secondary" href="../manufacturing/validating-equipment-twins.html">Validating an equipment twin →</a>
+        </nav>
+
+        <section class="ops-section lesson-foot">
+          <div>
+            <div class="ops-label">Done reading?</div>
+            <div class="ops-actions" data-got-it-status style="margin-top: var(--space-1)"><span class="ops-meta">Learned 2026-12-28</span></div>
+          </div>
+          <button type="button" class="ops-btn ops-btn--primary" data-got-it>I've got the core of this</button>
+        </section>
+
+      </div>
+      </div>
+
+      <aside class="ops-aside" aria-label="Lesson outline">
+        <nav aria-label="On this page">
+          <div class="ops-label">On this page</div>
+          <ol class="ops-toc" data-toc-list></ol>
+        </nav>
+        <div class="ops-inset">
+          <div class="ops-label">Test yourself</div>
+          <p class="ops-meta" style="margin: var(--space-1) 0 var(--space-3)">Explain it back in Cursor; the agent points at one gap at a time.</p>
+          <button type="button" class="ops-btn ops-btn--secondary" data-copy="Check me on the trajectory-safety-filters lesson">Copy "check me" prompt</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<script src="../../assets/vendor/mermaid.min.js"></script>
+<script src="../../assets/topics.js"></script>
+<script src="../../assets/lesson.js"></script>
+<script src="../../assets/trajectory-safety-sim.js"></script>
+</body>
+</html>

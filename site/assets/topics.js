@@ -2,6 +2,15 @@
 // A .js file (not .json) so the library works when opened straight from disk.
 window.LEARNING_TOPICS = [
   {
+    id: "ai/trajectory-safety-filters",
+    title: "Trajectory-level safety filters: why per-action limits fail when agents write to plant controllers",
+    area: "ai",
+    summary: "Why fixed checks belong in front of a language-model guard, how input-origin tracking keeps untrusted notes away from controller writes, and why a write must be projected over the whole batch on a plant twin before it is applied. Shown on an illustrative heat-treat furnace soak.",
+    tags: ["agents", "safety filter", "digital twin", "heat treatment"],
+    learned: "2026-12-28",
+    interactive: true,
+  },
+  {
     id: "electrical/inferential-control",
     title: "Controlling what you can only measure in the lab: inferential control",
     area: "electrical",

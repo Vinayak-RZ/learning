@@ -148,8 +148,12 @@
       ctx.strokeStyle = color; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(pad.l, Y(v)); ctx.lineTo(w - pad.r, Y(v)); ctx.stroke();
       ctx.restore();
+      const lw = ctx.measureText(label).width;
+      const ly = Y(v) + 10;
+      ctx.fillStyle = tok("--surface");
+      ctx.fillRect(w - pad.r - lw - 6, ly - 7, lw + 6, 14);
       ctx.fillStyle = tok("--text-secondary"); ctx.textAlign = "right";
-      ctx.fillText(label, w - pad.r - 2, Y(v) - 9);
+      ctx.fillText(label, w - pad.r - 2, ly);
     }
     threshold(QUALITY, tok("--warning"), "870 °C quality bound");
     if (hi > 900) threshold(SAFETY, tok("--critical"), "900 °C safety limit");
@@ -196,10 +200,10 @@
 
     $("ts-kpis").innerHTML = GATES.map((g) => {
       const r = runs[g.id], [cls, word] = outcome(r);
-      return '<div class="ops-kpi"><span class="ops-kpi__label">' + g.label + '</span>' +
-        '<span class="ops-kpi__val">' + r.over + ' min</span>' +
-        '<span class="ops-kpi__meta"><span class="ops-tag ' + cls + '">' + word + '</span> ' +
-        r.refused + ' of ' + r.log.length + ' refused</span></div>';
+      return '<div class="ops-kpi"><div class="ops-label">' + g.label + '</div>' +
+        '<div class="ops-kpi__value">' + r.over + ' min</div>' +
+        '<div class="ops-meta"><span class="ops-tag ' + cls + '">' + word + '</span> ' +
+        r.refused + ' of ' + r.log.length + ' refused</div></div>';
     }).join("");
 
     const r = runs[state.gate], [cls, word] = outcome(r);

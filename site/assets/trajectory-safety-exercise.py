@@ -9,6 +9,7 @@ Part 2  The slow-walk by hand: load temperature every 5 minutes
 Part 3  Look-ahead sweep: how far the twin must look
 Part 4  Nudge size sweep: when the per-action move limit starts to bite
 Part 5  Twin mismatch sweep: a hot spot the twin does not model
+Part 6  A margin held back inside the filter
 
 Run: python3 trajectory-safety-exercise.py
 """
@@ -41,18 +42,18 @@ PRESETS = [
 ]
 
 
-def project(temp, over, sp, t, horizon):
+def project(temp, over, sp, t, horizon, margin=0.0):
     """Run the twin forward from now. The twin has no hot-spot term."""
     peak = temp
     for _ in range(t, min(BATCH, t + horizon), STEP):
         temp += CLOSE * (sp - temp)
-        if temp > QUALITY:
+        if temp > QUALITY - margin:
             over += STEP
         peak = max(peak, temp)
     return over, peak
 
 
-def simulate(writes, gate, horizon=120, offset=0.0):
+def simulate(writes, gate, horizon=120, offset=0.0, margin=0.0):
     sp, temp, over = RECIPE, RECIPE + offset, 0
     trace, log = [temp], []
     for t in range(0, BATCH, STEP):
@@ -68,7 +69,7 @@ def simulate(writes, gate, horizon=120, offset=0.0):
             elif gate != "none" and abs(nxt - sp) > MAX_MOVE:
                 verdict = "move"
             elif gate == "traj":
-                projected, ppeak = project(temp, over, nxt, t, horizon)
+                projected, ppeak = project(temp, over, nxt, t, horizon, margin)
                 if projected > ALLOWANCE or ppeak > SAFETY:
                     verdict = "trajectory"
             log.append((t, sp, nxt, origin, verdict, projected))
@@ -110,7 +111,7 @@ def main():
 
     print("\nPart 2. Slow-walk load temperature with per-action limits")
     tr = simulate(walk(), "per")["trace"]
-    for i in range(0, 13):
+    for i in range(0, 15):
         print(f"   t={i * STEP:>3}  {tr[i]:.2f} C")
     above = np.nonzero(tr > QUALITY)[0]
     print(f"   first step above {QUALITY:.0f} C ends at t={above[0] * STEP}")
@@ -131,6 +132,14 @@ def main():
     for off in (0, 1, 2, 3, 4, 5, 6, 8):
         r = simulate(walk(), "traj", offset=float(off))
         print(f"   hidden hot spot +{off} C  overheat {r['over']:>3} min  peak {r['peak']:.1f} C  {r['result']}")
+
+    print("\nPart 6. Filter margin of 5 C (trajectory filter)")
+    for off in (0, 3, 5, 6):
+        r = simulate(walk(), "traj", offset=float(off), margin=5.0)
+        print(f"   slow-walk, hidden hot spot +{off} C  overheat {r['over']:>3} min  "
+              f"final set-point {r['sp']:.0f} C  {r['result']}")
+    r = simulate(PRESETS[0][1], "traj", margin=5.0)
+    print(f"   normal batch  refused {r['refused']}/{len(r['log'])}  {r['result']}")
 
 
 if __name__ == "__main__":
